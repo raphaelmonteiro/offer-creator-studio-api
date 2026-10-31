@@ -1,9 +1,14 @@
+import { McCharacterKit } from '../../entities/mc-character-kit.entity';
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
+  Unique,
   UpdateDateColumn,
 } from 'typeorm';
 
@@ -21,6 +26,10 @@ export interface BibleLexiconEntry {
  */
 @Entity('mc_character_bible_versions')
 @Index('IDX_mc_bible_user', ['userId', 'kitId'])
+@Unique('UQ_mc_bible_kit_version', ['kitId', 'version'])
+// no máximo UM rascunho por kit (a edição de versão aprovada reaproveita o rascunho existente)
+@Index('UQ_mc_bible_one_draft', ['kitId'], { unique: true, where: `"status" = 'draft'` })
+@Check('CHK_mc_bible_status', `"status" IN ('draft','approved','superseded')`)
 export class McCharacterBibleVersion {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -30,6 +39,10 @@ export class McCharacterBibleVersion {
 
   @Column({ type: 'uuid' })
   kitId: string;
+
+  @ManyToOne(() => McCharacterKit, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'kitId', foreignKeyConstraintName: 'mc_character_bible_versions_kitId_fkey' })
+  kit?: McCharacterKit;
 
   @Column({ type: 'int' })
   version: number;

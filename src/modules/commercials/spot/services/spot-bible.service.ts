@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { MC_EVENTS_CHANNEL } from '../../../../shared/events/animation-events.service';
 import { TaskTransitionService } from '../../../../shared/state/task-transition.service';
 import { sanitizeVoiceDeliveryOverride } from '../../domain/mc-voice-delivery';
@@ -16,7 +16,7 @@ import {
   missingForApproval,
   validateLexicon,
 } from '../domain/bible-sheet';
-import { SpotRuleError, spotErrorToHttp } from '../domain/spot-errors';
+import { isUniqueViolation, SpotRuleError, spotErrorToHttp } from '../domain/spot-errors';
 import { BibleRevisionDto, PatchBibleDto } from '../dto/bible.dto';
 import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 import { SpotBibleViewService } from './spot-bible-view.service';
@@ -96,19 +96,26 @@ export class SpotBibleService {
       );
     }
     const repo = this.dataSource.getRepository(McCharacterBibleVersion);
-    const saved = await repo.save(
-      repo.create({
-        userId,
-        kitId: kit.id,
-        version: 1,
-        status: 'draft',
-        sheet: initialBibleSheet(kit.canonicalDesc) as unknown as Record<string, unknown>,
-        voiceId: kit.voiceId,
-        voiceDelivery: kit.voiceDelivery as Record<string, unknown> | null,
-        lexicon: [],
-      }),
-    );
-    return { created: true, view: await this.views.versionView(saved) };
+    try {
+      const saved = await repo.save(
+        repo.create({
+          userId,
+          kitId: kit.id,
+          version: 1,
+          status: 'draft',
+          sheet: initialBibleSheet(kit.canonicalDesc) as unknown as Record<string, unknown>,
+          voiceId: kit.voiceId,
+          voiceDelivery: kit.voiceDelivery as Record<string, unknown> | null,
+          lexicon: [],
+        }),
+      );
+      return { created: true, view: await this.views.versionView(saved) };
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      // duas criações simultâneas: a perdedora devolve a versão que a outra gravou (200 idempotente)
+      const [current] = await this.versionsOf(kit.id);
+      return { created: false, view: await this.views.versionView(current) };
+    }
   }
 
   async patch(userId: string, kitId: string, dto: PatchBibleDto) {
@@ -119,16 +126,7 @@ export class SpotBibleService {
     const changes = await this.resolveChanges(userId, latest, dto);
     const repo = this.dataSource.getRepository(McCharacterBibleVersion);
     if (latest.status === 'approved') {
-      const forked = await repo.save(
-        repo.create({
-          userId,
-          kitId: kit.id,
-          version: latest.version + 1,
-          status: 'draft',
-          masterViewAssetId: latest.masterViewAssetId,
-          ...changes,
-        }),
-      );
+      const forked = await this.forkDraft(repo, latest, changes);
       await this.notifyBible(userId, forked, 'draft');
       return { ...(await this.views.versionView(forked)), forked: true };
     }
@@ -142,6 +140,30 @@ export class SpotBibleService {
     }
     const fresh = await repo.findOneByOrFail({ id: latest.id });
     return { ...(await this.views.versionView(fresh)), forked: false };
+  }
+
+  /** Versão N+1 em rascunho; outro fork simultâneo bate na UNIQUE e vira 409 `REVISION_CONFLICT`. */
+  private async forkDraft(
+    repo: Repository<McCharacterBibleVersion>,
+    latest: McCharacterBibleVersion,
+    changes: Partial<McCharacterBibleVersion>,
+  ): Promise<McCharacterBibleVersion> {
+    try {
+      return await repo.save(
+        repo.create({
+          userId: latest.userId,
+          kitId: latest.kitId,
+          version: latest.version + 1,
+          status: 'draft',
+          masterViewAssetId: latest.masterViewAssetId,
+          ...changes,
+        }),
+      );
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      const [current] = await this.versionsOf(latest.kitId);
+      throw this.conflict(current?.revision ?? latest.revision);
+    }
   }
 
   /** Campos finais da versão depois do patch (valida voz e léxico antes de gravar qualquer coisa). */

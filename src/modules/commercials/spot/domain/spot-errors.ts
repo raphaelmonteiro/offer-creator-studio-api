@@ -23,3 +23,9 @@ export function spotErrorToHttp(err: unknown): unknown {
   }
   return err;
 }
+
+/** Violação de UNIQUE do Postgres (23505): corrida entre duas requisições (R2 da revisão). */
+export function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: string; driverError?: { code?: string } };
+  return e?.code === '23505' || e?.driverError?.code === '23505';
+}

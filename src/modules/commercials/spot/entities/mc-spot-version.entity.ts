@@ -1,4 +1,13 @@
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { McSpot } from './mc-spot.entity';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  Unique,
+} from 'typeorm';
 
 export type SpotVersionOrigin =
   | 'create'
@@ -20,6 +29,10 @@ export class McSpotVersion {
 
   @Column({ type: 'uuid' })
   spotId: string;
+
+  @ManyToOne(() => McSpot, { nullable: false, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'spotId', foreignKeyConstraintName: 'mc_spot_versions_spotId_fkey' })
+  spot?: McSpot;
 
   @Column({ type: 'int' })
   version: number;

@@ -1,4 +1,13 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { McSpot } from './mc-spot.entity';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { usdColumn } from '../../entities/mc-character-kit.entity';
 
 /** Cotação confirmável uma única vez (idempotência e "cobrado = cotado"). Design 4.2. */
@@ -10,6 +19,10 @@ export class McSpotQuote {
 
   @Column({ type: 'uuid' })
   spotId: string;
+
+  @ManyToOne(() => McSpot, { nullable: false, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'spotId', foreignKeyConstraintName: 'mc_spot_quotes_spotId_fkey' })
+  spot?: McSpot;
 
   @Column({ type: 'uuid' })
   userId: string;

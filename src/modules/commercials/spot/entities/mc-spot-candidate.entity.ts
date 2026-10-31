@@ -1,4 +1,15 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { McSpot } from './mc-spot.entity';
+import { McSpotVersion } from './mc-spot-version.entity';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  Unique,
+} from 'typeorm';
 
 export type SpotEngineKey = 'hedra_c3' | 'omnihuman_v2' | 'h3_max';
 export type SpotCandidateStatus = 'pending' | 'generating' | 'ready' | 'failed';
@@ -21,8 +32,16 @@ export class McSpotCandidate {
   @Column({ type: 'uuid' })
   spotId: string;
 
+  @ManyToOne(() => McSpot, { nullable: false, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'spotId', foreignKeyConstraintName: 'mc_spot_candidates_spotId_fkey' })
+  spot?: McSpot;
+
   @Column({ type: 'uuid' })
   versionId: string;
+
+  @ManyToOne(() => McSpotVersion, { nullable: false, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'versionId', foreignKeyConstraintName: 'mc_spot_candidates_versionId_fkey' })
+  version?: McSpotVersion;
 
   @Column({ type: 'int' })
   round: number;

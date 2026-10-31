@@ -1,8 +1,11 @@
+import { McCharacterKit } from '../../entities/mc-character-kit.entity';
 import {
   Column,
   CreateDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
@@ -25,6 +28,10 @@ export class McSpot {
 
   @Column({ type: 'uuid' })
   kitId: string;
+
+  @ManyToOne(() => McCharacterKit, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'kitId', foreignKeyConstraintName: 'mc_spots_kitId_fkey' })
+  kit?: McCharacterKit;
 
   @Column({ type: 'int' })
   bibleVersion: number;

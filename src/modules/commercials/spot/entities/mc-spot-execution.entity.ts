@@ -1,4 +1,6 @@
-import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { McSpot } from './mc-spot.entity';
+import { McSpotVersion } from './mc-spot-version.entity';
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 
 export type SpotExecutionKind =
   | 'tts'
@@ -28,8 +30,16 @@ export class McSpotExecution {
   @Column({ type: 'uuid' })
   spotId: string;
 
+  @ManyToOne(() => McSpot, { nullable: false, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'spotId', foreignKeyConstraintName: 'mc_spot_executions_spotId_fkey' })
+  spot?: McSpot;
+
   @Column({ type: 'uuid' })
   versionId: string;
+
+  @ManyToOne(() => McSpotVersion, { nullable: false, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'versionId', foreignKeyConstraintName: 'mc_spot_executions_versionId_fkey' })
+  version?: McSpotVersion;
 
   @Column({ type: 'varchar', length: 16 })
   kind: SpotExecutionKind;
