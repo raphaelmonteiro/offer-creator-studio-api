@@ -3,6 +3,7 @@ import { FalQueueClient } from '../../../shared/providers/fal-queue.client';
 import {
   PROVIDER_QUOTA_CODE,
   TerminalProviderError,
+  TransientProviderError,
 } from '../../../shared/providers/provider-errors';
 import { characterImageVendor } from '../domain/mc-character-image';
 import { FAL_FLARE_EDIT_MODEL, FalFlareCharacterImage } from './fal-flare-character-image';
@@ -115,6 +116,26 @@ describe('FalFlareCharacterImage', () => {
       provider.generateImageWithModel({ prompt: 'p', referenceImages: [Buffer.from('r')] }),
     ).rejects.toMatchObject({ code: 'invalid_provider_output' });
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('5xx no status depois do submit pago: terminal provider_response_lost com o pedido, sem novo submit (R10)', async () => {
+    const { provider, fal } = setup();
+    fal.status.mockRejectedValue(new TransientProviderError('HTTP 503'));
+    const err = await provider
+      .generateImageWithModel({ prompt: 'p', referenceImages: [Buffer.from('r')] })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(TerminalProviderError);
+    expect(err).toMatchObject({ code: 'provider_response_lost' });
+    expect(err.message).toContain('req-1');
+    expect(fal.submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha de rede no download da imagem pronta: terminal provider_response_lost (R10)', async () => {
+    const { provider } = setup();
+    fetchSpy.mockRejectedValue(new Error('ECONNRESET'));
+    await expect(
+      provider.generateImageWithModel({ prompt: 'p', referenceImages: [Buffer.from('r')] }),
+    ).rejects.toMatchObject({ code: 'provider_response_lost' });
   });
 
   it('edição sem referência é recusada antes de gastar', async () => {

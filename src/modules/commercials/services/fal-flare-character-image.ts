@@ -54,6 +54,19 @@ export class FalFlareCharacterImage implements CharacterImageProvider {
     }
     const input = await this.buildInput(params);
     const submitted = await this.fal.submit(FAL_FLARE_EDIT_MODEL, input);
+    // A partir daqui a imagem JÁ está paga: falha transitória não pode repetir a geração (R10).
+    try {
+      return await this.collect(submitted);
+    } catch (err) {
+      throw this.afterSubmitFailure(err, submitted.requestId);
+    }
+  }
+
+  private async collect(submitted: {
+    requestId: string;
+    statusUrl: string;
+    responseUrl: string;
+  }): Promise<CharacterImageResult> {
     await this.waitCompleted(submitted.statusUrl, submitted.responseUrl);
     const { body, billableUnits } = await this.fal.resultWithMeta<{
       images?: Array<{ url?: string }>;
@@ -72,6 +85,20 @@ export class FalFlareCharacterImage implements CharacterImageProvider {
       billableUnits,
       requestId: submitted.requestId,
     };
+  }
+
+  /**
+   * 5xx/rede no status, no resultado ou no download depois do submit viram `provider_response_lost`
+   * (terminal): re-enviar pagaria outra imagem. O `requestId` fica na mensagem para conciliar no
+   * painel do fal. Erros já terminais (saldo, chave, timeout, saída inválida) seguem como estão.
+   */
+  private afterSubmitFailure(err: unknown, requestId: string): unknown {
+    if (err instanceof TerminalProviderError) return err;
+    this.logger.warn(`Imagem paga ${requestId} não recolhida: ${(err as Error).message}`);
+    return new TerminalProviderError(
+      `A imagem foi gerada (pedido ${requestId}) mas não pôde ser recolhida: ${(err as Error).message}`,
+      'provider_response_lost',
+    );
   }
 
   private async buildInput(params: GeminiGenerateImageParams): Promise<Record<string, unknown>> {
