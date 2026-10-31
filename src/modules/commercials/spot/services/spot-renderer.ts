@@ -10,11 +10,7 @@ import {
   mcCompositionVersion,
   McCarouselRendererKind,
 } from '../../domain/mc-render.config';
-import {
-  McCarouselRenderRequest,
-  RemotionCarouselRenderer,
-  RemotionModules,
-} from '../../services/mc-carousel-renderer';
+import { RemotionCarouselRenderer, RemotionModules } from '../../services/mc-carousel-renderer';
 import { SPOT_CANVAS_ID } from '../../spot-canvas/spot-canvas.geometry';
 import { SpotCanvasProps, spotCanvasPropsIssues } from '../../spot-canvas/spot-canvas.props';
 import { buildSpotMockArgs, SpotMockFiles } from '../domain/spot-canvas-mock-graph';
@@ -110,7 +106,7 @@ export class SpotRendererService implements OnModuleDestroy {
       outputPath: request.outputPath,
       tempDir: path.dirname(request.outputPath),
       onProgress: request.onProgress,
-    } as unknown as McCarouselRenderRequest);
+    });
     return { ...result };
   }
 

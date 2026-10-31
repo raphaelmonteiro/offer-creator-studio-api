@@ -16,6 +16,21 @@ import { SpotCanvasLayer, SpotCanvasProps } from '../../spot-canvas/spot-canvas.
 import { SpotCompiled } from './spot-compiled';
 import { SpotCoverageRegion, SpotDocument } from './spot-document';
 
+/**
+ * Texto desenhado por código numa camada `text` (design 10.7, D3): o preço (numérico, "R$ 24,90") ou o
+ * nome vêm do SNAPSHOT do beat de oferta ligado à região, nunca de campo vazio. Região sem beat ou de
+ * outro tipo devolve `''` e `spotCanvasPropsIssues` recusa a camada antes do render (R23).
+ */
+export function layerTextValue(
+  region: Pick<SpotCoverageRegion, 'kind' | 'offerBeatId'>,
+  beats: SpotDocument['beats'],
+): string {
+  const beat = beats.find((b) => b.kind === 'offer' && b.id === region.offerBeatId);
+  if (!beat || beat.kind !== 'offer') return '';
+  if (region.kind === 'price') return `R$ ${beat.snapshot.price}`;
+  return region.kind === 'name' ? beat.snapshot.name : '';
+}
+
 export interface BuildCanvasPropsInput {
   document: SpotDocument;
   compiled: Pick<SpotCompiled, 'totalMs' | 'highlights'>;
@@ -34,7 +49,12 @@ function layersFor(input: BuildCanvasPropsInput, size: { width: number; height: 
     const box = growRect(fractionToPx(region.box, size), SPOT_CANVAS_GAP_PX, size);
     if (region.layer.source === 'text' && region.layer.textStyle) {
       const text = region.layer.textStyle;
-      return { id: region.id, source: 'text', box, text: { value: '', style: text } };
+      return {
+        id: region.id,
+        source: 'text',
+        box,
+        text: { value: layerTextValue(region, document.beats), style: text },
+      };
     }
     if (region.layer.source === 'image') {
       return { id: region.id, source: 'image', box, imageSrc: input.urls.layerImages?.[region.id] };

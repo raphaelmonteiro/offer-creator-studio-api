@@ -73,7 +73,9 @@ function layerIssues(layer: SpotCanvasLayer, props: SpotCanvasProps): string[] {
   const issues: string[] = [];
   const box = rectIssue(`camada ${layer.id}`, layer.box, props);
   if (box) issues.push(box);
-  if (layer.source === 'text' && !layer.text) issues.push(`camada ${layer.id} sem texto`);
+  if (layer.source === 'text' && !layer.text?.value.trim()) {
+    issues.push(`camada ${layer.id} sem texto`);
+  }
   if (layer.source === 'image' && !layer.imageSrc) issues.push(`camada ${layer.id} sem imagem`);
   return issues;
 }

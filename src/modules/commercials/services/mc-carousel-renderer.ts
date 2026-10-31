@@ -38,8 +38,9 @@ import { RenderDeathWatch } from './mc-render-watchdog';
  * composição com clipes do pipeline mock, custo zero de fornecedor).
  */
 
-export interface McCarouselRenderRequest {
-  props: OfferCarouselProps;
+/** Pedido de render; `P` = props da composição (carrossel por padrão; o `SpotCanvas` usa as dele, R24). */
+export interface McCarouselRenderRequest<P = OfferCarouselProps> {
+  props: P;
   /** Arquivo local de cada URL de mídia das props (o mock lê do disco; o Remotion busca por http). */
   localFiles: Record<string, string>;
   /** Onde o MP4 renderizado deve ser escrito. */
@@ -309,7 +310,7 @@ export class RemotionCarouselRenderer implements McCarouselRenderer {
   }
 
   /** Revalidação com o núcleo do pacote (quando exposto): forma, layout e legendas. */
-  private validateWithPackage(core: VideoTemplatesCoreModule, props: OfferCarouselProps): void {
+  private validateWithPackage(core: VideoTemplatesCoreModule, props: unknown): void {
     if (core.parseOfferCarouselProps) {
       const parsed = core.parseOfferCarouselProps(props);
       if (!parsed.success) {
@@ -343,7 +344,7 @@ export class RemotionCarouselRenderer implements McCarouselRenderer {
     }
   }
 
-  async render(request: McCarouselRenderRequest): Promise<McCarouselRenderResult> {
+  async render(request: McCarouselRenderRequest<unknown>): Promise<McCarouselRenderResult> {
     const modules = await this.load();
     this.validateWithPackage(modules.core, request.props);
     const compositionVersion = modules.core.COMPOSITION_VERSION ?? mcCompositionVersion(this.env);
@@ -359,7 +360,7 @@ export class RemotionCarouselRenderer implements McCarouselRenderer {
   /** Bundle, navegador, seleção e render dentro do tratamento: morte de processo vira `render_interrupted`. */
   private async renderGuarded(
     modules: RemotionModules,
-    request: McCarouselRenderRequest,
+    request: McCarouselRenderRequest<unknown>,
     compositionVersion: string,
   ): Promise<McCarouselRenderResult> {
     const phase: { current: McRenderPhase } = { current: 'bundle' };

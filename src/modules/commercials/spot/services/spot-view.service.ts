@@ -219,12 +219,10 @@ export class SpotViewService {
   /** Item de `GET spots`: `thumbUrl` = a arte de origem (até existir entrega, 1.13). */
   async summaries(spots: McSpot[], versions: Map<string, McSpotVersion>) {
     const docs = spots.map((s) => versions.get(s.currentVersionId ?? '')).filter(Boolean);
-    const urls = await this.assetUrls(
-      docs.map((v) => (v.document as unknown as SpotDocument).art.assetId),
-    );
+    const urls = await this.assetUrls(docs.map((v) => migrateSpotDocument(v.document).art.assetId));
     return spots.map((spot) => {
       const version = versions.get(spot.currentVersionId ?? '');
-      const artId = version ? (version.document as unknown as SpotDocument).art.assetId : '';
+      const artId = version ? migrateSpotDocument(version.document).art.assetId : '';
       return {
         id: spot.id,
         title: spot.title,

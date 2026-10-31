@@ -31,6 +31,10 @@ const doc = (over: Record<string, unknown> = {}) =>
   ({
     art: { kind: 'upload', widthPx: 1080, heightPx: 1350 },
     mode: 'over_art',
+    beats: [
+      { id: 'o1', kind: 'offer', snapshot: { name: 'Arroz', price: '24,90' } },
+      { id: 'o2', kind: 'offer', snapshot: { name: 'Feijão Carioca', price: '7,49' } },
+    ],
     region: { x: 0, y: 0, w: 0.47, h: 0.34 },
     coverage: {
       regions: [
@@ -46,6 +50,33 @@ const compiled = {
   highlights: [{ coverageRegionIds: ['p1'], fromMs: 1900, toMs: 3600 }],
 };
 const urls = { art: 'http://x/a.png', clip: 'http://x/c.mp4', audio: 'http://x/a.mp3' };
+
+describe('camada de texto (R23)', () => {
+  it('preço e nome saem do snapshot do beat ligado, nunca vazios', () => {
+    const regions = [
+      region('pp', 'price', { x: 0.5, y: 0.5, w: 0.2, h: 0.1 }, 'o2', 'text'),
+      region('nn', 'name', { x: 0.5, y: 0.65, w: 0.2, h: 0.1 }, 'o2', 'text'),
+    ];
+    const props = buildSpotCanvasProps({
+      document: doc({ coverage: { regions } }),
+      compiled: { totalMs: 10000, highlights: [] },
+      urls: { art: 'http://x/a.png', clip: 'http://x/c.mp4', audio: 'http://x/a.mp3' },
+    });
+    expect(props.layers.map((l) => l.text?.value)).toEqual(['R$ 7,49', 'Feijão Carioca']);
+    expect(spotCanvasPropsIssues(props)).toEqual([]);
+  });
+
+  it('camada de texto com valor vazio é recusada antes do render (não apaga o preço da arte)', () => {
+    const regions = [region('pp', 'price', { x: 0.5, y: 0.5, w: 0.2, h: 0.1 }, null, 'text')];
+    const props = buildSpotCanvasProps({
+      document: doc({ coverage: { regions } }),
+      compiled: { totalMs: 10000, highlights: [] },
+      urls: { art: 'http://x/a.png', clip: 'http://x/c.mp4', audio: 'http://x/a.mp3' },
+    });
+    expect(props.layers[0].text?.value).toBe('');
+    expect(spotCanvasPropsIssues(props).join(' ')).toContain('camada pp sem texto');
+  });
+});
 
 describe('buildSpotCanvasProps', () => {
   it('sobre a arte: clipe na região (feather só nas bordas internas) e só camadas redesenhadas por código', () => {
