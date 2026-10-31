@@ -48,34 +48,10 @@ function clipChain(clip: NonNullable<SpotCanvasProps['clip']>): string[] {
   ];
 }
 
-/**
- * Render mock do spot (`MC_PIPELINE_PROVIDER=mock`): MESMA geometria da composição, em ffmpeg —
- * arte a 1:1, clipe recortado à região com feather, camadas de cobertura por recorte pixel-exato
- * ou retângulo de fundo, moldura do destaque por `drawbox` — e saída SEM perdas
- * (`libx264rgb -crf 0`, rgb24), o que permite provar a diferença zero bit a bit fora da região.
- * O destaque do mock é liga/desliga (sem o easing de 4 quadros da composição).
- */
-export function buildSpotMockArgs(
-  props: SpotCanvasProps,
-  files: SpotMockFiles,
-  output: string,
-): { args: string[]; durationMs: number } {
-  const durationS = props.durationInFrames / props.fps;
+/** Camadas de cobertura e destaque: o grafo de `[base]` até `[v]`. */
+function overlayFilters(props: SpotCanvasProps, start: string): string[] {
   const filters: string[] = [];
-  const copies = 1 + props.layers.filter((l) => l.source === 'art_pixels').length;
-  filters.push(
-    copies > 1
-      ? `[0:v]format=rgb24,split=${copies}${Array.from({ length: copies }, (_, i) => `[a${i}]`).join('')}`
-      : '[0:v]format=rgb24[a0]',
-  );
-  let last = 'a0';
-  if (props.clip) {
-    filters.push(...clipChain(props.clip));
-    filters.push(
-      `[${last}][fg]overlay=x=${props.clip.region.x}:y=${props.clip.region.y}:format=auto:shortest=1[o0]`,
-    );
-    last = 'o0';
-  }
+  let last = start;
   let copy = 1;
   props.layers.forEach((layer, i) => {
     if (layer.source === 'art_pixels') {
@@ -95,44 +71,49 @@ export function buildSpotMockArgs(
       `drawbox=x=${h.box.x}:y=${h.box.y}:w=${h.box.w}:h=${h.box.h}:color=${hex(h.color)}@1:t=${h.thickness}:enable='between(t,${secs(h.fromFrame, props.fps)},${secs(h.toFrame, props.fps)})'`,
   );
   filters.push(`[${last}]${marks.length > 0 ? marks.join(',') : 'copy'}[v]`);
+  return filters;
+}
+
+/** Grafo completo: arte (com cópias para os recortes pixel-exatos), clipe com feather e camadas. */
+function filterGraph(props: SpotCanvasProps): string[] {
+  const copies = 1 + props.layers.filter((l) => l.source === 'art_pixels').length;
+  const filters = [
+    copies > 1
+      ? `[0:v]format=rgb24,split=${copies}${Array.from({ length: copies }, (_, i) => `[a${i}]`).join('')}`
+      : '[0:v]format=rgb24[a0]',
+  ];
+  let base = 'a0';
+  if (props.clip) {
+    filters.push(...clipChain(props.clip));
+    filters.push(
+      `[a0][fg]overlay=x=${props.clip.region.x}:y=${props.clip.region.y}:format=auto:shortest=1[o0]`,
+    );
+    base = 'o0';
+  }
+  return [...filters, ...overlayFilters(props, base)];
+}
+
+/**
+ * Render mock do spot (`MC_PIPELINE_PROVIDER=mock`): MESMA geometria da composição, em ffmpeg —
+ * arte a 1:1, clipe recortado à região com feather, camadas de cobertura por recorte pixel-exato
+ * ou retângulo de fundo, moldura do destaque por `drawbox` — e saída SEM perdas
+ * (`libx264rgb -crf 0`, rgb24), o que permite provar a diferença zero bit a bit fora da região.
+ * O destaque do mock é liga/desliga (sem o easing de 4 quadros da composição).
+ */
+export function buildSpotMockArgs(
+  props: SpotCanvasProps,
+  files: SpotMockFiles,
+  output: string,
+): { args: string[]; durationMs: number } {
+  const durationS = props.durationInFrames / props.fps;
   const args = [
-    '-y',
-    '-hide_banner',
-    '-loglevel',
-    'error',
-    '-loop',
-    '1',
-    '-framerate',
-    String(props.fps),
-    '-i',
-    files.art,
-    '-i',
-    files.clip,
-    '-i',
-    files.audio,
-    '-filter_complex',
-    filters.join(';'),
-    '-map',
-    '[v]',
-    '-map',
-    '2:a',
-    '-t',
-    durationS.toFixed(3),
-    '-c:v',
-    'libx264rgb',
-    '-crf',
-    '0',
-    '-pix_fmt',
-    'rgb24',
-    '-r',
-    String(props.fps),
-    '-c:a',
-    'aac',
-    '-b:a',
-    '192k',
-    '-movflags',
-    '+faststart',
-    output,
+    ...['-y', '-hide_banner', '-loglevel', 'error'],
+    ...['-loop', '1', '-framerate', String(props.fps), '-i', files.art],
+    ...['-i', files.clip, '-i', files.audio],
+    ...['-filter_complex', filterGraph(props).join(';'), '-map', '[v]', '-map', '2:a'],
+    ...['-t', durationS.toFixed(3)],
+    ...['-c:v', 'libx264rgb', '-crf', '0', '-pix_fmt', 'rgb24', '-r', String(props.fps)],
+    ...['-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', output],
   ];
   return { args, durationMs: Math.round(durationS * 1000) };
 }

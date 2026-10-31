@@ -74,43 +74,39 @@ function median(values: number[]): number {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
+/** Pixels (x, y) do anel: a borda externa da imagem ou os 2 px logo FORA de `inner`. */
+function ringPixels(image: RawImage, inner?: PxBox): Array<[number, number]> {
+  const { width, height } = image;
+  const out: Array<[number, number]> = [];
+  if (!inner) {
+    for (let x = 0; x < width; x++) out.push([x, 0], [x, height - 1]);
+    for (let y = 1; y < height - 1; y++) out.push([0, y], [width - 1, y]);
+    return out;
+  }
+  const ring = 2;
+  const x0 = clamp(inner.left - ring, 0, width - 1);
+  const y0 = clamp(inner.top - ring, 0, height - 1);
+  const x1 = clamp(inner.left + inner.width + ring - 1, 0, width - 1);
+  const y1 = clamp(inner.top + inner.height + ring - 1, 0, height - 1);
+  const inside = (x: number, y: number) =>
+    x >= inner.left &&
+    x < inner.left + inner.width &&
+    y >= inner.top &&
+    y < inner.top + inner.height;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) if (!inside(x, y)) out.push([x, y]);
+  }
+  return out;
+}
+
 /**
  * Cor mediana (por canal) do anel de borda: a borda externa da imagem, ou, com `inner`, o anel de
  * 2 px logo FORA desse retângulo (cor lisa que substitui um bloco coberto sem trazer o texto dele).
  */
 export function medianBorderColor(image: RawImage, inner?: PxBox): [number, number, number] {
-  const { data, width, height, channels } = image;
-  const channelsOut: number[][] = [[], [], []];
-  const ring = 2;
-  const take = (x: number, y: number) => {
-    const at = (y * width + x) * channels;
-    for (let c = 0; c < 3; c++) channelsOut[c].push(data[at + c]);
-  };
-  if (!inner) {
-    for (let x = 0; x < width; x++) {
-      take(x, 0);
-      take(x, height - 1);
-    }
-    for (let y = 1; y < height - 1; y++) {
-      take(0, y);
-      take(width - 1, y);
-    }
-  } else {
-    const x0 = clamp(inner.left - ring, 0, width - 1);
-    const y0 = clamp(inner.top - ring, 0, height - 1);
-    const x1 = clamp(inner.left + inner.width + ring - 1, 0, width - 1);
-    const y1 = clamp(inner.top + inner.height + ring - 1, 0, height - 1);
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const inside =
-          x >= inner.left &&
-          x < inner.left + inner.width &&
-          y >= inner.top &&
-          y < inner.top + inner.height;
-        if (!inside) take(x, y);
-      }
-    }
-  }
-  if (channelsOut[0].length === 0) return [255, 255, 255];
-  return [median(channelsOut[0]), median(channelsOut[1]), median(channelsOut[2])];
+  const pixels = ringPixels(image, inner);
+  if (pixels.length === 0) return [255, 255, 255];
+  const channel = (c: number) =>
+    median(pixels.map(([x, y]) => image.data[(y * image.width + x) * image.channels + c]));
+  return [channel(0), channel(1), channel(2)];
 }

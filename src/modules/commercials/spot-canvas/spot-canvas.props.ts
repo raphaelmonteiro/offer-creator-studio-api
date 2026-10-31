@@ -69,6 +69,31 @@ function rectIssue(name: string, rect: PxRect | undefined, p: SpotCanvasProps): 
   return ok ? null : `${name} fora do quadro`;
 }
 
+function layerIssues(layer: SpotCanvasLayer, props: SpotCanvasProps): string[] {
+  const issues: string[] = [];
+  const box = rectIssue(`camada ${layer.id}`, layer.box, props);
+  if (box) issues.push(box);
+  if (layer.source === 'text' && !layer.text) issues.push(`camada ${layer.id} sem texto`);
+  if (layer.source === 'image' && !layer.imageSrc) issues.push(`camada ${layer.id} sem imagem`);
+  return issues;
+}
+
+function highlightIssues(h: SpotCanvasHighlight, props: SpotCanvasProps): string[] {
+  const issues: string[] = [];
+  if (h.toFrame <= h.fromFrame) issues.push(`destaque ${h.id} com intervalo vazio`);
+  const box = rectIssue(`destaque ${h.id}`, h.box, props);
+  if (box) issues.push(box);
+  return issues;
+}
+
+function clipIssues(clip: NonNullable<SpotCanvasProps['clip']>, props: SpotCanvasProps): string[] {
+  const issues: string[] = [];
+  const region = rectIssue('região do clipe', clip.region, props);
+  if (region) issues.push(region);
+  if (!clip.src) issues.push('clipe sem URL');
+  return issues;
+}
+
 /** Validação manual das props (sem `zod` novo, design 10.7): lista de problemas, vazia = válidas. */
 export function spotCanvasPropsIssues(props: SpotCanvasProps): string[] {
   const issues: string[] = [];
@@ -78,21 +103,8 @@ export function spotCanvasPropsIssues(props: SpotCanvasProps): string[] {
   if (props.width % 2 !== 0 || props.height % 2 !== 0) issues.push('dimensões precisam ser pares');
   if (!props.artSrc) issues.push('arte sem URL');
   if (!props.audioSrc) issues.push('áudio sem URL');
-  if (props.clip) {
-    const region = rectIssue('região do clipe', props.clip.region, props);
-    if (region) issues.push(region);
-    if (!props.clip.src) issues.push('clipe sem URL');
-  }
-  for (const layer of props.layers) {
-    const issue = rectIssue(`camada ${layer.id}`, layer.box, props);
-    if (issue) issues.push(issue);
-    if (layer.source === 'text' && !layer.text) issues.push(`camada ${layer.id} sem texto`);
-    if (layer.source === 'image' && !layer.imageSrc) issues.push(`camada ${layer.id} sem imagem`);
-  }
-  for (const h of props.highlights) {
-    if (h.toFrame <= h.fromFrame) issues.push(`destaque ${h.id} com intervalo vazio`);
-    const issue = rectIssue(`destaque ${h.id}`, h.box, props);
-    if (issue) issues.push(issue);
-  }
+  if (props.clip) issues.push(...clipIssues(props.clip, props));
+  for (const layer of props.layers) issues.push(...layerIssues(layer, props));
+  for (const h of props.highlights) issues.push(...highlightIssues(h, props));
   return issues;
 }
