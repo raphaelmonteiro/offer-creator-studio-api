@@ -47,6 +47,49 @@ function parsePairs(variable: string, raw: string): Partial<Record<OverrideKey, 
   return pairs;
 }
 
+/** Chaves numéricas do override: nome do campo da capacidade e mínimo aceito (design 8.2). */
+const NUMERIC_OVERRIDES: ReadonlyArray<{
+  key: Extract<OverrideKey, 'usdPerS' | 'minAudioS' | 'maxAudioS' | 'etaBaseS' | 'etaPerAudioS'>;
+  min: number;
+}> = [
+  { key: 'usdPerS', min: 0 },
+  { key: 'minAudioS', min: 0 },
+  { key: 'maxAudioS', min: 0 },
+  { key: 'etaBaseS', min: 0 },
+  { key: 'etaPerAudioS', min: 0 },
+];
+
+function applyModel(variable: string, next: SpotEngineCapability, raw: string | undefined): void {
+  if (raw === undefined) return;
+  if (raw === '') fail(variable, '"model" em branco');
+  next.model = raw;
+}
+
+function applyQuoteRounding(
+  variable: string,
+  next: SpotEngineCapability,
+  raw: string | undefined,
+): void {
+  if (raw === undefined) return;
+  if (raw !== 'exact' && raw !== 'ceil_second') {
+    fail(variable, `"quoteRounding" inválido ("${raw}"): exact | ceil_second`);
+  }
+  next.quoteRounding = raw;
+}
+
+function applyResolution(
+  variable: string,
+  next: SpotEngineCapability,
+  raw: string | undefined,
+): void {
+  if (raw === undefined) return;
+  if (!next.resolutions.includes(raw)) {
+    const aceitas = next.resolutions.join(', ') || 'nenhuma: este motor não tem o campo';
+    fail(variable, `"resolution" inválida ("${raw}"; aceitas: ${aceitas})`);
+  }
+  next.resolution = raw;
+}
+
 /**
  * Aplica o override `chave=valor;...` de um motor (design 8.2). Estrito: chave
  * desconhecida, `model` em branco, tarifa negativa/NaN, `maxAudioS <= minAudioS` ou
@@ -62,34 +105,13 @@ export function parseSpotEngine(
   if (raw == null || raw.trim() === '') return base;
   const pairs = parsePairs(variable, raw);
   const next = { ...base };
-  if (pairs.model !== undefined) {
-    if (pairs.model === '') fail(variable, '"model" em branco');
-    next.model = pairs.model;
+  applyModel(variable, next, pairs.model);
+  for (const { key: field, min } of NUMERIC_OVERRIDES) {
+    const value = pairs[field];
+    if (value !== undefined) next[field] = parseNumber(variable, field, value, min);
   }
-  if (pairs.usdPerS !== undefined)
-    next.usdPerS = parseNumber(variable, 'usdPerS', pairs.usdPerS, 0);
-  if (pairs.minAudioS !== undefined)
-    next.minAudioS = parseNumber(variable, 'minAudioS', pairs.minAudioS, 0);
-  if (pairs.maxAudioS !== undefined)
-    next.maxAudioS = parseNumber(variable, 'maxAudioS', pairs.maxAudioS, 0);
-  if (pairs.etaBaseS !== undefined)
-    next.etaBaseS = parseNumber(variable, 'etaBaseS', pairs.etaBaseS, 0);
-  if (pairs.etaPerAudioS !== undefined) {
-    next.etaPerAudioS = parseNumber(variable, 'etaPerAudioS', pairs.etaPerAudioS, 0);
-  }
-  if (pairs.quoteRounding !== undefined) {
-    if (pairs.quoteRounding !== 'exact' && pairs.quoteRounding !== 'ceil_second') {
-      fail(variable, `"quoteRounding" inválido ("${pairs.quoteRounding}"): exact | ceil_second`);
-    }
-    next.quoteRounding = pairs.quoteRounding;
-  }
-  if (pairs.resolution !== undefined) {
-    if (!next.resolutions.includes(pairs.resolution)) {
-      const aceitas = next.resolutions.join(', ') || 'nenhuma: este motor não tem o campo';
-      fail(variable, `"resolution" inválida ("${pairs.resolution}"; aceitas: ${aceitas})`);
-    }
-    next.resolution = pairs.resolution;
-  }
+  applyQuoteRounding(variable, next, pairs.quoteRounding);
+  applyResolution(variable, next, pairs.resolution);
   if (next.maxAudioS <= next.minAudioS) {
     fail(
       variable,
