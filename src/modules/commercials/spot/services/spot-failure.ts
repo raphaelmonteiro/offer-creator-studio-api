@@ -1,4 +1,7 @@
-import { TerminalProviderError } from '../../../../shared/providers/provider-errors';
+import {
+  TerminalProviderError,
+  TransientProviderError,
+} from '../../../../shared/providers/provider-errors';
 import {
   MC_FAILURE_GENERIC_MESSAGE,
   mcFailurePresentation,
@@ -29,7 +32,12 @@ export function spotFailureFrom(err: unknown): { failure: SpotFailureRecord; ale
       alert: false,
     };
   }
-  const code = err instanceof TerminalProviderError ? err.code : 'compile_failed';
+  const code =
+    err instanceof TerminalProviderError
+      ? err.code
+      : err instanceof TransientProviderError
+        ? 'provider_transient'
+        : 'compile_failed';
   const presentation = mcFailurePresentation(code);
   return {
     failure: {

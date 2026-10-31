@@ -15,12 +15,14 @@ import { migrateSpotDocument } from '../domain/spot-document.migrations';
 import { parseSpotConfig } from '../domain/spot-engine-config';
 import { planSpotEngine, SpotPlanError } from '../domain/spot-planner';
 import { assertDocumentPreparable } from '../domain/spot-prepare-rules';
+import { SpokenBeat } from '../domain/spot-spoken-check';
 import { buildHighlights, buildSpotTimeline } from '../domain/spot-timeline';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { spliceBeatAudio } from './spot-audio-tools';
 import { recordSpotAdminAlertOnce } from './spot-admin-alert';
 import { spotFailureFrom } from './spot-failure';
+import { SpotSpokenCheckService } from './spot-spoken-check.service';
 import { SpotStateService } from './spot-state.service';
 import { BeatTtsResult, SpotTtsService } from './spot-tts.service';
 
@@ -81,6 +83,7 @@ export class SpotCompileService {
     private readonly state: SpotStateService,
     private readonly commercials: CommercialsService,
     private readonly transitions: TaskTransitionService,
+    private readonly spoken: SpotSpokenCheckService,
   ) {}
 
   async compile(job: SpotCompileJob): Promise<void> {
@@ -127,8 +130,55 @@ export class SpotCompileService {
       })),
     );
     const compiled = assembleCompiled({ document, results, timeline, audioAsset, spliced });
+    const sttUsd = await this.checkSpoken({
+      spot,
+      version: args.version,
+      document,
+      compiled,
+      audio: spliced.buffer,
+    });
     this.planEngine(document, compiled);
-    return { compiled, usd: results.reduce((sum, r) => sum + r.usd, 0) };
+    return { compiled, usd: results.reduce((sum, r) => sum + r.usd, 0) + sttUsd };
+  }
+
+  /**
+   * Conferência do falado por STT (1.11): o resultado entra em `compiled` (por beat e em avisos
+   * pt-BR) e nunca bloqueia sozinho; STT fora do ar propaga e a versão vai a `needs_attention`.
+   */
+  private async checkSpoken(args: {
+    spot: McSpot;
+    version: McSpotVersion;
+    document: SpotDocument;
+    compiled: SpotCompiled;
+    audio: Buffer;
+  }): Promise<number> {
+    const { document, compiled } = args;
+    const beats: SpokenBeat[] = compiled.beats.map((b, i) => {
+      const beat = document.beats[i];
+      return beat.kind === 'offer'
+        ? {
+            beatId: b.beatId,
+            kind: 'offer',
+            startMs: b.startMs,
+            endMs: b.endMs,
+            name: beat.snapshot.name,
+            price: beat.snapshot.price,
+          }
+        : { beatId: b.beatId, kind: beat.kind, startMs: b.startMs, endMs: b.endMs };
+    });
+    const result = await this.spoken.verify({
+      userId: args.spot.userId,
+      spotId: args.spot.id,
+      versionId: args.version.id,
+      audio: args.audio,
+      audioAssetId: compiled.audioAssetId,
+      audioMs: compiled.totalMs,
+      beats,
+    });
+    for (const beat of compiled.beats)
+      beat.spokenCheck = result.spokenChecks.get(beat.beatId) ?? null;
+    compiled.warnings.push(...result.warnings);
+    return result.usd;
   }
 
   /** TTS de cada beat em série (cache por hash; o beat regerado ignora o cache). */

@@ -88,6 +88,8 @@ import { SpotPrepareService } from './spot/services/spot-prepare.service';
 import { SpotStateService } from './spot/services/spot-state.service';
 import { SpotTtsService } from './spot/services/spot-tts.service';
 import { SpotHedraAdapter } from './spot/services/spot-hedra.adapter';
+import { ElevenLabsSttProvider } from '../../shared/providers/elevenlabs-stt.provider';
+import { SpotSpokenCheckService } from './spot/services/spot-spoken-check.service';
 import { SpotQuoteService } from './spot/services/spot-quote.service';
 import { SpotConfirmService } from './spot/services/spot-confirm.service';
 import { SpotAdminCostsService } from './spot/services/spot-admin-costs.service';
@@ -244,6 +246,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotHedraAdapter,
     SpotOmniHumanAdapter,
     SpotClipProviderResolver,
+    ElevenLabsSttProvider,
+    SpotSpokenCheckService,
     SpotQuoteService,
     SpotConfirmService,
     SpotAdminCostsService,
