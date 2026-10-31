@@ -1,0 +1,162 @@
+import { computeCompileHash } from '../domain/spot-compiled';
+import { McSpot } from '../entities/mc-spot.entity';
+import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { SpotPrepareService } from './spot-prepare.service';
+
+const offerBeat = {
+  id: 'o1',
+  kind: 'offer',
+  productId: 'p',
+  snapshot: { name: 'Arroz', price: '5,89', originalPrice: null, unit: null, imageUrl: null },
+  spoken: 'x',
+};
+const doc = (over: Record<string, unknown> = {}) => ({
+  schemaVersion: 1,
+  art: {
+    kind: 'upload',
+    assetId: 'a',
+    sourceArt: null,
+    widthPx: 1080,
+    heightPx: 1350,
+    aspectRatio: '4:5',
+    hash: 'h',
+  },
+  character: {
+    kitId: 'k',
+    bibleVersion: 1,
+    bibleVersionId: 'b',
+    masterViewAssetId: 'm',
+    voiceId: 'voz',
+    voiceDelivery: null,
+    lexicon: [],
+    subject: 's',
+    origin: 'mascot',
+  },
+  tier: 'economico',
+  mode: 'over_art',
+  contextSource: 'art_as_is',
+  region: { x: 0, y: 0.66, w: 0.45, h: 0.34 },
+  coverage: { status: 'confirmed', source: 'operator', regions: [] },
+  beats: [offerBeat],
+  plan: { preset: 'apresenta', candidatesPerRound: 2 },
+  coverageMoments: [],
+  finish: {
+    vignette: false,
+    backgroundPreset: 'none',
+    channel: null,
+    music: false,
+    captions: false,
+  },
+  ...over,
+});
+
+function setup(version: Record<string, unknown>, runs = 1) {
+  const spot = { id: 's1', userId: 'u1', currentVersionId: 'v1', revision: 3 };
+  const fullVersion = { id: 'v1', spotId: 's1', version: 1, compileHash: null, ...version };
+  const repos = new Map<unknown, unknown>([
+    [McSpot, { findOneBy: jest.fn().mockResolvedValue(spot) }],
+    [McSpotVersion, { findOneBy: jest.fn().mockResolvedValue(fullVersion) }],
+  ]);
+  const manager = { findOneByOrFail: jest.fn().mockResolvedValue({ revision: 4 }) };
+  const dataSource = {
+    getRepository: (e: unknown) => repos.get(e),
+    transaction: (fn: (m: unknown) => unknown) => fn(manager),
+  };
+  const state = { move: jest.fn().mockResolvedValue(true) };
+  const queue = { publish: jest.fn().mockResolvedValue('job') };
+  const views = { load: jest.fn().mockResolvedValue({ id: 's1' }) };
+  const executions = { countSpeechRuns: jest.fn().mockResolvedValue(runs) };
+  const service = new SpotPrepareService(
+    dataSource as never,
+    state as never,
+    queue as never,
+    views as never,
+    executions as never,
+  );
+  return { service, state, queue };
+}
+
+beforeAll(() => {
+  process.env.MC_FORMATS = 'spot';
+});
+afterAll(() => {
+  delete process.env.MC_FORMATS;
+});
+
+describe('SpotPrepareService', () => {
+  it('draft válido: CAS draft → compiling com a revisão do cliente e job na mesma transação', async () => {
+    const { service, state, queue } = setup({ status: 'draft', document: doc() });
+    const result = await service.prepare('u1', 's1', 3);
+    expect(result.replayed).toBe(false);
+    expect(state.move).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ from: 'draft', to: 'compiling', expectedRevision: 3 }),
+    );
+    expect(queue.publish).toHaveBeenCalledWith(
+      'mc.spot',
+      expect.objectContaining({ kind: 'compile', versionId: 'v1' }),
+      expect.objectContaining({ manager: expect.anything() }),
+    );
+  });
+
+  it('repetição: já compiling devolve o estado atual sem enfileirar', async () => {
+    const { service, queue } = setup({ status: 'compiling', document: doc() });
+    expect((await service.prepare('u1', 's1', 1)).replayed).toBe(true);
+    expect(queue.publish).not.toHaveBeenCalled();
+  });
+
+  it('repetição: compiled com o mesmo hash não faz nova chamada paga', async () => {
+    const document = doc();
+    const { service, queue } = setup({
+      status: 'compiled',
+      document,
+      compileHash: computeCompileHash(document as never),
+    });
+    expect((await service.prepare('u1', 's1', 1)).replayed).toBe(true);
+    expect(queue.publish).not.toHaveBeenCalled();
+  });
+
+  it('arte enviada sem cobertura confirmada: 422 SPOT_COVERAGE_REQUIRED, nada enfileirado', async () => {
+    const { service, queue } = setup({
+      status: 'draft',
+      document: doc({ coverage: { status: 'pending', source: 'operator', regions: [] } }),
+    });
+    await expect(service.prepare('u1', 's1', 3)).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'SPOT_COVERAGE_REQUIRED' }),
+    });
+    expect(queue.publish).not.toHaveBeenCalled();
+  });
+
+  it('estado que não é draft: 409 SPOT_INVALID_STATE', async () => {
+    const { service } = setup({ status: 'generating', document: doc() });
+    await expect(service.prepare('u1', 's1', 3)).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'SPOT_INVALID_STATE' }),
+    });
+  });
+
+  it('regenerar a fala: compiled → draft → compiling, com o beat no job', async () => {
+    const { service, state, queue } = setup({ status: 'compiled', document: doc() }, 1);
+    await service.regenerateSpeech('u1', 's1', 'o1', 3);
+    expect(state.move).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      expect.objectContaining({ from: 'compiled', to: 'draft', expectedRevision: 3 }),
+    );
+    expect(state.move).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      expect.objectContaining({ from: 'draft', to: 'compiling' }),
+    );
+    expect(queue.publish.mock.calls[0][1]).toMatchObject({ regenerateBeatId: 'o1' });
+  });
+
+  it('4ª geração do mesmo texto: 422 SPOT_SPEECH_RETRY_LIMIT; beat inexistente: 404', async () => {
+    const { service } = setup({ status: 'compiled', document: doc() }, 4);
+    await expect(service.regenerateSpeech('u1', 's1', 'o1', 3)).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'SPOT_SPEECH_RETRY_LIMIT' }),
+    });
+    await expect(service.regenerateSpeech('u1', 's1', 'nada', 3)).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'SPOT_BEAT_NOT_FOUND' }),
+    });
+  });
+});

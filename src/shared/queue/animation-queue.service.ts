@@ -29,6 +29,11 @@ export const QUEUES = {
    * recursos, expiração própria de 900 s).
    */
   MC_RENDER: 'mc.render',
+  /**
+   * Comerciais (change spot-ator-unico, design 15.2): compilação do roteiro, clipes e ingest do
+   * `spot` (I/O, concorrência 3). O render usa `mc.render` e o finalize `mc.ffmpeg`.
+   */
+  MC_SPOT: 'mc.spot',
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

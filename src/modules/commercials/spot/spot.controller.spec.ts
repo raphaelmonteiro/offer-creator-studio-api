@@ -8,7 +8,7 @@ describe('SpotController', () => {
     get: jest.fn().mockResolvedValue('spot'),
     getVersion: jest.fn().mockResolvedValue('versao'),
   };
-  const controller = new SpotController(service as unknown as SpotService);
+  const controller = new SpotController(service as unknown as SpotService, {} as never);
   const user = { id: 'u1' };
 
   it('delega ao service sempre com o usuário do token (nunca do corpo)', async () => {

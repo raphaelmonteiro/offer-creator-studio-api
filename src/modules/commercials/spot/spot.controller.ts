@@ -5,15 +5,20 @@ import {
   Param,
   ParseIntPipe,
   ParseUUIDPipe,
+  HttpCode,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/user.decorator';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { McEnabledGuard } from '../mc-enabled.guard';
 import { CreateSpotDto, ListSpotsQueryDto } from './dto/create-spot.dto';
+import { SpotRevisionDto } from './dto/spot-command.dto';
+import { SpotCommandResult, SpotPrepareService } from './services/spot-prepare.service';
 import { SpotService } from './services/spot.service';
 
 /**
@@ -25,7 +30,10 @@ import { SpotService } from './services/spot.service';
 @UseGuards(JwtAuthGuard, McEnabledGuard)
 @Controller('commercials/spots')
 export class SpotController {
-  constructor(private readonly spots: SpotService) {}
+  constructor(
+    private readonly spots: SpotService,
+    private readonly prepareService: SpotPrepareService,
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Spot: cria o rascunho (versão 1), sem chamada paga' })
@@ -53,5 +61,42 @@ export class SpotController {
     @Param('n', ParseIntPipe) n: number,
   ) {
     return this.spots.getVersion(user.id, id, n);
+  }
+
+  @Post(':id/prepare')
+  @HttpCode(202)
+  @ApiOperation({ summary: 'Spot: prepara o roteiro (TTS por beat, emenda, duração); idempotente' })
+  async prepare(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SpotRevisionDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.reply(res, await this.prepareService.prepare(user.id, id, dto.expectedRevision));
+  }
+
+  @Post(':id/beats/:beatId/regenerate-speech')
+  @HttpCode(202)
+  @ApiOperation({ summary: 'Spot: refaz só a fala de uma frase (máx. 3 por frase e versão)' })
+  async regenerateSpeech(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('beatId', ParseUUIDPipe) beatId: string,
+    @Body() dto: SpotRevisionDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.prepareService.regenerateSpeech(
+      user.id,
+      id,
+      beatId,
+      dto.expectedRevision,
+    );
+    return this.reply(res, result);
+  }
+
+  /** Repetição devolve o estado atual com 200; comando novo, 202 (design 7.3). */
+  private reply(res: Response, result: SpotCommandResult) {
+    if (result.replayed) res.status(200);
+    return result.view;
   }
 }

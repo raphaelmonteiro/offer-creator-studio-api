@@ -76,6 +76,12 @@ import { McSpotExecution } from './spot/entities/mc-spot-execution.entity';
 import { McSpotQuote } from './spot/entities/mc-spot-quote.entity';
 import { McSpotVersion } from './spot/entities/mc-spot-version.entity';
 import { SpotLedgerService } from './spot/services/spot-ledger.service';
+import { SpotCompileProcessor } from './spot/processors/spot-compile.processor';
+import { SpotCompileJob, SpotCompileService } from './spot/services/spot-compile.service';
+import { SpotExecutionService } from './spot/services/spot-execution.service';
+import { SpotPrepareService } from './spot/services/spot-prepare.service';
+import { SpotStateService } from './spot/services/spot-state.service';
+import { SpotTtsService } from './spot/services/spot-tts.service';
 import { SpotHedraAdapter } from './spot/services/spot-hedra.adapter';
 import { SpotOmniHumanAdapter } from './spot/services/spot-omnihuman.adapter';
 import { McPiecesService } from './services/mc-pieces.service';
@@ -207,6 +213,13 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     McWindowPriceService,
     // spot-ator-unico (1.2): ledger por chamada paga.
     SpotLedgerService,
+    // 1.7: compilador do roteiro (TTS por beat, emenda, timeline) e comandos prepare/regenerate-speech.
+    SpotStateService,
+    SpotExecutionService,
+    SpotTtsService,
+    SpotCompileService,
+    SpotCompileProcessor,
+    SpotPrepareService,
     SpotService,
     SpotViewService,
     SpotBibleService,
@@ -245,6 +258,7 @@ export class CommercialsModule implements OnModuleInit {
     private readonly reconciler: McReconcilerService,
     private readonly voices: McVoicesService,
     private readonly bibleMasterViewProcessor: BibleMasterViewProcessor,
+    private readonly spotCompileProcessor: SpotCompileProcessor,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -352,6 +366,13 @@ export class CommercialsModule implements OnModuleInit {
         MC_QUEUE_CONCURRENCY[QUEUES.MC_RENDER] ?? 1,
         (d: { stepId: string; type?: string }) => this.dispatchRender(d),
         () => this.resourceGuard.admitHeavyJob(),
+      );
+      // spot-ator-unico (1.7): compilador do roteiro; clipes e ingest entram nas tasks 1.9 e 1.10.
+      await this.queue.subscribe(
+        QUEUES.MC_SPOT,
+        MC_QUEUE_CONCURRENCY[QUEUES.MC_SPOT] ?? 3,
+        (d: { kind: string } & SpotCompileJob) =>
+          d.kind === 'compile' ? this.spotCompileProcessor.process(d) : Promise.resolve(),
       );
       // Watchdog de steps órfãos (domain/mc-watchdog.ts): repõe jobs de steps
       // cujo job pg-boss morreu (ex.: retries queimados por recusa do guard).

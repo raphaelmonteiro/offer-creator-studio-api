@@ -18,6 +18,7 @@ import { SPOT_STATUSES } from '../domain/spot-state-machine';
 import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { findOwnedSpot } from './spot-lookup';
 import { SpotViewService } from './spot-view.service';
 
 const notFound = (code: string, message: string) => new NotFoundException({ code, message });
@@ -210,18 +211,12 @@ export class SpotService {
     };
   }
 
-  private async ownedSpot(userId: string, id: string): Promise<McSpot> {
-    const spot = await this.dataSource.getRepository(McSpot).findOneBy({ id, userId });
-    if (!spot) throw notFound('SPOT_NOT_FOUND', 'Vídeo não encontrado.');
-    return spot;
+  private ownedSpot(userId: string, id: string): Promise<McSpot> {
+    return findOwnedSpot(this.dataSource, userId, id);
   }
 
   async get(userId: string, id: string) {
-    const spot = await this.ownedSpot(userId, id);
-    const versions = await this.dataSource
-      .getRepository(McSpotVersion)
-      .find({ where: { spotId: spot.id }, order: { version: 'ASC' } });
-    return this.views.spotView(spot, versions, null);
+    return this.views.load(await this.ownedSpot(userId, id));
   }
 
   async getVersion(userId: string, id: string, version: number) {

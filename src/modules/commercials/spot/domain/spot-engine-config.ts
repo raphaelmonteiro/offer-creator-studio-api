@@ -127,6 +127,8 @@ export interface SpotConfig {
   tierCeilingUsd: { economico: number; premium: number };
   quoteTtlS: number;
   visionUsdPerCall: number;
+  /** Estimativa do TTS no ledger (US$ por 1000 caracteres); a ElevenLabs não devolve US$ por chamada. */
+  ttsUsdPer1kChars: number;
 }
 
 /** Lê e valida as variáveis do `spot`; valor inválido derruba o boot com mensagem legível. */
@@ -151,6 +153,7 @@ export function parseSpotConfig(env: Env = process.env): SpotConfig {
     },
     quoteTtlS: Math.floor(num('MC_SPOT_QUOTE_TTL_S', 1800, 1)),
     visionUsdPerCall: num('MC_SPOT_VISION_USD_PER_CALL', 0.003),
+    ttsUsdPer1kChars: num('MC_SPOT_TTS_USD_PER_1K_CHARS', 0.08),
   };
 }
 

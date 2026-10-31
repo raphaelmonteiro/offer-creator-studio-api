@@ -35,6 +35,8 @@ export const MC_QUEUE_CONCURRENCY: Partial<Record<QueueName, number>> = {
   [QUEUES.MC_FFMPEG]: 1,
   /** Render Remotion do F2 (tarefa 6.5): um navegador headless por vez (CPU da VM). */
   [QUEUES.MC_RENDER]: 1,
+  /** Spot (compilação do roteiro, clipes, ingest): I/O com fornecedor, poucos em paralelo. */
+  [QUEUES.MC_SPOT]: 3,
 };
 
 export const MC_QUEUE_EXPIRE_S: Partial<Record<QueueName, number>> = {
@@ -47,6 +49,8 @@ export const MC_QUEUE_EXPIRE_S: Partial<Record<QueueName, number>> = {
   [QUEUES.MC_FFMPEG]: 600,
   /** Render do F2: ~4 min por 30 s de vídeo na concorrência 1 (benchmark local) — teto de 15 min. */
   [QUEUES.MC_RENDER]: 900,
+  /** Spot: TTS por beat + emenda (compilação) e clipes; 30 min cobrem a espera do fornecedor (design 15.2). */
+  [QUEUES.MC_SPOT]: 1800,
 };
 
 // ───────────────────────── expiração dos jobs do kit ─────────────────────────

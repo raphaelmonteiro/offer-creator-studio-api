@@ -1,7 +1,7 @@
 import { formatOfferPrice } from '../../domain/mc-art-offers';
-import { precoPorExtenso } from '../../domain/mc-preco-extenso';
 import type { McAspectRatio, McSourceArtKind } from '../../domain/mc-types';
 import type { McVoiceDeliveryOverride } from '../../domain/mc-voice-delivery';
+import { offerSpokenText } from './spot-beats';
 
 /** Versão atual do documento do spot (`mc_spot_versions.schemaVersion`). Migração: `spot-document.migrations.ts`. */
 export const SPOT_DOCUMENT_SCHEMA_VERSION = 1;
@@ -137,6 +137,6 @@ export function buildOfferBeat(id: string, product: SpotCatalogProduct): SpotBea
       unit: product.unit?.trim() || null,
       imageUrl: product.imageUrl ?? null,
     },
-    spoken: `${product.name}, ${precoPorExtenso(price)}`,
+    spoken: offerSpokenText({ name: product.name, price }),
   };
 }

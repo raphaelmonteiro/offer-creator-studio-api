@@ -78,6 +78,7 @@ describe('parseSpotConfig', () => {
       tierCeilingUsd: { economico: 3, premium: 7 },
       quoteTtlS: 1800,
       visionUsdPerCall: 0.003,
+      ttsUsdPer1kChars: 0.08,
     });
   });
   it('min >= max e número inválido derrubam', () => {

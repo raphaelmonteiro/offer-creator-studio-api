@@ -43,7 +43,7 @@ describe('buildSpotDocument', () => {
     expect(offer).toMatchObject({
       kind: 'offer',
       snapshot: { name: 'Arroz Tio João 5kg', price: '24,90' },
-      spoken: 'Arroz Tio João 5kg, vinte e quatro reais e noventa centavos',
+      spoken: 'Arroz Tio João 5kg, por vinte e quatro reais e noventa centavos',
     });
     expect(doc.beats[2]).toMatchObject({ snapshot: { price: '7,50' } });
     expect(doc.coverageMoments).toEqual([]);

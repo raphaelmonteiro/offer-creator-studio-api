@@ -100,6 +100,15 @@ const CATALOG: Readonly<Record<string, CatalogEntry>> = {
       'A montagem do vídeo foi interrompida antes de terminar. Use "Refazer" para montar de novo; se continuar, fale com o suporte.',
     action: 'refazer',
   },
+  // spot-ator-unico (design 12.2): operações N+1 e rodada sem tomada utilizável
+  spot_duration_out_of_range: {
+    message: 'O roteiro ficou fora da duração deste tipo de vídeo (de 15 a 30 s). Ajuste o texto.',
+    action: 'ajustar_cena',
+  },
+  spot_candidates_failed: {
+    message: 'As duas gravações desta rodada não saíram. Tente de novo.',
+    action: 'refazer',
+  },
   script_failed: {
     message: 'Não foi possível criar o roteiro do vídeo. Crie o vídeo de novo.',
     action: null,

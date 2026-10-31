@@ -4,6 +4,8 @@ import { DataSource, In } from 'typeorm';
 import { AnimationAsset } from '../../../../shared/media-assets/animation-asset.entity';
 import { VoiceCatalogEntry } from '../../../../shared/voice/voice-catalog.entity';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
+import { beatSpokenText } from '../domain/spot-beats';
+import { SpotCompiled } from '../domain/spot-compiled';
 import { SpotDocument } from '../domain/spot-document';
 import { SPOT_GENERATE_ANOTHER_MAX } from '../domain/spot-limits';
 import { SpotStatus } from '../domain/spot-state-machine';
@@ -86,13 +88,52 @@ export class SpotViewService {
     };
   }
 
+  /** `compiled` da seção 7.2: URL do áudio, beats com o texto MOSTRADO (sem léxico) e avisos pt-BR. */
+  private async compiledView(version: McSpotVersion, document: SpotDocument) {
+    const compiled = version.compiled as unknown as SpotCompiled | null;
+    if (!compiled) return null;
+    const urls = await this.assetUrls([compiled.audioAssetId]);
+    const beats = new Map(document.beats.map((b) => [b.id, b]));
+    return {
+      audioUrl: urls.get(compiled.audioAssetId) ?? '',
+      totalMs: compiled.totalMs,
+      beats: compiled.beats.flatMap((b) => {
+        const beat = beats.get(b.beatId);
+        if (!beat) return [];
+        return [
+          {
+            beatId: b.beatId,
+            kind: beat.kind,
+            startMs: b.startMs,
+            endMs: b.endMs,
+            text: beatSpokenText(beat),
+            spokenCheck: b.spokenCheck,
+          },
+        ];
+      }),
+      warnings: compiled.warnings.map((w) => ({
+        code: w.code,
+        beatId: w.beatId ?? null,
+        message: w.message,
+      })),
+    };
+  }
+
+  /** Spot com todas as versões (corpo das respostas dos comandos). */
+  async load(spot: McSpot) {
+    const versions = await this.dataSource
+      .getRepository(McSpotVersion)
+      .find({ where: { spotId: spot.id }, order: { version: 'ASC' } });
+    return this.spotView(spot, versions, null);
+  }
+
   async versionView(version: McSpotVersion) {
     return {
       version: version.version,
       status: version.status as SpotStatus,
       origin: version.origin,
       document: await this.documentView(version.document),
-      compiled: null,
+      compiled: await this.compiledView(version, migrateSpotDocument(version.document)),
       rounds: version.rounds,
       generateAnotherLeft: Math.max(
         0,
