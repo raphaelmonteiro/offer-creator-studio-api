@@ -1,7 +1,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { FfmpegRunner } from '../../../../shared/ffmpeg/ffmpeg-runner';
-import { GrayImage } from '../domain/spot-framing';
+import { GrayImage } from '../domain/spot-window';
 
 /** Lado maior das miniaturas de alinhamento e enquadramento (design 10.6: 128 px). */
 export const SPOT_THUMB_PX = 128;

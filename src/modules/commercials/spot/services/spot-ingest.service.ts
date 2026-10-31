@@ -17,15 +17,8 @@ import {
 } from '../../domain/mc-talk-conform-graph';
 import { McStorageService } from '../../services/mc-storage.service';
 import { parseSpotConfig } from '../domain/spot-engine-config';
-import {
-  estimateWindow,
-  FramingResult,
-  GrayImage,
-  judgeFraming,
-  motionBox,
-  regionFrameEdges,
-  windowToPlacement,
-} from '../domain/spot-framing';
+import { FramingResult, judgeFraming, motionBox, regionFrameEdges } from '../domain/spot-framing';
+import { estimateWindow, GrayImage, windowToPlacement } from '../domain/spot-window';
 import { CandidateInspection } from '../domain/spot-inspection';
 import { boxToPixels } from '../domain/spot-model-facing';
 import { ClipContext } from './spot-clip-candidate.service';

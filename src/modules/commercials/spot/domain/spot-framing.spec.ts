@@ -1,11 +1,5 @@
-import {
-  estimateWindow,
-  GrayImage,
-  judgeFraming,
-  motionBox,
-  regionFrameEdges,
-  windowToPlacement,
-} from './spot-framing';
+import { judgeFraming, motionBox, regionFrameEdges } from './spot-framing';
+import { estimateWindow, GrayImage, windowToPlacement } from './spot-window';
 
 const W = 128;
 const H = 112;
