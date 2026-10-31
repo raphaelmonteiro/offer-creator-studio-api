@@ -55,6 +55,7 @@ import { McPipelineService } from './services/mc-pipeline.service';
 import { McArtService } from './services/mc-art.service';
 import { McFromArtService } from './services/mc-from-art.service';
 import { McPiece } from './entities/mc-piece.entity';
+import { SpotLedgerService } from './spot/services/spot-ledger.service';
 import { McPiecesService } from './services/mc-pieces.service';
 import { McFromPieceService } from './services/mc-from-piece.service';
 import { McPieceProjectController } from './mc-piece-project.controller';
@@ -169,6 +170,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     // Leituras derivadas (8.3 / 4.7): custo de fornecedor e aviso de janela sobre preço.
     McAdminCostsService,
     McWindowPriceService,
+    // spot-ator-unico (1.2): ledger por chamada paga.
+    SpotLedgerService,
     McEnabledGuard,
   ],
 })

@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
-export const MC_KIT_CANDIDATE_KINDS = ['mascotization', 'mouth_variant'] as const;
+export const MC_KIT_CANDIDATE_KINDS = ['mascotization', 'mouth_variant', 'master_view'] as const;
 export type McKitCandidateKind = (typeof MC_KIT_CANDIDATE_KINDS)[number];
 
 /**
@@ -30,7 +30,8 @@ export class McKitCandidate {
 
   /**
    * Natureza da rodada: `mascotization` (candidatos derivados do logo) ou
-   * `mouth_variant` (variante com boca da identidade atual, gate de boca).
+   * `mouth_variant` (variante com boca da identidade atual, gate de boca) ou
+   * `master_view` (vista mestre da Bíblia do Personagem, spot-ator-unico).
    */
   @Column({ type: 'varchar', length: 20, default: 'mascotization' })
   kind: McKitCandidateKind;
@@ -49,6 +50,10 @@ export class McKitCandidate {
 
   @Column({ type: 'boolean', default: false })
   chosen: boolean;
+
+  /** Versão da Bíblia a que a vista mestre pertence (só `kind = 'master_view'`); referência lógica. */
+  @Column({ type: 'uuid', nullable: true })
+  bibleVersionId: string | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

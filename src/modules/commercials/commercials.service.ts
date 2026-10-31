@@ -800,7 +800,7 @@ export class CommercialsService {
     manager: EntityManager,
     event: {
       userId: string;
-      refKind: 'kit' | 'project' | 'scene' | 'step';
+      refKind: McEvent['refKind'];
       refId: string;
       kind: string;
       fromStatus?: string | null;

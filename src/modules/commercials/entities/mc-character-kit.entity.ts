@@ -11,7 +11,7 @@ import { McKitStatus } from '../domain/mc-state-machines';
 export { McKitStatus };
 
 /** numeric do pg chega como texto: a coluna de custo do kit sai como número (US$) na entidade e na API. */
-const usdColumn = {
+export const usdColumn = {
   to: (value: number | null | undefined) => value,
   from: (value: string | number | null) => (value == null ? 0 : Number(value)),
 };

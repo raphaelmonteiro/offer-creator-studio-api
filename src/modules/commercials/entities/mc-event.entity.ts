@@ -17,7 +17,7 @@ export class McEvent {
 
   /** A qual entidade o evento se refere. */
   @Column({ type: 'varchar', length: 10 })
-  refKind: 'kit' | 'project' | 'scene' | 'step';
+  refKind: 'kit' | 'project' | 'scene' | 'step' | 'spot' | 'bible';
 
   @Column({ type: 'uuid' })
   refId: string;
