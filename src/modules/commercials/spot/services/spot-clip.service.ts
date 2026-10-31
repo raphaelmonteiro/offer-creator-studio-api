@@ -13,20 +13,26 @@ import {
   MC_FIRST_POLL_DELAY_S,
   mcPollBackoffS,
 } from '../../domain/mc-pipeline.config';
-import { mcFailurePresentation } from '../../domain/mc-failure-messages';
 import { SpotCompiled } from '../domain/spot-compiled';
 import { reviewStatusFor } from '../domain/spot-review';
 import { SpotDocument } from '../domain/spot-document';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
 import { spotEngines } from '../domain/spot-engine-config';
 import { roundCost } from '../domain/spot-quote';
-import { buildPresetPrompt } from '../domain/spot-presets';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { McSpotExecution } from '../entities/mc-spot-execution.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { ClipContext, SpotClipCandidateService } from './spot-clip-candidate.service';
-import { RoundInputs, SpotClipInputsService } from './spot-clip-inputs.service';
+import { SpotClipInputsService } from './spot-clip-inputs.service';
+import {
+  candidatePrompt,
+  roundFailure,
+  roundMetaOf,
+  savedInputsOf,
+  SubmitRound,
+  uploadsOf,
+} from './spot-clip-round-meta';
 import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
 import { SpotExecutionService } from './spot-execution.service';
 import { SpotRefundService } from './spot-refund.service';
@@ -121,7 +127,7 @@ export class SpotClipService {
       (c) => c.candidate.status === 'pending' && !c.candidate.providerRequestId,
     );
     if (todo.length === 0) return;
-    let round: { inputs: RoundInputs; uploads: NonNullable<ReturnType<typeof uploadsOf>> } | null;
+    let round: SubmitRound | null;
     try {
       round = await this.prepare(todo, document);
     } catch (err) {
@@ -153,6 +159,9 @@ export class SpotClipService {
   private async prepare(todo: ClipContext[], document: SpotDocument) {
     const first = todo[0];
     const saved = uploadsOf(first.execution);
+    const savedInputs = savedInputsOf(first.execution);
+    // reentrega: URLs e leitura da entrada já guardadas, nenhuma conferência de visão paga de novo (R33)
+    if (saved && savedInputs) return { inputs: savedInputs, uploads: saved };
     const inputs = await this.inputs.build({
       userId: first.spot.userId,
       spotId: first.spot.id,
@@ -161,10 +170,10 @@ export class SpotClipService {
       compiled: first.compiled,
       engine: first.engine,
     });
-    if (saved) return { inputs, uploads: saved };
-    const uploads = await first.provider.upload({ image: inputs.image, audio: inputs.audio });
+    const uploads =
+      saved ?? (await first.provider.upload({ image: inputs.image, audio: inputs.audio }));
     for (const ctx of todo) {
-      ctx.execution.meta = { ...ctx.execution.meta, uploads };
+      ctx.execution.meta = { ...ctx.execution.meta, uploads, roundInputs: roundMetaOf(inputs) };
       await this.executions.patch(ctx.execution.id, { meta: ctx.execution.meta });
     }
     return { inputs, uploads };
@@ -173,20 +182,9 @@ export class SpotClipService {
   /** `null` = seguiu; erro terminal de saldo/chave devolvido para parar a série. */
   private async submitOne(
     ctx: ClipContext,
-    round: { inputs: RoundInputs; uploads: NonNullable<ReturnType<typeof uploadsOf>> },
+    round: SubmitRound,
   ): Promise<TerminalProviderError | null> {
-    const document = migrateSpotDocument(ctx.version.document);
-    const prompt = ctx.engine.prompt.supported
-      ? buildPresetPrompt({
-          preset: document.plan.preset,
-          subject: document.character.subject,
-          background: round.inputs.background,
-          side: round.inputs.side,
-          variantIndex: Number(
-            (ctx.execution.meta as { variantIndex?: number })?.variantIndex ?? ctx.candidate.idx,
-          ),
-        })
-      : null;
+    const prompt = candidatePrompt(ctx, round.inputs);
     try {
       await this.candidates.submit(ctx, {
         uploads: round.uploads,
@@ -266,7 +264,7 @@ export class SpotClipService {
     const rows = all.filter((r) => r.round === round);
     if (rows.some((r) => r.status === 'pending' || r.status === 'generating')) return;
     const ready = rows.some((r) => r.status === 'ready');
-    const failure = ready ? null : this.roundFailure(rows);
+    const failure = ready ? null : roundFailure(rows);
     const base = { spotId: version.spotId, versionId: version.id };
     await this.dataSource.transaction(async (manager) => {
       await this.state.move(manager, {
@@ -282,28 +280,4 @@ export class SpotClipService {
     if (failure)
       this.logger.warn(`Spot ${version.spotId}: rodada ${round} sem tomada (${failure.code})`);
   }
-
-  /** Mesmo motivo nas duas tomadas → esse motivo (ex.: sem saldo); misto → "as duas gravações não saíram". */
-  private roundFailure(rows: McSpotCandidate[]) {
-    const codes = new Set(
-      rows.map((r) => (r.failure as { code?: string } | null)?.code ?? 'unknown'),
-    );
-    const same = codes.size === 1 ? [...codes][0] : null;
-    const known = same && rows[0].failure ? (rows[0].failure as Record<string, unknown>) : null;
-    if (known)
-      return { ...(known as { code: string; message: string }), at: new Date().toISOString() };
-    const presentation = mcFailurePresentation('spot_candidates_failed');
-    return {
-      code: 'spot_candidates_failed',
-      message: presentation?.message ?? '',
-      action: presentation?.action ?? 'refazer',
-      at: new Date().toISOString(),
-    };
-  }
-}
-
-function uploadsOf(execution: McSpotExecution) {
-  const uploads = (execution.meta as { uploads?: { imageUrl: string; audioUrl: string } } | null)
-    ?.uploads;
-  return uploads?.imageUrl && uploads.audioUrl ? uploads : null;
 }

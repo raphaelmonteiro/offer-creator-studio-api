@@ -30,6 +30,7 @@ import { McSpotExecution } from '../entities/mc-spot-execution.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { recordSpotAdminAlertOnce } from './spot-admin-alert';
 import { downloadClip } from './spot-clip-download';
+import { clipAssetRow, idempotencyKeyFor } from './spot-clip-asset';
 import { mockClipBuffer } from './spot-clip-mock';
 import { SpotIngestService } from './spot-ingest.service';
 import { spotFailureFrom } from './spot-failure';
@@ -129,10 +130,13 @@ export class SpotClipCandidateService {
     }
     const callId = await this.openCall(ctx);
     await this.precheckBalance(ctx, callId);
-    await this.executions.patch(execution.id, { meta: { ...execution.meta, submitted: true } });
+    // a marca vive TAMBÉM em memória: quem grava `submitFailures` depois (onSubmitError) parte deste
+    // objeto, e sem isto a marca sumiria do banco e o fal receberia um 2º POST pago (R30)
+    execution.meta = { ...execution.meta, submitted: true };
+    await this.executions.patch(execution.id, { meta: execution.meta });
     try {
       const handle = await ctx.provider.submit({
-        idempotencyKey: `spot-${execution.id}`.slice(0, 255),
+        idempotencyKey: idempotencyKeyFor(execution),
         uploads: input.uploads,
         prompt: input.prompt,
         aspectRatio: input.aspectRatio,
@@ -236,26 +240,10 @@ export class SpotClipCandidateService {
     );
     await this.dataSource.transaction(async (manager) => {
       const asset = await manager.save(
-        manager.create(AnimationAsset, {
-          userId: spot.userId,
-          kind: 'spot_clip' as const,
-          status: 'ready' as const,
-          name: `Tomada ${candidate.round}.${candidate.idx} — ${spot.title}`.slice(0, 120),
-          origin: 'ai_generated' as const,
-          fileUrl,
-          mimeType: 'video/mp4',
-          fileSize: String(ingested.file.length),
-          durationMs: measured.durationMs,
-          width: measured.widthPx,
-          height: measured.heightPx,
-          metadata: {
-            spotId: spot.id,
-            versionId: version.id,
-            candidateId: candidate.id,
-            engine: candidate.engineKey,
-            providerRequestId: candidate.providerRequestId,
-          },
-        }),
+        manager.create(
+          AnimationAsset,
+          clipAssetRow({ spot, version, candidate, fileUrl, file: ingested.file, measured }),
+        ),
       );
       await manager.update(
         McSpotCandidate,

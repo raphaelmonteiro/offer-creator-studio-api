@@ -1,7 +1,11 @@
-import { TerminalProviderError } from '../../../../shared/providers/provider-errors';
+import {
+  TerminalProviderError,
+  TransientProviderError,
+} from '../../../../shared/providers/provider-errors';
 import { SpotClipFailedError } from '../domain/spot-clip-provider';
 import { SpotEngineMock } from './spot-engine-mock';
 import { SpotClipCandidateService } from './spot-clip-candidate.service';
+import { idempotencyKeyFor } from './spot-clip-asset';
 import { compiledFixture } from './spot-ops.fixture';
 
 jest.mock('./spot-clip-mock', () => ({
@@ -171,6 +175,28 @@ describe('SpotClipCandidateService', () => {
       code: 'provider_response_lost',
     });
     expect(mock.submits).toHaveLength(0);
+  });
+
+  it('R30 fal: transitório no submit mantém a marca `submitted` (memória e banco) e a reentrega NUNCA reenvia', async () => {
+    const { service, ctx, mock, executions } = setup({ provider: 'fal' });
+    const submit = jest.spyOn(mock, 'submit').mockRejectedValue(new TransientProviderError('503'));
+    await expect(service.submit(ctx, input)).rejects.toBeInstanceOf(TransientProviderError);
+    expect((ctx.execution.meta as Record<string, unknown>).submitted).toBe(true);
+    expect(executions.patch).toHaveBeenCalledWith(
+      'e0',
+      expect.objectContaining({ meta: expect.objectContaining({ submitted: true }) }),
+    );
+    // o que o clip.service grava depois (submitFailures) parte do meta em memória e mantém a marca
+    ctx.execution.meta = { ...ctx.execution.meta, submitFailures: 1 };
+    await expect(service.submit(ctx, input)).rejects.toMatchObject({
+      code: 'provider_response_lost',
+    });
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('chave de idempotência: igual em toda reentrega da mesma tentativa; tentativa nova leva sufixo', () => {
+    expect(idempotencyKeyFor({ id: 'e0', attempt: 1 })).toBe('spot-e0');
+    expect(idempotencyKeyFor({ id: 'e0', attempt: 3 })).toBe('spot-e0-a3');
   });
 
   it('Hedra: o mesmo cenário reenvia com a mesma chave (a Hedra deduplica)', async () => {

@@ -14,10 +14,8 @@ import { SpotEngineCapability } from '../domain/spot-engines';
 import { SpotModelFacingService } from './spot-model-facing.service';
 import { SpotTextVisionService } from './spot-text-vision.service';
 
-/** O que a rodada envia ao motor, montado UMA vez (mesmos arquivos para as duas tomadas). */
-export interface RoundInputs {
-  image: SpotClipFile;
-  audio: SpotClipFile;
+/** Leitura da entrada que fica na execução (reentrega não refaz a visão paga). */
+export interface RoundMeta {
   /** Razão suportada mais próxima (null = o motor escolhe pela imagem). */
   aspectRatio: string | null;
   /** Palavras do fundo e lado para os prompts dos presets. */
@@ -25,6 +23,12 @@ export interface RoundInputs {
   side: 'left' | 'right';
   /** `false` = visão indisponível: a tomada segue ao gate humano com a nota de "não conferido". */
   checkedByVision: boolean;
+}
+
+/** O que a rodada envia ao motor, montado UMA vez (mesmos arquivos para as duas tomadas). */
+export interface RoundInputs extends RoundMeta {
+  image: SpotClipFile;
+  audio: SpotClipFile;
 }
 
 const missing = (what: string) =>
