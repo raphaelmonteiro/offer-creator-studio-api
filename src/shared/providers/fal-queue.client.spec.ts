@@ -175,4 +175,45 @@ describe('FalQueueClient — cliente genérico da fila fal (plano §5.2)', () =>
       delete process.env.FAL_QUEUE_BASE_URL;
     }
   });
+
+  describe('uploadFile (storage do fal)', () => {
+    const file = { data: Buffer.from('x'), filename: 'a.mp3', mime: 'audio/mpeg' };
+
+    it('initiate + PUT e devolve a file_url; base por FAL_STORAGE_BASE_URL', async () => {
+      process.env.FAL_STORAGE_BASE_URL = 'http://fake-fal:8000/';
+      try {
+        fetchSpy.mockResolvedValueOnce(
+          jsonResponse(200, {
+            upload_url: 'http://fake-fal:8000/put/1',
+            file_url: 'https://v3.fal.media/f/1',
+          }),
+        );
+        fetchSpy.mockResolvedValueOnce(jsonResponse(200, {}));
+        expect(await client.uploadFile(file)).toBe('https://v3.fal.media/f/1');
+        const [initUrl, initInit] = fetchSpy.mock.calls[0] as [string, RequestInit];
+        expect(initUrl).toBe(
+          'http://fake-fal:8000/storage/upload/initiate?storage_type=fal-cdn-v3',
+        );
+        expect(JSON.parse(String(initInit.body))).toEqual({
+          content_type: 'audio/mpeg',
+          file_name: 'a.mp3',
+        });
+        expect((fetchSpy.mock.calls[1][1] as RequestInit).method).toBe('PUT');
+      } finally {
+        delete process.env.FAL_STORAGE_BASE_URL;
+      }
+    });
+
+    it('PUT recusado vira erro classificado; resposta sem URLs é terminal', async () => {
+      fetchSpy.mockResolvedValueOnce(
+        jsonResponse(200, { upload_url: 'https://u/put', file_url: 'https://f' }),
+      );
+      fetchSpy.mockResolvedValueOnce(jsonResponse(503, {}));
+      await expect(client.uploadFile(file)).rejects.toBeInstanceOf(TransientProviderError);
+      fetchSpy.mockResolvedValueOnce(jsonResponse(200, {}));
+      await expect(client.uploadFile(file)).rejects.toMatchObject({
+        code: 'invalid_provider_output',
+      });
+    });
+  });
 });

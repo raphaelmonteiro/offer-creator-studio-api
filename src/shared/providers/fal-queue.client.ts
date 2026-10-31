@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpProviderBase } from './http-provider.base';
-import { TerminalProviderError } from './provider-errors';
+import {
+  providerErrorFromResponse,
+  TerminalProviderError,
+  TransientProviderError,
+} from './provider-errors';
 
 const FAL_QUEUE_DEFAULT_BASE_URL = 'https://queue.fal.run';
 
@@ -34,6 +38,16 @@ export function falRequestStatusUrl(model: string, requestId: string): string {
 /** URL de resultado de um request da fila fal, reconstruída de modelo + request_id. */
 export function falRequestResponseUrl(model: string, requestId: string): string {
   return `${falQueueBaseUrl()}/${falQueueAppId(model)}/requests/${requestId}`;
+}
+
+const FAL_STORAGE_DEFAULT_BASE_URL = 'https://rest.alpha.fal.ai';
+
+/** Base do storage do fal; `FAL_STORAGE_BASE_URL` troca por um fal falso (QA). */
+function falStorageBaseUrl(): string {
+  return (process.env.FAL_STORAGE_BASE_URL?.trim() || FAL_STORAGE_DEFAULT_BASE_URL).replace(
+    /\/$/,
+    '',
+  );
 }
 
 /** Estados da fila fal (docs oficiais) — qualquer outro valor é tratado como desconhecido. */
@@ -97,6 +111,36 @@ export class FalQueueClient extends HttpProviderBase {
       statusUrl: res.status_url ?? falRequestStatusUrl(model, res.request_id),
       responseUrl: res.response_url ?? falRequestResponseUrl(model, res.request_id),
     };
+  }
+
+  /**
+   * Envia um arquivo ao storage do fal (initiate + PUT, gratuito) e devolve a URL de leitura para o
+   * submit. Mesmo caminho do bake-off. Quem chama decide o que fazer se falhar (ex.: data URI).
+   */
+  async uploadFile(file: { data: Buffer; filename: string; mime: string }): Promise<string> {
+    const init = await this.request<{ upload_url?: string; file_url?: string }>(
+      `${falStorageBaseUrl()}/storage/upload/initiate?storage_type=fal-cdn-v3`,
+      {
+        method: 'POST',
+        headers: this.headers(),
+        body: JSON.stringify({ content_type: file.mime, file_name: file.filename }),
+      },
+    );
+    if (!init.upload_url || !init.file_url) {
+      throw new TerminalProviderError(
+        'Upload do fal sem upload_url/file_url',
+        'invalid_provider_output',
+      );
+    }
+    const put = await fetch(init.upload_url, {
+      method: 'PUT',
+      headers: { 'Content-Type': file.mime },
+      body: new Blob([new Uint8Array(file.data)], { type: file.mime }),
+    }).catch((err: Error) => {
+      throw new TransientProviderError(`Falha de rede no upload do fal: ${err.message}`);
+    });
+    if (!put.ok) throw await providerErrorFromResponse(put);
+    return init.file_url;
   }
 
   async status(statusUrl: string): Promise<FalStatusResult> {

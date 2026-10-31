@@ -60,6 +60,8 @@ import { CharacterImageService } from './services/character-image.provider';
 import { FalFlareCharacterImage } from './services/fal-flare-character-image';
 import { GeminiCharacterImage } from './services/gemini-character-image';
 import { SpotLedgerService } from './spot/services/spot-ledger.service';
+import { SpotHedraAdapter } from './spot/services/spot-hedra.adapter';
+import { SpotOmniHumanAdapter } from './spot/services/spot-omnihuman.adapter';
 import { McPiecesService } from './services/mc-pieces.service';
 import { McFromPieceService } from './services/mc-from-piece.service';
 import { McPieceProjectController } from './mc-piece-project.controller';
@@ -176,6 +178,9 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     McWindowPriceService,
     // spot-ator-unico (1.2): ledger por chamada paga.
     SpotLedgerService,
+    // 1.4/1.5: motores de clipe do spot (Hedra econômico, OmniHuman 2.0 premium atrás da flag).
+    SpotHedraAdapter,
+    SpotOmniHumanAdapter,
     // 1.20: imagens do personagem por MC_KIT_IMAGE_PROVIDER (gemini | fal | mock).
     GeminiCharacterImage,
     FalFlareCharacterImage,
