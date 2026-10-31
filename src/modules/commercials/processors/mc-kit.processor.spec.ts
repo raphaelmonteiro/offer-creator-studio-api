@@ -5,10 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { MC_EVENTS_CHANNEL } from '../../../shared/events/animation-events.service';
 import { AnimationAsset } from '../../../shared/media-assets/animation-asset.entity';
-import {
-  GeminiImageProvider,
-  withGeminiBilling,
-} from '../../../shared/providers/gemini-image.provider';
+import { withGeminiBilling } from '../../../shared/providers/gemini-image.provider';
 import { TerminalProviderError } from '../../../shared/providers/provider-errors';
 import { TaskTransitionService } from '../../../shared/state/task-transition.service';
 import { MascotsService } from '../../mascots/mascots.service';
@@ -22,6 +19,7 @@ import { computeTileCrop, edgeUniformity } from '../domain/mc-tile';
 import { McKitStatus } from '../domain/mc-state-machines';
 import { McCharacterKit } from '../entities/mc-character-kit.entity';
 import { McEvent } from '../entities/mc-event.entity';
+import { CharacterImageService } from '../services/character-image.provider';
 import { McKitViewService } from '../services/mc-kit-view.service';
 import * as sharp from 'sharp';
 import { McKitProcessor, MOCK_REFERENCE_SIZE, mockReferenceFromIdentity } from './mc-kit.processor';
@@ -181,7 +179,7 @@ describe('McKitProcessor — geração do kit na fila mc.image (plano §4)', () 
       dataSource as unknown as DataSource,
       transitions as unknown as TaskTransitionService,
       commercials as unknown as CommercialsService,
-      gemini as unknown as GeminiImageProvider,
+      gemini as unknown as CharacterImageService,
       mascots as unknown as MascotsService,
       config as unknown as ConfigService,
       view as unknown as McKitViewService,
@@ -807,7 +805,7 @@ describe('McKitProcessor — geração do kit na fila mc.image (plano §4)', () 
         dataSource as unknown as DataSource,
         transitions as unknown as TaskTransitionService,
         commercials as unknown as CommercialsService,
-        gemini as unknown as GeminiImageProvider,
+        gemini as unknown as CharacterImageService,
         mascots as unknown as MascotsService,
         config as unknown as ConfigService,
         view as unknown as McKitViewService,
@@ -929,6 +927,37 @@ describe('McKitProcessor — geração do kit na fila mc.image (plano §4)', () 
           referenceAssetIds: ['asset-1', 'asset-2', 'asset-3', 'asset-4'],
         }),
       );
+    });
+
+    it('MC_KIT_IMAGE_PROVIDER=fal: referências pelo GPT Image 2.5 Flare, custo pela tarifa por imagem, unidades do fal e request no evento', async () => {
+      process.env.MC_KIT_IMAGE_PROVIDER = 'fal';
+      try {
+        const create = jest.fn().mockResolvedValue(descResponse);
+        withOpenAi(processor, create);
+        const flare = 'openai/gpt-image-2.5/flare/edit';
+        gemini.generateImageWithModel.mockImplementation(async () => ({
+          image: Buffer.from('img-flare'),
+          model: flare,
+          callUsage: { inputTokens: 0, outputTokens: 0, images: 1 },
+          billableUnits: 0.0448,
+          requestId: 'fal-req-1',
+        }));
+
+        await processor.process({ kitId: 'kit-1' }, 'job-1');
+
+        const refs = [1, 2, 3, 4].map(costDetail);
+        expect(refs.map((r) => r.provider)).toEqual(['fal', 'fal', 'fal', 'fal']);
+        expect(refs.map((r) => r.model)).toEqual([flare, flare, flare, flare]);
+        expect(refs.map((r) => r.requestedModel)).toEqual([flare, flare, flare, flare]);
+        expect(refs.map((r) => r.costUsd)).toEqual([0.0527, 0.0527, 0.0527, 0.0527]);
+        expect(refs[0]).toMatchObject({ billableUnits: 0.0448, requestId: 'fal-req-1' });
+        expect(savedAssets[0].metadata).toMatchObject({ provider: 'fal', model: flare });
+        expect(gemini.generateImageWithModel.mock.calls[0][0]).toMatchObject({
+          aspectRatio: '1:1',
+        });
+      } finally {
+        delete process.env.MC_KIT_IMAGE_PROVIDER;
+      }
     });
 
     it('OpenAI sem crédito (429 insufficient_quota) é terminal: UMA chamada, nenhuma imagem, kit failed com providerErrorCode quota', async () => {

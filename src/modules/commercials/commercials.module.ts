@@ -56,6 +56,9 @@ import { McArtService } from './services/mc-art.service';
 import { McFromArtService } from './services/mc-from-art.service';
 import { McPiece } from './entities/mc-piece.entity';
 import { assertSpotEnv } from './spot/domain/spot-engine-config';
+import { CharacterImageService } from './services/character-image.provider';
+import { FalFlareCharacterImage } from './services/fal-flare-character-image';
+import { GeminiCharacterImage } from './services/gemini-character-image';
 import { SpotLedgerService } from './spot/services/spot-ledger.service';
 import { McPiecesService } from './services/mc-pieces.service';
 import { McFromPieceService } from './services/mc-from-piece.service';
@@ -173,6 +176,10 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     McWindowPriceService,
     // spot-ator-unico (1.2): ledger por chamada paga.
     SpotLedgerService,
+    // 1.20: imagens do personagem por MC_KIT_IMAGE_PROVIDER (gemini | fal | mock).
+    GeminiCharacterImage,
+    FalFlareCharacterImage,
+    CharacterImageService,
     McEnabledGuard,
   ],
 })

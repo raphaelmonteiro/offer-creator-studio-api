@@ -61,7 +61,7 @@ export const MC_KIT_COST_FAILURES: readonly McKitCostFailure[] = [
 /** Linha de custo de UMA chamada paga (evento `provider_cost` e metadata do asset). */
 export interface McKitProviderCost {
   call: McKitCostCall;
-  provider: 'openai' | 'gemini';
+  provider: 'openai' | 'gemini' | 'fal';
   /** Modelo que efetivamente respondeu (chave da tarifa). */
   model: string;
   usage: McCallUsage | null;
@@ -103,6 +103,14 @@ export const MC_MODEL_PRICE_DEFAULTS: readonly McModelPrice[] = [
   { model: 'gpt-4o', usdPerImage: 0, inputUsdPer1M: 2.5, outputUsdPer1M: 10 },
   { model: 'gpt-4o-mini', usdPerImage: 0, inputUsdPer1M: 0.15, outputUsdPer1M: 0.6 },
   { model: 'gemini-3.8-flash', usdPerImage: 0, inputUsdPer1M: 0.5, outputUsdPer1M: 3 },
+  // GPT Image 2.5 Flare (edit) via fal: ESTIMATIVA (preço de revenda da Hedra, edição 1K). As
+  // unidades do fal vieram 0,0448–0,051 por imagem e não está confirmado que sejam dólares.
+  {
+    model: 'openai/gpt-image-2.5/flare/edit',
+    usdPerImage: 0.0527,
+    inputUsdPer1M: 0,
+    outputUsdPer1M: 0,
+  },
 ];
 
 /**

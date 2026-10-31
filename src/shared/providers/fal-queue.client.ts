@@ -3,7 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import { HttpProviderBase } from './http-provider.base';
 import { TerminalProviderError } from './provider-errors';
 
-const FAL_QUEUE_BASE_URL = 'https://queue.fal.run';
+const FAL_QUEUE_DEFAULT_BASE_URL = 'https://queue.fal.run';
+
+/** Base da fila fal; `FAL_QUEUE_BASE_URL` troca por um fal falso (QA, change spot-ator-unico 0.5). */
+function falQueueBaseUrl(): string {
+  return (process.env.FAL_QUEUE_BASE_URL?.trim() || FAL_QUEUE_DEFAULT_BASE_URL).replace(/\/$/, '');
+}
 
 /**
  * App da fila fal a partir do id do modelo: `owner/alias` (dois primeiros
@@ -23,12 +28,12 @@ export function falQueueAppId(model: string): string {
 
 /** URL de status de um request da fila fal, reconstruída de modelo + request_id. */
 export function falRequestStatusUrl(model: string, requestId: string): string {
-  return `${FAL_QUEUE_BASE_URL}/${falQueueAppId(model)}/requests/${requestId}/status`;
+  return `${falQueueBaseUrl()}/${falQueueAppId(model)}/requests/${requestId}/status`;
 }
 
 /** URL de resultado de um request da fila fal, reconstruída de modelo + request_id. */
 export function falRequestResponseUrl(model: string, requestId: string): string {
-  return `${FAL_QUEUE_BASE_URL}/${falQueueAppId(model)}/requests/${requestId}`;
+  return `${falQueueBaseUrl()}/${falQueueAppId(model)}/requests/${requestId}`;
 }
 
 /** Estados da fila fal (docs oficiais) — qualquer outro valor é tratado como desconhecido. */
@@ -76,7 +81,7 @@ export class FalQueueClient extends HttpProviderBase {
       request_id: string;
       status_url?: string;
       response_url?: string;
-    }>(`${FAL_QUEUE_BASE_URL}/${model}`, {
+    }>(`${falQueueBaseUrl()}/${model}`, {
       method: 'POST',
       headers: this.headers(),
       body: JSON.stringify(input),
@@ -128,6 +133,21 @@ export class FalQueueClient extends HttpProviderBase {
   /** Resultado cru (JSON) — para modelos cujo output não é vídeo. */
   async result<T = Record<string, unknown>>(responseUrl: string): Promise<T> {
     return this.request<T>(responseUrl, { headers: this.headers() });
+  }
+
+  /**
+   * Resultado cru + unidades faturáveis do cabeçalho `x-fal-billable-units` (null quando ausente
+   * ou ilegível). `result()` segue igual; esta variante serve ao custo por chamada.
+   */
+  async resultWithMeta<T = Record<string, unknown>>(
+    responseUrl: string,
+  ): Promise<{ body: T; billableUnits: number | null }> {
+    const { body, headers } = await this.requestWithMeta<T>(responseUrl, {
+      headers: this.headers(),
+    });
+    const raw = headers.get('x-fal-billable-units');
+    const units = raw == null || raw.trim() === '' ? NaN : Number(raw);
+    return { body, billableUnits: Number.isFinite(units) ? units : null };
   }
 
   /**

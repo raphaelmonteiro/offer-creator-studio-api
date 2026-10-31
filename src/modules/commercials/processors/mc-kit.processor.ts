@@ -12,8 +12,6 @@ import { AnimationAsset } from '../../../shared/media-assets/animation-asset.ent
 import {
   GEMINI_IMAGE_MODEL,
   geminiBilledFailure,
-  GeminiImageProvider,
-  GeminiUsage,
   sniffImageMime,
 } from '../../../shared/providers/gemini-image.provider';
 import { OPENAI_NO_SDK_RETRY, withOpenAiRetry } from '../../../shared/providers/openai-errors';
@@ -36,6 +34,12 @@ import {
   parseCanonicalDesc,
 } from '../domain/kit-prompts';
 import {
+  CharacterImageResult,
+  CharacterImageVendor,
+  characterImageVendor,
+  resolveImageUsage,
+} from '../domain/mc-character-image';
+import {
   geminiUsage,
   kitFailedCallCost,
   kitProviderCost,
@@ -53,6 +57,8 @@ import { McEvent } from '../entities/mc-event.entity';
 import { McKitCandidate } from '../entities/mc-kit-candidate.entity';
 import { McKitReferencesJob } from '../services/mc-kit-candidates.service';
 import { costMetadata, MC_KIT_COST_EVENT, recordKitProviderCost } from '../services/mc-kit-costs';
+import { FAL_FLARE_EDIT_MODEL } from '../services/fal-flare-character-image';
+import { CharacterImageService } from '../services/character-image.provider';
 import { McKitViewService } from '../services/mc-kit-view.service';
 import { resolveUploadsDir } from '../../../common/config/uploads-dir';
 
@@ -168,7 +174,7 @@ export class McKitProcessor {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly transitions: TaskTransitionService,
     private readonly commercials: CommercialsService,
-    private readonly gemini: GeminiImageProvider,
+    private readonly images: CharacterImageService,
     private readonly mascots: MascotsService,
     private readonly config: ConfigService,
     private readonly view: McKitViewService,
@@ -422,6 +428,11 @@ export class McKitProcessor {
     return process.env.MC_KIT_PROVIDER || 'mock';
   }
 
+  /** Fornecedor da IMAGEM do personagem (`MC_KIT_IMAGE_PROVIDER`; vazio segue `MC_KIT_PROVIDER`). */
+  private imageVendor(): CharacterImageVendor {
+    return characterImageVendor();
+  }
+
   /**
    * Descrição canônica da geração: a já paga nesta geração (re-entrega do
    * MESMO job, `generationKey`, sobre a MESMA imagem de origem) ou uma nova.
@@ -612,12 +623,17 @@ export class McKitProcessor {
   ): Promise<string> {
     const identity = this.kitIdentity(kit);
     const prompt = buildKitReferencePrompt(slot, desc, identity);
-    const mock = this.provider() === 'mock';
+    const vendor = this.imageVendor();
+    const mock = vendor === 'mock';
     const sourceImageHash = sha256(mascotImage);
     // Modelo das referências (2.6): GEMINI_IMAGE_MODEL_REFS (ex.: 2.1, mais
     // barato) com o modelo atual na cadeia de fallback do provider; o hash
     // leva o modelo que EFETIVAMENTE gerou, a chave de idempotência o PEDIDO.
-    const requestedModel = mock ? 'mock' : this.referencesModel();
+    const requestedModel = mock
+      ? 'mock'
+      : vendor === 'fal'
+        ? FAL_FLARE_EDIT_MODEL
+        : this.referencesModel();
     const requestHash = computeKitReferenceRequestHash({
       slot,
       prompt,
@@ -635,8 +651,13 @@ export class McKitProcessor {
       return done.id;
     }
 
-    const costContext = { slot, requestedModel, requestHash, generationKey };
-    let generated: { image: Buffer; model: string; usage?: GeminiUsage | null };
+    const costContext: Record<string, unknown> = {
+      slot,
+      requestedModel,
+      requestHash,
+      generationKey,
+    };
+    let generated: CharacterImageResult;
     if (mock) {
       generated = {
         image: await this.mockReferenceImage(slot, mascotImage, identity.backgroundColor),
@@ -645,7 +666,7 @@ export class McKitProcessor {
       };
     } else {
       try {
-        generated = await this.gemini.generateImageWithModel({
+        generated = await this.images.generateImageWithModel({
           prompt,
           referenceImages: [mascotImage],
           aspectRatio: '1:1',
@@ -658,13 +679,15 @@ export class McKitProcessor {
       }
     }
     const image = generated.image;
+    if (generated.billableUnits != null) costContext.billableUnits = generated.billableUnits;
+    if (generated.requestId) costContext.requestId = generated.requestId;
     const cost: McKitProviderCost | null = mock
       ? null
       : kitProviderCost({
           call: 'reference',
-          provider: 'gemini',
+          provider: vendor === 'fal' ? 'fal' : 'gemini',
           model: generated.model,
-          usage: geminiUsage(generated.usage, 1),
+          usage: resolveImageUsage(generated, geminiUsage),
         });
     const inputHash = computeKitReferenceHash({
       slot,
@@ -698,7 +721,7 @@ export class McKitProcessor {
         metadata: {
           kitId: kit.id,
           slot,
-          provider: this.provider(),
+          provider: vendor,
           model: generated.model,
           requestedModel,
           inputHash,

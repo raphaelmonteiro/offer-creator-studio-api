@@ -6,10 +6,7 @@ import * as path from 'path';
 import * as sharp from 'sharp';
 import { MC_EVENTS_CHANNEL } from '../../../shared/events/animation-events.service';
 import { AnimationAsset } from '../../../shared/media-assets/animation-asset.entity';
-import {
-  GeminiImageProvider,
-  withGeminiBilling,
-} from '../../../shared/providers/gemini-image.provider';
+import { withGeminiBilling } from '../../../shared/providers/gemini-image.provider';
 import { TerminalProviderError } from '../../../shared/providers/provider-errors';
 import { TaskTransitionService } from '../../../shared/state/task-transition.service';
 import { MascotsService } from '../../mascots/mascots.service';
@@ -18,6 +15,7 @@ import { McMouthVerdict } from '../domain/mc-mouth-gate';
 import { McKitStatus } from '../domain/mc-state-machines';
 import { McCharacterKit } from '../entities/mc-character-kit.entity';
 import { McKitCandidate } from '../entities/mc-kit-candidate.entity';
+import { CharacterImageService } from '../services/character-image.provider';
 import { McKitViewService } from '../services/mc-kit-view.service';
 import { McStorageService } from '../services/mc-storage.service';
 import { McKitCandidatesProcessor } from './mc-kit-candidates.processor';
@@ -157,7 +155,7 @@ describe('McKitCandidatesProcessor — rodada de candidatos na fila mc.image (D4
       dataSource as unknown as DataSource,
       transitions as unknown as TaskTransitionService,
       commercials as unknown as CommercialsService,
-      gemini as unknown as GeminiImageProvider,
+      gemini as unknown as CharacterImageService,
       mascots as unknown as MascotsService,
       new McStorageService(config),
       view as unknown as McKitViewService,

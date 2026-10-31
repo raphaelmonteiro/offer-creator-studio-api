@@ -8,14 +8,18 @@ import { AnimationAsset } from '../../../shared/media-assets/animation-asset.ent
 import {
   GEMINI_IMAGE_MODEL,
   geminiBilledFailure,
-  GeminiImageProvider,
-  GeminiUsage,
 } from '../../../shared/providers/gemini-image.provider';
 import { TerminalProviderError } from '../../../shared/providers/provider-errors';
 import { TaskTransitionService } from '../../../shared/state/task-transition.service';
 import { MascotsService } from '../../mascots/mascots.service';
 import { CommercialsService } from '../commercials.service';
 import { KIT_TILE_BACKGROUND_DEFAULT } from '../domain/kit-prompts';
+import {
+  CharacterImageResult,
+  CharacterImageVendor,
+  characterImageVendor,
+  resolveImageUsage,
+} from '../domain/mc-character-image';
 import {
   geminiUsage,
   kitFailedCallCost,
@@ -26,6 +30,7 @@ import { decideMouthGate } from '../domain/mc-mouth-gate';
 import { assertKitTransition, McKitStatus } from '../domain/mc-state-machines';
 import { McCharacterKit } from '../entities/mc-character-kit.entity';
 import { McKitCandidate } from '../entities/mc-kit-candidate.entity';
+import { CharacterImageService } from '../services/character-image.provider';
 import { listStyleReferences } from '../services/mc-kit-candidates.service';
 import { costMetadata, recordKitProviderCost } from '../services/mc-kit-costs';
 import { McKitViewService } from '../services/mc-kit-view.service';
@@ -78,7 +83,7 @@ export class McKitCandidatesProcessor {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly transitions: TaskTransitionService,
     private readonly commercials: CommercialsService,
-    private readonly gemini: GeminiImageProvider,
+    private readonly images: CharacterImageService,
     private readonly mascots: MascotsService,
     private readonly storage: McStorageService,
     private readonly view: McKitViewService,
@@ -212,8 +217,9 @@ export class McKitCandidatesProcessor {
 
   // ─────────────────────────────── geração ───────────────────────────────
 
-  private provider(): string {
-    return process.env.MC_KIT_PROVIDER || 'mock';
+  /** Fornecedor da imagem do candidato (`MC_KIT_IMAGE_PROVIDER`; vazio segue `MC_KIT_PROVIDER`). */
+  private provider(): CharacterImageVendor {
+    return characterImageVendor();
   }
 
   private async generateCandidate(
@@ -224,8 +230,12 @@ export class McKitCandidatesProcessor {
   ): Promise<string> {
     const background = kit.tileBackgroundColor ?? KIT_TILE_BACKGROUND_DEFAULT;
     const call = row.kind === 'mouth_variant' ? 'mouth_variant' : 'candidate';
-    const costContext = { roundId: row.roundId, candidateId: row.id, idx: row.idx };
-    let generated: { image: Buffer; model: string; usage?: GeminiUsage | null };
+    const costContext: Record<string, unknown> = {
+      roundId: row.roundId,
+      candidateId: row.id,
+      idx: row.idx,
+    };
+    let generated: CharacterImageResult;
     if (this.provider() === 'mock') {
       generated = {
         image: await mockCharacterImage({
@@ -238,7 +248,7 @@ export class McKitCandidatesProcessor {
       };
     } else {
       try {
-        generated = await this.gemini.generateImageWithModel({
+        generated = await this.images.generateImageWithModel({
           prompt: row.prompt,
           referenceImages: [source, ...styleRefs],
           aspectRatio: '3:4',
@@ -250,6 +260,8 @@ export class McKitCandidatesProcessor {
         throw err;
       }
     }
+    if (generated.billableUnits != null) costContext.billableUnits = generated.billableUnits;
+    if (generated.requestId) costContext.requestId = generated.requestId;
     const inputHash = createHash('sha256')
       .update(
         JSON.stringify({
@@ -266,9 +278,9 @@ export class McKitCandidatesProcessor {
         ? null
         : kitProviderCost({
             call,
-            provider: 'gemini',
+            provider: this.provider() === 'fal' ? 'fal' : 'gemini',
             model: generated.model,
-            usage: geminiUsage(generated.usage, 1),
+            usage: resolveImageUsage(generated, geminiUsage),
           });
     let url: string;
     try {

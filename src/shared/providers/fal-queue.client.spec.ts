@@ -145,4 +145,34 @@ describe('FalQueueClient — cliente genérico da fila fal (plano §5.2)', () =>
     fetchSpy.mockRejectedValue(new Error('rede'));
     await expect(client.cancel('https://queue.fal.run/x/requests/1')).resolves.toBe(false);
   });
+  it('resultWithMeta devolve o corpo e x-fal-billable-units; cabeçalho ausente ou ilegível vira null; result() segue igual', async () => {
+    const withHeader = (value: string | null) =>
+      ({
+        ...jsonResponse(200, { images: [{ url: 'u' }] }),
+        headers: new Headers(value == null ? {} : { 'x-fal-billable-units': value }),
+      }) as unknown as Response;
+    fetchSpy.mockResolvedValueOnce(withHeader('0.0448'));
+    await expect(client.resultWithMeta('https://queue.fal.run/x/requests/1')).resolves.toEqual({
+      body: { images: [{ url: 'u' }] },
+      billableUnits: 0.0448,
+    });
+    fetchSpy.mockResolvedValueOnce(withHeader(null));
+    expect((await client.resultWithMeta('https://u')).billableUnits).toBeNull();
+    fetchSpy.mockResolvedValueOnce(withHeader('abc'));
+    expect((await client.resultWithMeta('https://u')).billableUnits).toBeNull();
+    fetchSpy.mockResolvedValueOnce(withHeader('1'));
+    await expect(client.result('https://u')).resolves.toEqual({ images: [{ url: 'u' }] });
+  });
+
+  it('FAL_QUEUE_BASE_URL troca a base do submit (fal falso da QA)', async () => {
+    process.env.FAL_QUEUE_BASE_URL = 'http://fake-fal:4000/';
+    try {
+      fetchSpy.mockResolvedValue(jsonResponse(200, { request_id: 'r' }));
+      const out = await client.submit('fal-ai/x', {});
+      expect(fetchSpy.mock.calls[0][0]).toBe('http://fake-fal:4000/fal-ai/x');
+      expect(out.statusUrl).toBe('http://fake-fal:4000/fal-ai/x/requests/r/status');
+    } finally {
+      delete process.env.FAL_QUEUE_BASE_URL;
+    }
+  });
 });

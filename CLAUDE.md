@@ -76,6 +76,10 @@ MC_FORMATS                    # formatos novos admitidos (talking_art, offer_car
 MC_TALK_ENGINE_ECONOMICO / _PREMIUM / _LOGO
                               # "modelo fal | US$/s | máx. s por chamada" — motor de fala por tier e origem
 GEMINI_IMAGE_MODEL_REFS       # modelo das referências do kit (default GEMINI_IMAGE_MODEL)
+MC_KIT_IMAGE_PROVIDER         # mock | gemini | fal — modelo das IMAGENS do personagem (referências, candidatos, vista mestre);
+                              # vazio segue MC_KIT_PROVIDER; fal = GPT Image 2.5 Flare (openai/gpt-image-2.5/flare/edit, exige
+                              # FAL_API_KEY; tarifa estimada 0,0527/imagem em MC_KIT_PRICES). Keyframe do scenes segue no Gemini
+FAL_QUEUE_BASE_URL            # base da fila fal (default https://queue.fal.run); override p/ fal falso de QA
 MC_KIT_PRICES                 # tarifas do custo registrado do kit: "modelo|US$/imagem|US$/1M entrada|US$/1M saída",
                               # vírgula entre modelos; vazio = tabela padrão (domain/mc-kit-costs.ts); substitui/acrescenta
                               # por modelo; mal escrita derruba o boot
