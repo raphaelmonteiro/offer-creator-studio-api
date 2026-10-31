@@ -94,71 +94,96 @@ const callOf = (row: SpotCostRow): SpotCostCall => ({
   candidateId: row.candidateId,
 });
 
+type SpotReportEntry = SpotCostsReport['bySpot'][number];
+type CostPair = { chargedUsd: number; estimatedUsd: number };
+
+/** Acumuladores do relatório: um passe pelas linhas, depois a montagem por versão e o arredondamento. */
+interface CostAccumulator {
+  totals: { chargedUsd: number; estimatedUsd: number; calls: number; spots: number };
+  providers: Map<string, CostPair>;
+  spots: Map<string, SpotReportEntry>;
+  /** spotId → versionId → chamadas. */
+  byVersion: Map<string, Map<string, SpotCostCall[]>>;
+  versionUsd: Map<string, number>;
+}
+
+/** Soma uma linha do ledger nos totais, no fornecedor, no spot e na versão dela. */
+function accumulateRow(acc: CostAccumulator, row: SpotCostRow): void {
+  const { charged, estimated } = splitCost(row);
+  acc.totals.chargedUsd += charged;
+  acc.totals.estimatedUsd += estimated;
+  const provider = acc.providers.get(row.provider) ?? { chargedUsd: 0, estimatedUsd: 0 };
+  provider.chargedUsd += charged;
+  provider.estimatedUsd += estimated;
+  acc.providers.set(row.provider, provider);
+  const spot = acc.spots.get(row.spotId) ?? {
+    spotId: row.spotId,
+    title: row.title,
+    userId: row.userId,
+    tier: row.tier,
+    chargedUsd: 0,
+    estimatedUsd: 0,
+    byVersion: [],
+  };
+  spot.chargedUsd += charged;
+  spot.estimatedUsd += estimated;
+  acc.spots.set(row.spotId, spot);
+  const key = row.versionId ?? '';
+  const perVersion = acc.byVersion.get(row.spotId) ?? new Map<string, SpotCostCall[]>();
+  perVersion.set(key, [...(perVersion.get(key) ?? []), callOf(row)]);
+  acc.byVersion.set(row.spotId, perVersion);
+  acc.versionUsd.set(key, (acc.versionUsd.get(key) ?? 0) + charged + estimated);
+}
+
+/** Versões do spot em ordem, com o custo próprio e o acumulado 1..N; arredonda o total do spot. */
+function fillVersions(
+  acc: CostAccumulator,
+  spot: SpotReportEntry,
+  versions: SpotCostVersionRow[],
+): void {
+  const meta = versions
+    .filter((v) => v.spotId === spot.spotId)
+    .sort((a, b) => a.version - b.version);
+  let accumulated = 0;
+  spot.byVersion = meta.map((v) => {
+    const own = acc.versionUsd.get(v.id) ?? 0;
+    accumulated += own;
+    return {
+      version: v.version,
+      ownUsd: round6(own),
+      accumulatedUsd: round6(accumulated),
+      ownCredits: v.ownCredits,
+      rounds: v.rounds,
+      calls: acc.byVersion.get(spot.spotId)?.get(v.id) ?? [],
+    };
+  });
+  spot.chargedUsd = round6(spot.chargedUsd);
+  spot.estimatedUsd = round6(spot.estimatedUsd);
+}
+
 /** Agregação PURA das linhas do ledger em totais, por spot/versão/chamada e por fornecedor. */
 export function aggregateSpotCosts(
   rows: SpotCostRow[],
   versions: SpotCostVersionRow[],
 ): SpotCostsReport {
-  const providers = new Map<string, { chargedUsd: number; estimatedUsd: number }>();
-  const spots = new Map<string, SpotCostsReport['bySpot'][number]>();
-  const byVersion = new Map<string, Map<string, SpotCostCall[]>>();
-  const versionUsd = new Map<string, number>();
-  const totals = { chargedUsd: 0, estimatedUsd: 0, calls: rows.length, spots: 0 };
-  for (const row of rows) {
-    const { charged, estimated } = splitCost(row);
-    totals.chargedUsd += charged;
-    totals.estimatedUsd += estimated;
-    const provider = providers.get(row.provider) ?? { chargedUsd: 0, estimatedUsd: 0 };
-    provider.chargedUsd += charged;
-    provider.estimatedUsd += estimated;
-    providers.set(row.provider, provider);
-    const spot = spots.get(row.spotId) ?? {
-      spotId: row.spotId,
-      title: row.title,
-      userId: row.userId,
-      tier: row.tier,
-      chargedUsd: 0,
-      estimatedUsd: 0,
-      byVersion: [],
-    };
-    spot.chargedUsd += charged;
-    spot.estimatedUsd += estimated;
-    spots.set(row.spotId, spot);
-    const key = row.versionId ?? '';
-    const perVersion = byVersion.get(row.spotId) ?? new Map<string, SpotCostCall[]>();
-    perVersion.set(key, [...(perVersion.get(key) ?? []), callOf(row)]);
-    byVersion.set(row.spotId, perVersion);
-    versionUsd.set(key, (versionUsd.get(key) ?? 0) + charged + estimated);
-  }
-  totals.spots = spots.size;
-  for (const spot of spots.values()) {
-    const meta = versions
-      .filter((v) => v.spotId === spot.spotId)
-      .sort((a, b) => a.version - b.version);
-    let accumulated = 0;
-    spot.byVersion = meta.map((v) => {
-      const own = versionUsd.get(v.id) ?? 0;
-      accumulated += own;
-      return {
-        version: v.version,
-        ownUsd: round6(own),
-        accumulatedUsd: round6(accumulated),
-        ownCredits: v.ownCredits,
-        rounds: v.rounds,
-        calls: byVersion.get(spot.spotId)?.get(v.id) ?? [],
-      };
-    });
-    spot.chargedUsd = round6(spot.chargedUsd);
-    spot.estimatedUsd = round6(spot.estimatedUsd);
-  }
+  const acc: CostAccumulator = {
+    totals: { chargedUsd: 0, estimatedUsd: 0, calls: rows.length, spots: 0 },
+    providers: new Map(),
+    spots: new Map(),
+    byVersion: new Map(),
+    versionUsd: new Map(),
+  };
+  rows.forEach((row) => accumulateRow(acc, row));
+  acc.totals.spots = acc.spots.size;
+  acc.spots.forEach((spot) => fillVersions(acc, spot, versions));
   return {
     totals: {
-      ...totals,
-      chargedUsd: round6(totals.chargedUsd),
-      estimatedUsd: round6(totals.estimatedUsd),
+      ...acc.totals,
+      chargedUsd: round6(acc.totals.chargedUsd),
+      estimatedUsd: round6(acc.totals.estimatedUsd),
     },
-    bySpot: [...spots.values()],
-    byProvider: [...providers.entries()].map(([provider, v]) => ({
+    bySpot: [...acc.spots.values()],
+    byProvider: [...acc.providers.entries()].map(([provider, v]) => ({
       provider,
       chargedUsd: round6(v.chargedUsd),
       estimatedUsd: round6(v.estimatedUsd),
