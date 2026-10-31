@@ -26,6 +26,8 @@ export const MC_KIT_COST_CALLS = [
   'mouth_gate',
   'candidate',
   'mouth_variant',
+  // vista mestre da Bíblia do Personagem (spot-ator-unico, 1.19)
+  'master_view',
   'adjustments_translation',
   'sheet_translation',
 ] as const;

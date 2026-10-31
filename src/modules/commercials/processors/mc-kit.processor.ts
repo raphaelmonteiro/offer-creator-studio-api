@@ -1,3 +1,5 @@
+import { trackKitImageCall } from '../services/mc-kit-image-ledger';
+import { SpotLedgerService } from '../spot/services/spot-ledger.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -178,6 +180,8 @@ export class McKitProcessor {
     private readonly mascots: MascotsService,
     private readonly config: ConfigService,
     private readonly view: McKitViewService,
+    /** Ledger por chamada paga (spot-ator-unico 1.19); ausente em specs antigos. */
+    private readonly ledger?: SpotLedgerService,
   ) {
     const apiKey = this.config.get<string>('OPENAI_API_KEY');
     this.openai = apiKey ? new OpenAI({ apiKey }) : null;
@@ -666,13 +670,23 @@ export class McKitProcessor {
       };
     } else {
       try {
-        generated = await this.images.generateImageWithModel({
-          prompt,
-          referenceImages: [mascotImage],
-          aspectRatio: '1:1',
-          model: requestedModel,
-          retryOnTimeout: false,
-        });
+        generated = await trackKitImageCall(
+          this.ledger,
+          {
+            kit,
+            vendor: vendor === 'fal' ? 'fal' : 'gemini',
+            model: requestedModel,
+            call: 'reference',
+          },
+          () =>
+            this.images.generateImageWithModel({
+              prompt,
+              referenceImages: [mascotImage],
+              aspectRatio: '1:1',
+              model: requestedModel,
+              retryOnTimeout: false,
+            }),
+        );
       } catch (err) {
         await this.recordFailedCallCost(kit, 'reference', err, costContext);
         throw err;

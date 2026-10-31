@@ -1,3 +1,6 @@
+import { trackKitImageCall } from '../services/mc-kit-image-ledger';
+import { FAL_FLARE_EDIT_MODEL } from '../services/fal-flare-character-image';
+import { SpotLedgerService } from '../spot/services/spot-ledger.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Not, IsNull } from 'typeorm';
@@ -87,6 +90,8 @@ export class McKitCandidatesProcessor {
     private readonly mascots: MascotsService,
     private readonly storage: McStorageService,
     private readonly view: McKitViewService,
+    /** Ledger por chamada paga (spot-ator-unico 1.19); ausente em specs antigos. */
+    private readonly ledger?: SpotLedgerService,
   ) {}
 
   async process({ kitId, roundId }: { kitId: string; roundId: string }): Promise<void> {
@@ -248,13 +253,23 @@ export class McKitCandidatesProcessor {
       };
     } else {
       try {
-        generated = await this.images.generateImageWithModel({
-          prompt: row.prompt,
-          referenceImages: [source, ...styleRefs],
-          aspectRatio: '3:4',
-          model: GEMINI_IMAGE_MODEL,
-          retryOnTimeout: false,
-        });
+        generated = await trackKitImageCall(
+          this.ledger,
+          {
+            kit,
+            vendor: this.provider() === 'fal' ? 'fal' : 'gemini',
+            model: this.provider() === 'fal' ? FAL_FLARE_EDIT_MODEL : GEMINI_IMAGE_MODEL,
+            call,
+          },
+          () =>
+            this.images.generateImageWithModel({
+              prompt: row.prompt,
+              referenceImages: [source, ...styleRefs],
+              aspectRatio: '3:4',
+              model: GEMINI_IMAGE_MODEL,
+              retryOnTimeout: false,
+            }),
+        );
       } catch (err) {
         await this.recordFailedCallCost(kit, call, err, costContext);
         throw err;

@@ -61,6 +61,11 @@ import { FalFlareCharacterImage } from './services/fal-flare-character-image';
 import { GeminiCharacterImage } from './services/gemini-character-image';
 import { ProductsModule } from '../products/products.module';
 import { SpotController } from './spot/spot.controller';
+import { BibleController } from './spot/bible.controller';
+import { SpotBibleService } from './spot/services/spot-bible.service';
+import { SpotBibleMasterViewService } from './spot/services/spot-bible-master-view.service';
+import { SpotBibleViewService } from './spot/services/spot-bible-view.service';
+import { BibleMasterViewProcessor } from './spot/processors/bible-master-view.processor';
 import { SpotService } from './spot/services/spot.service';
 import { SpotViewService } from './spot/services/spot-view.service';
 import { McCharacterBibleVersion } from './spot/entities/mc-character-bible-version.entity';
@@ -101,7 +106,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
  * (idempotente: só insere com a tabela vazia; falha não derruba o boot).
  *
  * Filas do pipeline (plano §6.4; concorrências em MC_QUEUE_CONCURRENCY):
- * mc.llm 2 · mc.image 4 (kit + keyframe, despachados pelo payload) ·
+ * mc.llm 2 · mc.image 4 (kit + keyframe + vista mestre da Bíblia, despachados pelo payload) ·
  * mc.tts 4 · mc.submit 8 · mc.poll 10 (NUNCA gated — poll parado = pipeline
  * parado) · mc.ingest 2 e mc.ffmpeg 1 com gate do ResourceGuard (jobs
  * pesados de disco/CPU respeitam o admission control).
@@ -146,6 +151,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     McPieceProjectController,
     // spot-ator-unico (1.6): criação e leitura do spot.
     SpotController,
+    // spot-ator-unico (1.19): Bíblia do Personagem v0.
+    BibleController,
   ],
   providers: [
     CommercialsService,
@@ -202,6 +209,10 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotLedgerService,
     SpotService,
     SpotViewService,
+    SpotBibleService,
+    SpotBibleMasterViewService,
+    SpotBibleViewService,
+    BibleMasterViewProcessor,
     // 1.4/1.5: motores de clipe do spot (Hedra econômico, OmniHuman 2.0 premium atrás da flag).
     SpotHedraAdapter,
     SpotOmniHumanAdapter,
@@ -233,6 +244,7 @@ export class CommercialsModule implements OnModuleInit {
     private readonly renderStillProcessor: McRenderStillProcessor,
     private readonly reconciler: McReconcilerService,
     private readonly voices: McVoicesService,
+    private readonly bibleMasterViewProcessor: BibleMasterViewProcessor,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -267,11 +279,20 @@ export class CommercialsModule implements OnModuleInit {
             stepId?: string;
             candidates?: boolean;
             roundId?: string;
+            bibleMasterView?: boolean;
+            bibleVersionId?: string;
             fromReview?: boolean;
             previous?: McKitReferencesJob['previous'];
           },
           jobId: string,
         ) => {
+          if (d.bibleMasterView && d.kitId) {
+            return this.bibleMasterViewProcessor.process({
+              kitId: d.kitId,
+              bibleVersionId: d.bibleVersionId as string,
+              roundId: d.roundId as string,
+            });
+          }
           if (!d.kitId) return this.keyframeProcessor.process({ stepId: d.stepId as string });
           if (d.candidates) {
             return this.kitCandidatesProcessor.process({
