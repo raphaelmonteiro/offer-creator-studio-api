@@ -34,7 +34,7 @@ module.exports = {
     // src/shared/. A pasta commercials ainda não existe; a regra já fica
     // pronta para quando o módulo nascer.
     {
-      files: ['src/modules/commercials/**/*.ts'],
+      files: ['src/modules/commercials/**/*.{ts,tsx}'],
       rules: {
         'no-restricted-imports': [
           'error',

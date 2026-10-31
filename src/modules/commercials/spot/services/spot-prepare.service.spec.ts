@@ -72,6 +72,7 @@ function setup(version: Record<string, unknown>, runs = 1) {
     queue as never,
     views as never,
     executions as never,
+    { assertRenderAvailable: jest.fn().mockResolvedValue(undefined) } as never,
   );
   return { service, state, queue };
 }

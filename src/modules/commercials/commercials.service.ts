@@ -265,7 +265,7 @@ export class CommercialsService {
    * desconhecido (worker ainda sem batimento) ou tabela indisponível não
    * bloqueiam: o bloqueio é só por falta comprovada.
    */
-  async assertRenderAvailable(format: McProjectFormat): Promise<void> {
+  async assertRenderAvailable(format: McProjectFormat | 'spot'): Promise<void> {
     let heartbeat: WorkerHeartbeat | null = null;
     try {
       heartbeat = await this.settings.getFresh<WorkerHeartbeat>(WORKER_HEARTBEAT_KEY);

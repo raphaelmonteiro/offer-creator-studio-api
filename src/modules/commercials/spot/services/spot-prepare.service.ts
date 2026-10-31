@@ -2,6 +2,7 @@ import { ConflictException, HttpException, HttpStatus, Injectable } from '@nestj
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { AnimationQueueService, QUEUES } from '../../../../shared/queue/animation-queue.service';
+import { CommercialsService } from '../../commercials.service';
 import { mcExpireForQueue, assertSpotFormatEnabled } from '../../domain/mc-pipeline.config';
 import { mergeVoiceDelivery, resolveVoiceDelivery } from '../../domain/mc-voice-delivery';
 import { beatTtsText } from '../domain/spot-beats';
@@ -50,6 +51,7 @@ export class SpotPrepareService {
     private readonly queue: AnimationQueueService,
     private readonly views: SpotViewService,
     private readonly executions: SpotExecutionService,
+    private readonly commercials: CommercialsService,
   ) {}
 
   async prepare(
@@ -65,6 +67,7 @@ export class SpotPrepareService {
     if (version.status !== 'draft') throw invalidState(version.status, ['draft']);
     try {
       assertDocumentPreparable(document, parseSpotConfig().offersMax);
+      await this.commercials.assertRenderAvailable('spot');
     } catch (err) {
       throw spotErrorToHttp(err);
     }

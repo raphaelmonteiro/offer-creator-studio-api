@@ -50,6 +50,8 @@ export class SpotService {
 
   private async createUnsafe(userId: string, dto: CreateSpotDto) {
     assertSpotFormatEnabled();
+    // preflight do render ANTES de gastar (design 10.8): falta comprovada = 422 RENDER_UNAVAILABLE
+    await this.commercials.assertRenderAvailable('spot');
     assertOfferCount(dto.offers.length, parseSpotConfig().offersMax);
     const kit = await this.dataSource.getRepository(McCharacterKit).findOneBy({ id: dto.kitId });
     if (!kit || kit.userId !== userId)

@@ -80,6 +80,9 @@ import { SpotCompileProcessor } from './spot/processors/spot-compile.processor';
 import { SpotCompileJob, SpotCompileService } from './spot/services/spot-compile.service';
 import { SpotDraftService } from './spot/services/spot-draft.service';
 import { SpotModelFacingService } from './spot/services/spot-model-facing.service';
+import { SpotAssemblyService } from './spot/services/spot-assembly.service';
+import { SpotFinalizeService } from './spot/services/spot-finalize.service';
+import { SpotRendererService } from './spot/services/spot-renderer';
 import { SpotExecutionService } from './spot/services/spot-execution.service';
 import { SpotPrepareService } from './spot/services/spot-prepare.service';
 import { SpotStateService } from './spot/services/spot-state.service';
@@ -224,6 +227,9 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotPrepareService,
     SpotDraftService,
     SpotModelFacingService,
+    SpotRendererService,
+    SpotFinalizeService,
+    SpotAssemblyService,
     SpotService,
     SpotViewService,
     SpotBibleService,

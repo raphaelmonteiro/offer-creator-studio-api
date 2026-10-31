@@ -61,7 +61,10 @@ function build(opts: { kit?: unknown; bible?: unknown } = {}) {
     getRepository: (entity: unknown) => repos.get(entity),
     transaction: (fn: (m: unknown) => unknown) => fn(manager),
   } as unknown as DataSource;
-  const commercials = { appendEvent: jest.fn() } as unknown as CommercialsService;
+  const commercials = {
+    appendEvent: jest.fn(),
+    assertRenderAvailable: jest.fn().mockResolvedValue(undefined),
+  } as unknown as CommercialsService;
   const art = {
     findOwned: jest.fn().mockResolvedValue({
       id: ART,

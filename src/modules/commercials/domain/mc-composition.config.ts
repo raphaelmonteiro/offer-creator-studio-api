@@ -14,8 +14,11 @@ import {
  * (a fronteira do ESLint proíbe shared → commercials). As duas atribuições
  * abaixo são checagens de compilação: se um lado ganhar um formato que o outro
  * não conhece, o tsc falha aqui em vez de o gate de render "falhar aberto".
+ * O `spot` (spot-ator-unico) é só do preflight: não é linha de `mc_projects`.
  */
-export const RENDER_FORMATS_IN_SYNC: readonly McProjectFormat[] = RENDER_FORMATS;
+export const RENDER_FORMATS_IN_SYNC: readonly McProjectFormat[] = RENDER_FORMATS.filter(
+  (format): format is McProjectFormat => format !== 'spot',
+);
 export const MC_PROJECT_FORMATS_IN_SYNC: readonly RenderFormat[] = MC_PROJECT_FORMATS;
 
 /**

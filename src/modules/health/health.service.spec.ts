@@ -89,6 +89,8 @@ describe('HealthService — preflight de render por formato (design D14)', () =>
         offer_carousel: { available: false, missing: ['browser'] },
         // peça de ofertas: o quadro parado é renderizado no navegador (render_still)
         offer_piece: { available: false, missing: ['browser'] },
+        // SpotCanvas (spot-ator-unico 1.13) também renderiza no navegador
+        spot: { available: false, missing: ['browser'] },
       },
     });
     // a lista bruta de checagens não vai para o health

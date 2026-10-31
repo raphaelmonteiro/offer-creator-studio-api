@@ -19,10 +19,10 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 /** Fração da arte → retângulo em pixels, dentro da imagem e com pelo menos 1 px. */
 export function boxToPixels(box: SpotBox, art: { widthPx: number; heightPx: number }): PxBox {
-  const left = clamp(Math.floor(box.x * art.widthPx), 0, art.widthPx - 1);
-  const top = clamp(Math.floor(box.y * art.heightPx), 0, art.heightPx - 1);
-  const right = clamp(Math.ceil((box.x + box.w) * art.widthPx), left + 1, art.widthPx);
-  const bottom = clamp(Math.ceil((box.y + box.h) * art.heightPx), top + 1, art.heightPx);
+  const left = clamp(Math.floor(box.x * art.widthPx + 1e-6), 0, art.widthPx - 1);
+  const top = clamp(Math.floor(box.y * art.heightPx + 1e-6), 0, art.heightPx - 1);
+  const right = clamp(Math.ceil((box.x + box.w) * art.widthPx - 1e-6), left + 1, art.widthPx);
+  const bottom = clamp(Math.ceil((box.y + box.h) * art.heightPx - 1e-6), top + 1, art.heightPx);
   return { left, top, width: right - left, height: bottom - top };
 }
 

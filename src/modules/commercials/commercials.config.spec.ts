@@ -146,6 +146,8 @@ describe('CommercialsService.getConfig — formatos habilitados + render do hear
       talking_art: { available: true, missing: [] },
       offer_carousel: { available: false, missing: ['browser'] },
       offer_piece: { available: false, missing: ['browser'] },
+      // spot (spot-ator-unico 1.13): SpotCanvas também precisa do navegador
+      spot: { available: false, missing: ['browser'] },
     });
   });
 

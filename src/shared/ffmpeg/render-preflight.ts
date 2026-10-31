@@ -12,7 +12,14 @@
  */
 
 /** Espelho de McProjectFormat (commercials/domain/mc-types) sem importar o módulo de feature. */
-export const RENDER_FORMATS = ['scenes', 'talking_art', 'offer_carousel', 'offer_piece'] as const;
+export const RENDER_FORMATS = [
+  'scenes',
+  'talking_art',
+  'offer_carousel',
+  'offer_piece',
+  // spot-ator-unico (1.13): SpotCanvas no Remotion; não é um formato de `mc_projects`
+  'spot',
+] as const;
 export type RenderFormat = (typeof RENDER_FORMATS)[number];
 
 export const RENDER_REQUIREMENT_IDS = ['ffmpeg', 'ffprobe', 'fonts', 'browser'] as const;
@@ -30,6 +37,8 @@ export const RENDER_REQUIREMENTS: Record<RenderFormat, readonly RenderRequiremen
   offer_carousel: ['ffmpeg', 'ffprobe', 'fonts', 'browser'],
   // peça de ofertas: o quadro parado é renderizado no navegador (render_still) e o vídeo no ffmpeg
   offer_piece: ['ffmpeg', 'ffprobe', 'fonts', 'browser'],
+  // spot: composição Remotion (navegador) + finalize em ffmpeg + fonte DejaVu do texto por código
+  spot: ['ffmpeg', 'ffprobe', 'fonts', 'browser'],
 };
 
 export interface RenderRequirementCheck {

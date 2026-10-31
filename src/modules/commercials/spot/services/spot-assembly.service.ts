@@ -1,0 +1,122 @@
+import { Injectable } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import * as fs from 'fs/promises';
+import * as path from 'path';
+import { DataSource } from 'typeorm';
+import { FfmpegRunner } from '../../../../shared/ffmpeg/ffmpeg-runner';
+import { AnimationAsset } from '../../../../shared/media-assets/animation-asset.entity';
+import { TerminalProviderError } from '../../../../shared/providers/provider-errors';
+import { mcRenderAssetBaseUrl } from '../../domain/mc-render.config';
+import { McStorageService } from '../../services/mc-storage.service';
+import { outputSize } from '../../spot-canvas/spot-canvas.geometry';
+import { buildSpotCanvasProps } from '../domain/spot-canvas-props';
+import { SpotCompiled } from '../domain/spot-compiled';
+import { SpotDocument } from '../domain/spot-document';
+import { SpotFinalizeService } from './spot-finalize.service';
+import { SpotRendererService } from './spot-renderer';
+
+export interface AssembleArgs {
+  userId: string;
+  spotId: string;
+  versionId: string;
+  versionNumber: number;
+  document: SpotDocument;
+  compiled: SpotCompiled;
+  /** Clipe escolhido (já conformado ao áudio no ingest). */
+  clipAssetId: string;
+  /** Janela estimada no ingest (1.10). */
+  window?: { scale: number; dx: number; dy: number };
+  onProgress?: (pct: number) => Promise<void> | void;
+}
+
+/**
+ * Montagem final do spot: props do `SpotCanvas` (arte intocada + clipe na região + camadas por
+ * código + destaque) → render (Remotion ou mock ffmpeg) → finalize (loudnorm, perfil do canal) →
+ * asset `spot_final` no bucket, por cópia em stream e rename (escrita atômica). A máquina de estados
+ * (`approved → assembling → finalized`) e a fila `mc.render`/`mc.ffmpeg` entram com a escolha da
+ * tomada (task 1.12), que chama este serviço.
+ */
+@Injectable()
+export class SpotAssemblyService {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly renderer: SpotRendererService,
+    private readonly finalizer: SpotFinalizeService,
+    private readonly storage: McStorageService,
+    private readonly ffmpeg: FfmpegRunner,
+  ) {}
+
+  async assemble(args: AssembleArgs): Promise<AnimationAsset> {
+    const assets = this.dataSource.getRepository(AnimationAsset);
+    const [art, clip, audio] = await Promise.all([
+      assets.findOneBy({ id: args.document.art.assetId }),
+      assets.findOneBy({ id: args.clipAssetId }),
+      assets.findOneBy({ id: args.compiled.audioAssetId }),
+    ]);
+    if (!art?.fileUrl || !clip?.fileUrl || !audio?.fileUrl) {
+      throw new TerminalProviderError('Mídia do spot não encontrada', 'missing_input_asset');
+    }
+    const base = mcRenderAssetBaseUrl();
+    const props = buildSpotCanvasProps({
+      document: args.document,
+      compiled: args.compiled,
+      urls: {
+        art: `${base}${art.fileUrl}`,
+        clip: `${base}${clip.fileUrl}`,
+        audio: `${base}${audio.fileUrl}`,
+      },
+      window: args.window,
+    });
+    const tempDir = await this.ffmpeg.createTempDir('spot-assembly-');
+    try {
+      const composed = path.join(tempDir, 'composed.mp4');
+      await this.renderer.render({
+        props,
+        files: this.localFiles({ art, clip, audio }),
+        outputPath: composed,
+        onProgress: args.onProgress,
+      });
+      const final = path.join(tempDir, 'final.mp4');
+      const size = outputSize(args.document.art);
+      const done = await this.finalizer.finalize({
+        sourcePath: composed,
+        outputPath: final,
+        channel: args.document.finish.channel,
+        width: size.width,
+        height: size.height,
+        durationMs: args.compiled.totalMs,
+      });
+      return await this.publish(args, final, done.sizeBytes);
+    } finally {
+      await this.ffmpeg.removeTempDir(tempDir);
+    }
+  }
+
+  private localFiles(assets: Record<'art' | 'clip' | 'audio', AnimationAsset>) {
+    const local = (asset: AnimationAsset) => {
+      const file = this.storage.absoluteFromUrl(asset.fileUrl as string);
+      if (!file) throw new TerminalProviderError('Mídia fora do bucket', 'missing_input_asset');
+      return file;
+    };
+    return { art: local(assets.art), clip: local(assets.clip), audio: local(assets.audio) };
+  }
+
+  private async publish(args: AssembleArgs, finalPath: string, sizeBytes: number) {
+    const relDir = this.storage.spotRelDir(args.userId, args.spotId, args.versionNumber);
+    const target = await this.storage.prepareStreamTarget(relDir, `final-${Date.now()}.mp4`);
+    await this.storage.copyFile(finalPath, target.partPath);
+    await fs.rename(target.partPath, target.finalPath);
+    return this.dataSource.getRepository(AnimationAsset).save({
+      userId: args.userId,
+      kind: 'spot_final' as const,
+      status: 'ready' as const,
+      name: `Vídeo final do spot v${args.versionNumber}`,
+      origin: 'ai_generated' as const,
+      fileUrl: target.url,
+      mimeType: 'video/mp4',
+      fileSize: String(sizeBytes),
+      durationMs: args.compiled.totalMs,
+      metadata: { spotId: args.spotId, versionId: args.versionId, clipAssetId: args.clipAssetId },
+    });
+  }
+}

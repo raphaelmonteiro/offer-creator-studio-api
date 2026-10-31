@@ -67,11 +67,13 @@ describe('render_remotion — fila mc.render e configuração (tarefa 6.5)', () 
 describe('RemotionCarouselRenderer (tarefa 6.5)', () => {
   const env = { MC_RENDER_BROWSER: '/usr/bin/chromium-browser' };
 
-  it('pacotes ausentes → erro TERMINAL RENDER_UNAVAILABLE (o backend roda sem eles)', async () => {
+  it('pacotes ausentes → erro TERMINAL RENDER_UNAVAILABLE', async () => {
     await expect(
       loadRemotionModules({ MC_VIDEO_TEMPLATES_DIR: '/nao/existe/video-templates' }),
     ).rejects.toMatchObject({ code: 'RENDER_UNAVAILABLE' });
-    const err = await loadRemotionModules({}).catch((e) => e);
+    const err = await loadRemotionModules({ MC_VIDEO_TEMPLATES_DIR: '/nao/existe' }).catch(
+      (e) => e,
+    );
     expect(err).toBeInstanceOf(TerminalProviderError);
     expect((err as TerminalProviderError).code).toBe('RENDER_UNAVAILABLE');
     const renderer = new RemotionCarouselRenderer(env, () =>
