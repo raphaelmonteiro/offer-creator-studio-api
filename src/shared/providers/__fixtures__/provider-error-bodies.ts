@@ -8,7 +8,7 @@ import { HttpRejectionKind } from '../provider-errors';
  */
 export interface ProviderErrorFixture {
   name: string;
-  provider: 'fal' | 'elevenlabs';
+  provider: 'fal' | 'elevenlabs' | 'hedra';
   status: number;
   body: string;
   origin: 'real' | 'docs' | 'fake' | 'control';
@@ -124,5 +124,45 @@ export const PROVIDER_ERROR_FIXTURES: readonly ProviderErrorFixture[] = [
     body: eleven('max_character_limit_exceeded', 'Text too long'),
     origin: 'docs',
     expected: 'provider_rejected',
+  },
+  {
+    name: 'Hedra 402 saldo esgotado (INSUFFICIENT_BALANCE)',
+    provider: 'hedra',
+    status: 402,
+    body: '{"detail":"INSUFFICIENT_BALANCE"}',
+    origin: 'docs',
+    expected: 'quota',
+  },
+  {
+    name: 'Hedra 403 créditos esgotados',
+    provider: 'hedra',
+    status: 403,
+    body: '{"detail":"Insufficient credits"}',
+    origin: 'fake',
+    expected: 'quota',
+  },
+  {
+    name: 'Hedra 403 sem marcador (corpo desconhecido)',
+    provider: 'hedra',
+    status: 403,
+    body: '{"detail":"Forbidden"}',
+    origin: 'fake',
+    expected: 'provider_auth',
+  },
+  {
+    name: 'Hedra 401 chave inválida',
+    provider: 'hedra',
+    status: 401,
+    body: '{"detail":"Invalid API key"}',
+    origin: 'fake',
+    expected: 'provider_auth',
+  },
+  {
+    name: 'Hedra 503 fora do ar',
+    provider: 'hedra',
+    status: 503,
+    body: '{"detail":"Service Unavailable"}',
+    origin: 'fake',
+    expected: 'transient',
   },
 ];
