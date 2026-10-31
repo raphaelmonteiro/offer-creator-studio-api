@@ -33,6 +33,11 @@ export const invalidState = (status: string, allowed: readonly string[]) =>
     details: { status, allowed },
   });
 
+const candidateChosen = () =>
+  new ConflictException({
+    code: 'SPOT_CANDIDATE_CHOSEN',
+    message: 'Esta gravação já foi escolhida e não pode mais ser vetada.',
+  });
 const notFound = (code: string, message: string) => new NotFoundException({ code, message });
 
 /**
@@ -53,25 +58,25 @@ export class SpotReviewService {
 
   async setVetoes(
     userId: string,
-    spotId: string,
-    versionNumber: number,
-    candidateId: string,
+    target: { spotId: string; version: number; candidateId: string },
     dto: SpotVetoesDto,
   ) {
     assertSpotFormatEnabled();
-    const spot = await findOwnedSpot(this.dataSource, userId, spotId);
-    const { version, candidate } = await this.locate(spot, versionNumber, candidateId);
+    const spot = await findOwnedSpot(this.dataSource, userId, target.spotId);
+    const { version, candidate } = await this.locate(spot, target.version, target.candidateId);
     if (!VETO_STATUSES.includes(version.status as SpotStatus)) {
       throw invalidState(version.status, VETO_STATUSES);
     }
     if (candidate.chosen) {
-      throw new ConflictException({
-        code: 'SPOT_CANDIDATE_CHOSEN',
-        message: 'Esta gravação já foi escolhida e não pode mais ser vetada.',
-      });
+      throw candidateChosen();
     }
     await this.dataSource.transaction((manager) =>
-      this.applyVetoes(manager, spot, version, candidate.id, normalizeVetoes(dto.vetoes)),
+      this.applyVetoes(manager, {
+        spot,
+        version,
+        candidateId: candidate.id,
+        vetoes: normalizeVetoes(dto.vetoes),
+      }),
     );
     const fresh = await this.dataSource.getRepository(McSpotVersion).findOneByOrFail({
       id: version.id,
@@ -82,17 +87,20 @@ export class SpotReviewService {
   /** Grava o conjunto, recontabiliza o `vetoCount` e move `in_review` ↔ `rejected` na mesma transação. */
   private async applyVetoes(
     manager: EntityManager,
-    spot: McSpot,
-    version: McSpotVersion,
-    candidateId: string,
-    vetoes: SpotVeto[],
+    args: { spot: McSpot; version: McSpotVersion; candidateId: string; vetoes: SpotVeto[] },
   ): Promise<void> {
+    const { spot, version, candidateId, vetoes } = args;
     const locked = await manager.findOneOrFail(McSpotVersion, {
       where: { id: version.id },
       lock: { mode: 'pessimistic_write' },
     });
     await manager.update(McSpotCandidate, { id: candidateId }, { vetoes });
     const rows = await manager.findBy(McSpotCandidate, { versionId: version.id });
+    // revalida sobre a linha travada (corrida com `choose`): o erro desfaz o veto gravado acima
+    if (!VETO_STATUSES.includes(locked.status as SpotStatus)) {
+      throw invalidState(locked.status, VETO_STATUSES);
+    }
+    if (rows.find((row) => row.id === candidateId)?.chosen) throw candidateChosen();
     const next = reviewStatusFor(rows);
     await manager.update(McSpotVersion, { id: version.id }, { vetoCount: countVetoed(rows) });
     if (next === locked.status) return;

@@ -164,7 +164,7 @@ export class SpotController {
     @Param('cid', ParseUUIDPipe) cid: string,
     @Body() dto: SpotVetoesDto,
   ) {
-    return this.reviewService.setVetoes(user.id, id, n, cid, dto);
+    return this.reviewService.setVetoes(user.id, { spotId: id, version: n, candidateId: cid }, dto);
   }
 
   @Post(':id/versions/:n/choose')

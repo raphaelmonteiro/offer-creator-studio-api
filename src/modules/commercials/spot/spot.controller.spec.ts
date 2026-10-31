@@ -53,9 +53,13 @@ describe('SpotController', () => {
 
   it('veto, escolha, retry e cancel delegam com o usuário do token; repetição responde 200', async () => {
     await controller.vetoes(user, 'sid', 1, 'cid', { vetoes: ['invented_text'] });
-    expect(review.setVetoes).toHaveBeenCalledWith('u1', 'sid', 1, 'cid', {
-      vetoes: ['invented_text'],
-    });
+    expect(review.setVetoes).toHaveBeenCalledWith(
+      'u1',
+      { spotId: 'sid', version: 1, candidateId: 'cid' },
+      {
+        vetoes: ['invented_text'],
+      },
+    );
     const res = { status: jest.fn() };
     review.choose.mockResolvedValueOnce({ view: 'v', replayed: true });
     await controller.choose(

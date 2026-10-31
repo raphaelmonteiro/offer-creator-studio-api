@@ -93,7 +93,11 @@ const fail = (p: Promise<unknown>) =>
 describe('SpotReviewService.setVetoes', () => {
   it('veta uma tomada: grava, recontabiliza vetoCount e a versão continua em in_review', async () => {
     const { service, updates, moves } = setup();
-    await service.setVetoes('u1', 's1', 1, 'c0', { vetoes: ['invented_text'] });
+    await service.setVetoes(
+      'u1',
+      { spotId: 's1', version: 1, candidateId: 'c0' },
+      { vetoes: ['invented_text'] },
+    );
     expect(updates).toContainEqual([
       'McSpotCandidate',
       { id: 'c0' },
@@ -106,7 +110,11 @@ describe('SpotReviewService.setVetoes', () => {
   it('as duas vetadas: a versão vai a rejected (libera "gerar outro")', async () => {
     const { service, moves, candidates } = setup();
     candidates[1].vetoes = ['wrong_spoken_price'];
-    await service.setVetoes('u1', 's1', 1, 'c0', { vetoes: ['invented_face'] });
+    await service.setVetoes(
+      'u1',
+      { spotId: 's1', version: 1, candidateId: 'c0' },
+      { vetoes: ['invented_face'] },
+    );
     expect(moves).toEqual([expect.objectContaining({ from: 'in_review', to: 'rejected' })]);
   });
 
@@ -114,33 +122,65 @@ describe('SpotReviewService.setVetoes', () => {
     const { service, moves, candidates } = setup({ status: 'rejected' });
     candidates[0].vetoes = ['invented_text'];
     candidates[1].vetoes = ['invented_text'];
-    await service.setVetoes('u1', 's1', 1, 'c0', { vetoes: [] });
+    await service.setVetoes('u1', { spotId: 's1', version: 1, candidateId: 'c0' }, { vetoes: [] });
     expect(moves).toEqual([expect.objectContaining({ from: 'rejected', to: 'in_review' })]);
     moves.length = 0;
     const again = setup();
-    await again.service.setVetoes('u1', 's1', 1, 'c0', { vetoes: [] });
-    await again.service.setVetoes('u1', 's1', 1, 'c0', { vetoes: [] });
+    await again.service.setVetoes(
+      'u1',
+      { spotId: 's1', version: 1, candidateId: 'c0' },
+      { vetoes: [] },
+    );
+    await again.service.setVetoes(
+      'u1',
+      { spotId: 's1', version: 1, candidateId: 'c0' },
+      { vetoes: [] },
+    );
     expect(again.moves).toHaveLength(0);
   });
 
   it('tomada já escolhida (409), versão fora do gate (409), tomada de outra versão e versão inexistente (404)', async () => {
     const chosen = setup();
     chosen.candidates[0].chosen = true;
-    expect(await fail(chosen.service.setVetoes('u1', 's1', 1, 'c0', { vetoes: [] }))).toEqual({
+    expect(
+      await fail(
+        chosen.service.setVetoes(
+          'u1',
+          { spotId: 's1', version: 1, candidateId: 'c0' },
+          { vetoes: [] },
+        ),
+      ),
+    ).toEqual({
       status: 409,
       code: 'SPOT_CANDIDATE_CHOSEN',
     });
     const wrongState = setup({ status: 'finalized' });
-    expect(await fail(wrongState.service.setVetoes('u1', 's1', 1, 'c0', { vetoes: [] }))).toEqual({
+    expect(
+      await fail(
+        wrongState.service.setVetoes(
+          'u1',
+          { spotId: 's1', version: 1, candidateId: 'c0' },
+          { vetoes: [] },
+        ),
+      ),
+    ).toEqual({
       status: 409,
       code: 'SPOT_INVALID_STATE',
     });
     const { service } = setup();
-    expect(await fail(service.setVetoes('u1', 's1', 1, 'outra', { vetoes: [] }))).toEqual({
+    expect(
+      await fail(
+        service.setVetoes('u1', { spotId: 's1', version: 1, candidateId: 'outra' }, { vetoes: [] }),
+      ),
+    ).toEqual({
       status: 404,
       code: 'SPOT_CANDIDATE_NOT_FOUND',
     });
-    expect(await fail(service.setVetoes('u1', 's1', 9, 'c0', { vetoes: [] }))).toEqual({
+    expect(
+      await fail(
+        service.setVetoes('u1', { spotId: 's1', version: 9, candidateId: 'c0' }, { vetoes: [] }),
+      ),
+    ).toEqual({
       status: 404,
       code: 'SPOT_VERSION_NOT_FOUND',
     });

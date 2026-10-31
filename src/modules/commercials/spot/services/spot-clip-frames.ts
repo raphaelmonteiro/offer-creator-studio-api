@@ -21,11 +21,9 @@ export function thumbSize(width: number, height: number): { width: number; heigh
  */
 export async function extractGrayFrames(
   ffmpeg: FfmpegRunner,
-  file: string,
-  size: { width: number; height: number },
-  count: number,
-  durationMs: number,
+  req: { file: string; size: { width: number; height: number }; count: number; durationMs: number },
 ): Promise<GrayImage[]> {
+  const { file, size, count, durationMs } = req;
   const out = path.join(path.dirname(file), `gray-${count}-${Date.now()}.raw`);
   const spacing = count > 1 ? `fps=${(count / Math.max(0.2, durationMs / 1000)).toFixed(4)},` : '';
   await ffmpeg.run(

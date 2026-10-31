@@ -44,6 +44,29 @@ interface SentReference {
   png: Buffer;
 }
 
+/** `mc_spot_candidates.measured`: a saída conformada, o arquivo original e o plano aplicado. */
+function measuredOf(args: {
+  conformed: { widthPx: number; heightPx: number; durationMs: number };
+  probe: Awaited<ReturnType<FfmpegRunner['probe']>>;
+  plan: TalkConformPlan;
+  totalMs: number;
+  window: unknown;
+}): Record<string, unknown> {
+  const { conformed, probe, plan } = args;
+  return {
+    widthPx: conformed.widthPx,
+    heightPx: conformed.heightPx,
+    durationMs: conformed.durationMs,
+    fps: MC_TALK_CONFORM_FPS,
+    trimmedToMs: args.totalMs,
+    originalDurationMs: probe.durationMs,
+    originalWidthPx: probe.width,
+    originalHeightPx: probe.height,
+    action: plan.durationAction,
+    window: args.window,
+  };
+}
+
 /**
  * Ingest do candidato (design 10.6, passos 1 a 5): mede o arquivo baixado, corta ao áudio do plano
  * (segundos inteiros do OmniHuman, folga da Hedra), mede a SAÍDA real, estima a janela do clipe na
@@ -94,18 +117,13 @@ export class SpotIngestService {
       const inspection = await this.inspect(ctx, conformed.file, reference);
       return {
         file: await fs.readFile(conformed.file),
-        measured: {
-          widthPx: conformed.widthPx,
-          heightPx: conformed.heightPx,
-          durationMs: conformed.durationMs,
-          fps: MC_TALK_CONFORM_FPS,
-          trimmedToMs: ctx.compiled.totalMs,
-          originalDurationMs: probe.durationMs,
-          originalWidthPx: probe.width,
-          originalHeightPx: probe.height,
-          action: plan.durationAction,
+        measured: measuredOf({
+          conformed,
+          probe,
+          plan,
+          totalMs: ctx.compiled.totalMs,
           window: analysis.window,
-        },
+        }),
         framing: analysis.framing,
         inspection,
       };
@@ -172,13 +190,12 @@ export class SpotIngestService {
     const size = reference
       ? thumbSize(reference.width, reference.height)
       : thumbSize(probe.width ?? 1, probe.height ?? 1);
-    const frames = await extractGrayFrames(
-      this.ffmpeg,
+    const frames = await extractGrayFrames(this.ffmpeg, {
       file,
       size,
-      MOTION_FRAMES,
-      probe.durationMs ?? ctx.compiled.totalMs,
-    );
+      count: MOTION_FRAMES,
+      durationMs: probe.durationMs ?? ctx.compiled.totalMs,
+    });
     const regionPx = fullFrame
       ? { w: document.art.widthPx, h: document.art.heightPx }
       : (({ width, height }) => ({ w: width, h: height }))(
