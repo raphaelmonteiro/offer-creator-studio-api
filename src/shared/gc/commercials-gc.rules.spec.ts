@@ -254,6 +254,19 @@ describe('selectCommercialsGarbage — artes video_art sem projeto (30 dias)', (
     ]);
   });
 
+  it('arte (video_art) e vista mestre (kit_candidate) de um spot ou da Bíblia → preservadas (spot-ator-unico)', () => {
+    const master = asset({ id: 'mv1', kind: 'kit_candidate' });
+    expect(
+      selectCommercialsGarbage(
+        [art(), master],
+        ctx({ referencedSpotAssetIds: ['art1', 'mv1'] }),
+        NOW,
+      ),
+    ).toEqual([]);
+    // sem a referência, os mesmos assets sairiam
+    expect(selectCommercialsGarbage([art(), master], ctx(), NOW)).toHaveLength(2);
+  });
+
   it('usada por projeto ou recente → preservada', () => {
     expect(
       selectCommercialsGarbage(

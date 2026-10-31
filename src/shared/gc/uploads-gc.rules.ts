@@ -177,6 +177,13 @@ export interface CommercialsGcContext {
    * ou `mc_projects.pieceSnapshot` (6.6). Ausente = contexto antigo, nada sai.
    */
   referencedPieceBackgroundIds?: string[];
+  /**
+   * Assets que um spot (spot-ator-unico) usa: a arte (`video_art`) e a vista mestre
+   * (`kit_candidate`) congeladas em `mc_spot_versions.document` ou aprovadas em
+   * `mc_character_bible_versions`. Preservados: o spot pago não pode perder a arte nem o personagem.
+   * Ausente = contexto antigo (sem spot), nada muda.
+   */
+  referencedSpotAssetIds?: string[];
 }
 
 function str(value: unknown): string | null {
@@ -268,6 +275,7 @@ export function selectCommercialsGarbage(
   const usedArt = new Set(
     ctx.projects.map((p) => p.backgroundArtAssetId).filter((id): id is string => !!id),
   );
+  const spotRefs = new Set(ctx.referencedSpotAssetIds ?? []);
   const keptDeliveries = keptDeliveryIds(ctx.deliveries, ctx.projects);
   const rankedDeliveries = new Set(ctx.deliveries.map((d) => d.id));
   const age = (asset: GcAssetCandidate) => now.getTime() - asset.createdAt.getTime();
@@ -279,7 +287,7 @@ export function selectCommercialsGarbage(
     switch (asset.kind) {
       case 'kit_candidate': {
         if (age(asset) <= KIT_CANDIDATE_RETENTION_MS) break;
-        if (kitRefs.has(asset.id) || chosen.has(asset.id)) break;
+        if (kitRefs.has(asset.id) || chosen.has(asset.id) || spotRefs.has(asset.id)) break;
         const row = candidateRow.get(asset.id);
         const kitId = row?.kitId ?? str(asset.metadata?.kitId);
         const roundId = row?.roundId ?? str(asset.metadata?.roundId);
@@ -304,7 +312,7 @@ export function selectCommercialsGarbage(
       }
       case 'video_art': {
         if (age(asset) <= VIDEO_ART_RETENTION_MS) break;
-        if (usedArt.has(asset.id)) break;
+        if (usedArt.has(asset.id) || spotRefs.has(asset.id)) break;
         reason = 'video_art_unreferenced';
         break;
       }
