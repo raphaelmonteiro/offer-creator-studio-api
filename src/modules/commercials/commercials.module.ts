@@ -55,6 +55,7 @@ import { McPipelineService } from './services/mc-pipeline.service';
 import { McArtService } from './services/mc-art.service';
 import { McFromArtService } from './services/mc-from-art.service';
 import { McPiece } from './entities/mc-piece.entity';
+import { assertSpotEnv } from './spot/domain/spot-engine-config';
 import { SpotLedgerService } from './spot/services/spot-ledger.service';
 import { McPiecesService } from './services/mc-pieces.service';
 import { McFromPieceService } from './services/mc-from-piece.service';
@@ -207,6 +208,8 @@ export class CommercialsModule implements OnModuleInit {
     assertTalkContinuousEnv();
     // Tabela de tarifas do kit (MC_KIT_PRICES, tarefa 2.6): mal escrita derruba o boot.
     mcModelPrices();
+    // spot-ator-unico (1.3): motores e faixa do spot validados no boot.
+    assertSpotEnv();
     if (process.env.WORKER_ONLY === 'true') {
       await this.queue.subscribe(
         QUEUES.MC_LLM,
