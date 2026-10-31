@@ -11,14 +11,15 @@ import { McArtService } from '../../services/mc-art.service';
 import { McFromArtService } from '../../services/mc-from-art.service';
 import { CreateSpotDto, ListSpotsQueryDto } from '../dto/create-spot.dto';
 import { assertOfferCount, buildSpotDocument } from '../domain/spot-document.builder';
-import { SPOT_DOCUMENT_SCHEMA_VERSION } from '../domain/spot-document';
+import { SPOT_DOCUMENT_SCHEMA_VERSION, SpotDocument } from '../domain/spot-document';
 import { SpotRuleError, spotErrorToHttp } from '../domain/spot-errors';
 import { assertTierAndMode } from '../domain/spot-planner';
 import { SPOT_STATUSES } from '../domain/spot-state-machine';
 import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
-import { McSpot } from '../entities/mc-spot.entity';
+import { McSpot, SpotMode, SpotTier } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { findOwnedSpot } from './spot-lookup';
+import { spotDocumentInput } from './spot-create-input';
 import { SpotViewService } from './spot-view.service';
 
 const notFound = (code: string, message: string) => new NotFoundException({ code, message });
@@ -64,31 +65,33 @@ export class SpotService {
 
     const art = await this.resolveArt(userId, dto);
     const products = await this.resolveProducts(dto.offers.map((o) => o.productId));
-    const document = buildSpotDocument({
-      art,
-      character: {
-        kitId: kit.id,
-        bibleVersion: bible.version,
-        bibleVersionId: bible.id,
-        masterViewAssetId: bible.masterViewAssetId as string,
-        voiceId: bible.voiceId as string,
-        voiceDelivery: bible.voiceDelivery,
-        lexicon: bible.lexicon,
-        subject: String((bible.sheet as { subject?: string }).subject ?? ''),
-        origin,
-      },
+    const document = buildSpotDocument(
+      spotDocumentInput({ dto, kit, bible, art, products, tier, mode, origin }),
+    );
+    const { spot, version } = await this.persistNewSpot({
+      userId,
+      dto,
+      kit,
+      bible,
       tier,
       mode,
-      contextSource: dto.contextSource ?? 'art_as_is',
-      products,
-      opening: dto.opening,
-      closing: dto.closing,
-      preset: dto.preset ?? 'apresenta',
-      region: dto.region,
-      coverage: dto.coverage?.regions,
-      finish: dto.finish,
+      document,
     });
-    const { spot, version } = await this.dataSource.transaction(async (manager) => {
+    return this.views.spotView(spot, [version], null);
+  }
+
+  /** Spot + versão 1 + evento na MESMA transação (nada fica pela metade). */
+  private persistNewSpot(args: {
+    userId: string;
+    dto: CreateSpotDto;
+    kit: McCharacterKit;
+    bible: McCharacterBibleVersion;
+    tier: SpotTier;
+    mode: SpotMode;
+    document: SpotDocument;
+  }): Promise<{ spot: McSpot; version: McSpotVersion }> {
+    const { userId, dto, kit, bible } = args;
+    return this.dataSource.transaction(async (manager) => {
       const savedSpot = await manager.save(
         manager.create(McSpot, {
           userId,
@@ -96,8 +99,8 @@ export class SpotService {
           kitId: kit.id,
           bibleVersion: bible.version,
           bibleVersionId: bible.id,
-          tier,
-          mode,
+          tier: args.tier,
+          mode: args.mode,
           status: 'draft',
         }),
       );
@@ -108,7 +111,7 @@ export class SpotService {
           origin: 'create',
           status: 'draft',
           schemaVersion: SPOT_DOCUMENT_SCHEMA_VERSION,
-          document: document as unknown as Record<string, unknown>,
+          document: args.document as unknown as Record<string, unknown>,
         }),
       );
       savedSpot.currentVersionId = savedVersion.id;
@@ -124,7 +127,6 @@ export class SpotService {
       });
       return { spot: savedSpot, version: savedVersion };
     });
-    return this.views.spotView(spot, [version], null);
   }
 
   private async approvedBible(kitId: string, version?: number): Promise<McCharacterBibleVersion> {
