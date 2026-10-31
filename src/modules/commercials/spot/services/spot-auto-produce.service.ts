@@ -52,18 +52,7 @@ export class SpotAutoProduceService {
     };
     const tooLong = compiled.warnings.find((w) => w.code === 'SPOT_DURATION_OUT_OF_RANGE');
     if (tooLong) {
-      const failure = {
-        code: 'spot_duration_out_of_range',
-        message: tooLong.message,
-        action: 'ajustar_cena',
-        at: new Date().toISOString(),
-      };
-      await this.state.move(manager, {
-        ...base,
-        from: 'compiling',
-        to: 'needs_attention',
-        patch: { ...patch, failure },
-      });
+      await this.failOutOfRange(manager, { ...base, patch, message: tooLong.message });
       return;
     }
     const round = roundCost({ document: args.document, audioMs: compiled.totalMs });
@@ -88,6 +77,26 @@ export class SpotAutoProduceService {
       quoteId: quote?.id ?? 'auto',
       roundNumber: version.rounds,
       round,
+    });
+  }
+
+  /** Duração fora da faixa: a versão vai a `needs_attention` com a mensagem do planejador, sem chamar o motor. */
+  private async failOutOfRange(
+    manager: EntityManager,
+    args: { spotId: string; versionId: string; patch: Record<string, unknown>; message: string },
+  ): Promise<void> {
+    const failure = {
+      code: 'spot_duration_out_of_range',
+      message: args.message,
+      action: 'ajustar_cena',
+      at: new Date().toISOString(),
+    };
+    await this.state.move(manager, {
+      spotId: args.spotId,
+      versionId: args.versionId,
+      from: 'compiling',
+      to: 'needs_attention',
+      patch: { ...args.patch, failure },
     });
   }
 }

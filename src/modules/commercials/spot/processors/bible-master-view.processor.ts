@@ -69,22 +69,32 @@ export class BibleMasterViewProcessor {
     const rows = await this.dataSource
       .getRepository(McKitCandidate)
       .find({ where: { roundId: job.roundId, kind: 'master_view' }, order: { idx: 'ASC' } });
-    let source: Buffer | null = null;
+    const cache: { source: Buffer | null } = { source: null };
     let stopped: string | null = null;
     for (const row of rows) {
       if (row.assetId || stopped) continue;
-      try {
-        source ??= await this.loadSource(kit);
-        await this.generate(kit, bible, row, source);
-      } catch (err) {
-        const code = err instanceof TerminalProviderError ? err.code : 'generation_failed';
-        this.logger.warn(
-          `Bíblia ${bible.id}: imagem ${row.idx} falhou (${code}): ${(err as Error).message}`,
-        );
-        if (code === PROVIDER_QUOTA_CODE || code === PROVIDER_AUTH_CODE) stopped = code;
-      }
+      stopped = await this.attempt({ kit, bible, row }, cache);
     }
     await this.finish(kit, bible, job.roundId, stopped);
+  }
+
+  /** Gera uma imagem; devolve o código que PARA a rodada (cota ou chave) e `null` nos demais casos. */
+  private async attempt(
+    target: { kit: McCharacterKit; bible: McCharacterBibleVersion; row: McKitCandidate },
+    cache: { source: Buffer | null },
+  ): Promise<string | null> {
+    const { kit, bible, row } = target;
+    try {
+      cache.source ??= await this.loadSource(kit);
+      await this.generate(kit, bible, row, cache.source);
+      return null;
+    } catch (err) {
+      const code = err instanceof TerminalProviderError ? err.code : 'generation_failed';
+      this.logger.warn(
+        `Bíblia ${bible.id}: imagem ${row.idx} falhou (${code}): ${(err as Error).message}`,
+      );
+      return code === PROVIDER_QUOTA_CODE || code === PROVIDER_AUTH_CODE ? code : null;
+    }
   }
 
   private async loadSource(kit: McCharacterKit): Promise<Buffer> {
