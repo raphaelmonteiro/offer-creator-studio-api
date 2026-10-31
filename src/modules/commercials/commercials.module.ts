@@ -59,6 +59,17 @@ import { assertSpotEnv } from './spot/domain/spot-engine-config';
 import { CharacterImageService } from './services/character-image.provider';
 import { FalFlareCharacterImage } from './services/fal-flare-character-image';
 import { GeminiCharacterImage } from './services/gemini-character-image';
+import { ProductsModule } from '../products/products.module';
+import { SpotController } from './spot/spot.controller';
+import { SpotService } from './spot/services/spot.service';
+import { SpotViewService } from './spot/services/spot-view.service';
+import { McCharacterBibleVersion } from './spot/entities/mc-character-bible-version.entity';
+import { McProviderCall } from './spot/entities/mc-provider-call.entity';
+import { McSpot } from './spot/entities/mc-spot.entity';
+import { McSpotCandidate } from './spot/entities/mc-spot-candidate.entity';
+import { McSpotExecution } from './spot/entities/mc-spot-execution.entity';
+import { McSpotQuote } from './spot/entities/mc-spot-quote.entity';
+import { McSpotVersion } from './spot/entities/mc-spot-version.entity';
 import { SpotLedgerService } from './spot/services/spot-ledger.service';
 import { SpotHedraAdapter } from './spot/services/spot-hedra.adapter';
 import { SpotOmniHumanAdapter } from './spot/services/spot-omnihuman.adapter';
@@ -105,6 +116,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     // EmailModule: e-mail de conclusão do comercial (plano §10 v1) — envio
     // NÃO bloqueante, tratado no McPipelineService.
     EmailModule,
+    // spot-ator-unico (1.6): o beat de oferta lê o catálogo pelo ProductsService.
+    ProductsModule,
     TypeOrmModule.forFeature([
       McCharacterKit,
       McKitCandidate,
@@ -113,6 +126,13 @@ import { McWindowPriceService } from './services/mc-window-price.service';
       McStep,
       McEvent,
       McPiece,
+      McCharacterBibleVersion,
+      McSpot,
+      McSpotVersion,
+      McSpotCandidate,
+      McSpotExecution,
+      McSpotQuote,
+      McProviderCall,
     ]),
   ],
   // CommercialsInsightsController: custos por mês (admin, 8.3) e avisos da janela (4.7).
@@ -124,6 +144,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     McOfferCarouselController,
     // Peça de ofertas (5.4): edição da peça depois do vídeo existir.
     McPieceProjectController,
+    // spot-ator-unico (1.6): criação e leitura do spot.
+    SpotController,
   ],
   providers: [
     CommercialsService,
@@ -178,6 +200,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     McWindowPriceService,
     // spot-ator-unico (1.2): ledger por chamada paga.
     SpotLedgerService,
+    SpotService,
+    SpotViewService,
     // 1.4/1.5: motores de clipe do spot (Hedra econômico, OmniHuman 2.0 premium atrás da flag).
     SpotHedraAdapter,
     SpotOmniHumanAdapter,

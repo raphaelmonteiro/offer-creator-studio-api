@@ -385,19 +385,52 @@ export function isAllowedFalVideoUrl(rawUrl: string): boolean {
  */
 export const MC_FORMATS_ALWAYS_ENABLED: readonly McProjectFormat[] = ['scenes'];
 
-export function parseMcFormats(env: NodeJS.ProcessEnv = process.env): McProjectFormat[] {
-  const tokens = (env.MC_FORMATS ?? '')
+/**
+ * Token extra de `MC_FORMATS` que NÃO é um `McProjectFormat` (change spot-ator-unico, D1): o `spot`
+ * não é linha de `mc_projects`, então nenhum `switch` por formato precisa conhecê-lo.
+ */
+export const MC_SPOT_FORMAT_TOKEN = 'spot';
+
+function formatTokens(env: NodeJS.ProcessEnv): string[] {
+  return (env.MC_FORMATS ?? '')
     .split(',')
     .map((t) => t.trim().toLowerCase())
     .filter(Boolean);
-  const unknown = tokens.filter((t) => !(MC_PROJECT_FORMATS as readonly string[]).includes(t));
+}
+
+/** Formatos de PROJETO admitidos; o token `spot` é aceito (não derruba o boot) e lido por `isSpotFormatEnabled`. */
+export function parseMcFormats(env: NodeJS.ProcessEnv = process.env): McProjectFormat[] {
+  const tokens = formatTokens(env);
+  const accepted: readonly string[] = [...MC_PROJECT_FORMATS, MC_SPOT_FORMAT_TOKEN];
+  const unknown = tokens.filter((t) => !accepted.includes(t));
   if (unknown.length > 0) {
     throw new Error(
       `MC_FORMATS: formato desconhecido "${unknown.join('", "')}" ` +
-        `(aceitos: ${MC_PROJECT_FORMATS.join(', ')})`,
+        `(aceitos: ${accepted.join(', ')})`,
     );
   }
-  return Array.from(new Set(tokens)) as McProjectFormat[];
+  return Array.from(new Set(tokens)).filter((t) =>
+    (MC_PROJECT_FORMATS as readonly string[]).includes(t),
+  ) as McProjectFormat[];
+}
+
+/** `spot` está em `MC_FORMATS` (valida a lista inteira, como `parseMcFormats`). */
+export function isSpotFormatEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  parseMcFormats(env);
+  return formatTokens(env).includes(MC_SPOT_FORMAT_TOKEN);
+}
+
+/** 422 FORMAT_NOT_ENABLED (`details.format = 'spot'`) quando o `spot` está fora de `MC_FORMATS`. */
+export function assertSpotFormatEnabled(env: NodeJS.ProcessEnv = process.env): void {
+  if (isSpotFormatEnabled(env)) return;
+  throw new HttpException(
+    {
+      code: 'FORMAT_NOT_ENABLED',
+      message: 'O formato de vídeo "spot" não está habilitado neste ambiente',
+      details: { format: MC_SPOT_FORMAT_TOKEN },
+    },
+    HttpStatus.UNPROCESSABLE_ENTITY,
+  );
 }
 
 export function isFormatEnabled(

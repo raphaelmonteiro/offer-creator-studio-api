@@ -1,0 +1,120 @@
+import { DataSource } from 'typeorm';
+import { VoiceCatalogEntry } from '../../../../shared/voice/voice-catalog.entity';
+import { buildSpotDocument } from '../domain/spot-document.builder';
+import { McSpot } from '../entities/mc-spot.entity';
+import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { SpotViewService } from './spot-view.service';
+
+const doc = buildSpotDocument({
+  art: {
+    assetId: 'art-1',
+    widthPx: 1080,
+    heightPx: 1350,
+    aspectRatio: '4:5',
+    hash: 'h',
+    source: null,
+  },
+  character: {
+    kitId: 'k',
+    bibleVersion: 2,
+    bibleVersionId: 'bv',
+    masterViewAssetId: 'mv-1',
+    voiceId: 'eleven-voice',
+    voiceDelivery: null,
+    lexicon: [{ term: 'Piccin', say: 'Pitchín' }],
+    subject: 'A 3D chef',
+    origin: 'mascot',
+  },
+  tier: 'economico',
+  mode: 'over_art',
+  contextSource: 'art_as_is',
+  products: [{ id: 'p', name: 'Arroz', price: 5 }],
+  preset: 'apresenta',
+});
+
+function service() {
+  const repos = new Map<unknown, unknown>([
+    [
+      VoiceCatalogEntry,
+      { findOneBy: jest.fn().mockResolvedValue({ id: 'cat-1', name: 'Marina' }) },
+    ],
+  ]);
+  const assets = [
+    { id: 'art-1', fileUrl: 'http://cdn/uploads/art.png' },
+    { id: 'mv-1', fileUrl: 'http://cdn/uploads/mv.png' },
+  ];
+  const dataSource = {
+    getRepository: (e: unknown) => repos.get(e) ?? { findBy: jest.fn().mockResolvedValue(assets) },
+  } as unknown as DataSource;
+  return new SpotViewService(dataSource);
+}
+
+const version = (over: Partial<McSpotVersion> = {}) =>
+  ({
+    id: 'v1',
+    version: 1,
+    origin: 'create',
+    status: 'draft',
+    document: doc,
+    rounds: 0,
+    ownCredits: 0,
+    accumulatedCredits: 0,
+    failure: null,
+    chosenCandidateId: null,
+    createdAt: new Date('2026-10-31T10:00:00Z'),
+    finalizedAt: null,
+    ...over,
+  }) as McSpotVersion;
+
+describe('SpotViewService', () => {
+  it('documento sai com URLs, voz do catálogo e SEM ids de asset, voiceId real nem hash', async () => {
+    const view = await service().documentView(doc);
+    expect(view.art.url).toBe('http://cdn/uploads/art.png');
+    expect(view.character.masterViewUrl).toBe('http://cdn/uploads/mv.png');
+    expect(view.character.voice).toEqual({ id: 'cat-1', name: 'Marina' });
+    const json = JSON.stringify(view);
+    for (const secret of ['art-1', 'mv-1', 'eleven-voice', '"hash"', 'bibleVersionId', 'assetId']) {
+      expect(json).not.toContain(secret);
+    }
+  });
+
+  it('versão: créditos (sem US$), generateAnotherLeft 2 antes e depois da rodada 0, falha em pt-BR', async () => {
+    const s = service();
+    expect((await s.versionView(version())).generateAnotherLeft).toBe(2);
+    expect((await s.versionView(version({ rounds: 1 }))).generateAnotherLeft).toBe(2);
+    expect((await s.versionView(version({ rounds: 3 }))).generateAnotherLeft).toBe(0);
+    const failed = await s.versionView(
+      version({ failure: { code: 'quota', message: 'Indisponível', action: 'tentar_mais_tarde' } }),
+    );
+    expect(failed.failure).toEqual({
+      code: 'quota',
+      message: 'Indisponível',
+      action: 'tentar_mais_tarde',
+    });
+    expect(JSON.stringify(failed)).not.toMatch(/usd/i);
+  });
+
+  it('SpotView aponta a versão corrente e lista as versões', async () => {
+    const s = service();
+    const spot = {
+      id: 's',
+      title: 'T',
+      status: 'draft',
+      revision: 1,
+      tier: 'economico',
+      mode: 'over_art',
+      kitId: 'k',
+      bibleVersion: 2,
+      currentVersionId: 'v1',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as McSpot;
+    const view = await s.spotView(spot, [version()], null);
+    expect(view).toMatchObject({
+      id: 's',
+      character: { kitId: 'k', bibleVersion: 2, origin: 'mascot' },
+      art: { url: 'http://cdn/uploads/art.png', width: 1080, height: 1350, aspectRatio: '4:5' },
+    });
+    expect(view.versions).toHaveLength(1);
+  });
+});

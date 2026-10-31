@@ -1,0 +1,57 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../../common/decorators/user.decorator';
+import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
+import { McEnabledGuard } from '../mc-enabled.guard';
+import { CreateSpotDto, ListSpotsQueryDto } from './dto/create-spot.dto';
+import { SpotService } from './services/spot.service';
+
+/**
+ * Rotas do `spot` (design 7.3). JWT + `McEnabledGuard` (404 `MC_DISABLED`); recurso de outro
+ * usuário é 404. Esta task traz criação e leitura; o resto das rotas chega nas tasks 1.7 em diante.
+ */
+@ApiTags('commercials')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, McEnabledGuard)
+@Controller('commercials/spots')
+export class SpotController {
+  constructor(private readonly spots: SpotService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Spot: cria o rascunho (versão 1), sem chamada paga' })
+  create(@CurrentUser() user: { id: string }, @Body() dto: CreateSpotDto) {
+    return this.spots.create(user.id, dto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Spot: lista paginada do usuário' })
+  list(@CurrentUser() user: { id: string }, @Query() query: ListSpotsQueryDto) {
+    return this.spots.list(user.id, query);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Spot: detalhe com a versão corrente' })
+  get(@CurrentUser() user: { id: string }, @Param('id', ParseUUIDPipe) id: string) {
+    return this.spots.get(user.id, id);
+  }
+
+  @Get(':id/versions/:n')
+  @ApiOperation({ summary: 'Spot: uma versão' })
+  version(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('n', ParseIntPipe) n: number,
+  ) {
+    return this.spots.getVersion(user.id, id, n);
+  }
+}

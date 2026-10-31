@@ -58,10 +58,17 @@ describe('CommercialsService.getConfig — formatos habilitados + render do hear
   it('MC_FORMATS=talking_art com v2=all → só scenes e talking_art; render null sem heartbeat', async () => {
     const config = await service.getConfig({ MC_FORMATS: 'talking_art', MC_PIPELINE_V2: 'all' });
     expect(config).toEqual({
-      formats: { scenes: true, talking_art: true, offer_carousel: false, offer_piece: false },
+      formats: {
+        scenes: true,
+        talking_art: true,
+        offer_carousel: false,
+        offer_piece: false,
+        spot: false,
+      },
       render: null,
       characterCutout: { enabled: false },
       talkContinuous: { enabled: false, chunkMaxS: { economico: 10, premium: 10, logo: 10 } },
+      spot: null,
     });
     expect(settings.getFresh).toHaveBeenCalledWith(WORKER_HEARTBEAT_KEY);
   });
@@ -93,6 +100,7 @@ describe('CommercialsService.getConfig — formatos habilitados + render do hear
       talking_art: false,
       offer_carousel: false,
       offer_piece: false,
+      spot: false,
     });
   });
 
@@ -106,7 +114,14 @@ describe('CommercialsService.getConfig — formatos habilitados + render do hear
       talking_art: false,
       offer_carousel: false,
       offer_piece: false,
+      spot: false,
     });
+  });
+
+  it('spot em MC_FORMATS: formats.spot true (sem exigir MC_PIPELINE_V2) e bloco spot preenchido', async () => {
+    const config = await service.getConfig({ MC_FORMATS: 'spot' });
+    expect(config.formats).toMatchObject({ spot: true, talking_art: false });
+    expect(config.spot).toMatchObject({ offers: { min: 1, max: 6 }, candidatesPerRound: 2 });
   });
 
   it('render = worker.render.formats do heartbeat (sem navegador → offer_carousel indisponível)', async () => {
@@ -124,6 +139,7 @@ describe('CommercialsService.getConfig — formatos habilitados + render do hear
       talking_art: true,
       offer_carousel: true,
       offer_piece: false,
+      spot: false,
     });
     expect(config.render).toEqual({
       scenes: { available: true, missing: [] },

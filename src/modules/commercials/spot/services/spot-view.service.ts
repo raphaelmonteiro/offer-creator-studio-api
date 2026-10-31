@@ -1,0 +1,179 @@
+import { Injectable } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, In } from 'typeorm';
+import { AnimationAsset } from '../../../../shared/media-assets/animation-asset.entity';
+import { VoiceCatalogEntry } from '../../../../shared/voice/voice-catalog.entity';
+import { migrateSpotDocument } from '../domain/spot-document.migrations';
+import { SpotDocument } from '../domain/spot-document';
+import { SPOT_GENERATE_ANOTHER_MAX } from '../domain/spot-limits';
+import { SpotStatus } from '../domain/spot-state-machine';
+import { McSpot } from '../entities/mc-spot.entity';
+import { McSpotVersion } from '../entities/mc-spot-version.entity';
+
+export type SpotDocumentView = Omit<SpotDocument, 'art' | 'character' | 'coverage'> & {
+  art: {
+    kind: 'upload' | 'chroma';
+    url: string;
+    sourceArt: { kind: string; id: string; pageIndex: number } | null;
+    widthPx: number;
+    heightPx: number;
+    aspectRatio: string;
+  };
+  character: {
+    kitId: string;
+    bibleVersion: number;
+    origin: 'mascot' | 'logo';
+    masterViewUrl: string;
+    voice: { id: string; name: string } | null;
+    voiceDelivery: SpotDocument['character']['voiceDelivery'];
+    lexicon: SpotDocument['character']['lexicon'];
+    subject: string;
+  };
+  coverage: Omit<SpotDocument['coverage'], 'regions'> & {
+    regions: Array<
+      Omit<SpotDocument['coverage']['regions'][number], 'layer'> & {
+        layer: SpotDocument['coverage']['regions'][number]['layer'] & { imageUrl?: string };
+      }
+    >;
+  };
+};
+
+const failureView = (failure: McSpotVersion['failure']) =>
+  failure ? { code: failure.code, message: failure.message, action: failure.action ?? null } : null;
+
+/**
+ * Mapeia entidades do spot para as respostas da seção 7.2 do design: documento sem ids de asset
+ * e sem `voiceId` real (URLs resolvidas, D18), créditos (nunca US$), `generateAnotherLeft`.
+ * Candidatos, `compiled` e `etaSeconds` ainda não têm produtor (1.7 e 1.9 preenchem).
+ */
+@Injectable()
+export class SpotViewService {
+  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+
+  private async assetUrls(ids: string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(ids.filter(Boolean))];
+    if (unique.length === 0) return new Map();
+    const rows = await this.dataSource.getRepository(AnimationAsset).findBy({ id: In(unique) });
+    return new Map(rows.map((row) => [row.id, row.fileUrl ?? '']));
+  }
+
+  async documentView(raw: unknown): Promise<SpotDocumentView> {
+    const doc = migrateSpotDocument(raw);
+    const urls = await this.assetUrls([doc.art.assetId, doc.character.masterViewAssetId]);
+    const voice = await this.dataSource
+      .getRepository(VoiceCatalogEntry)
+      .findOneBy({ providerVoiceId: doc.character.voiceId });
+    const { assetId: _a, hash: _h, ...art } = doc.art;
+    const { bibleVersionId: _b, masterViewAssetId: _m, voiceId: _v, ...character } = doc.character;
+    return {
+      ...doc,
+      art: {
+        kind: art.kind,
+        url: urls.get(doc.art.assetId) ?? '',
+        sourceArt: art.sourceArt
+          ? { kind: art.sourceArt.kind, id: art.sourceArt.id, pageIndex: art.sourceArt.pageIndex }
+          : null,
+        widthPx: art.widthPx,
+        heightPx: art.heightPx,
+        aspectRatio: art.aspectRatio,
+      },
+      character: {
+        ...character,
+        masterViewUrl: urls.get(doc.character.masterViewAssetId) ?? '',
+        voice: voice ? { id: voice.id, name: voice.name } : null,
+      },
+      coverage: doc.coverage,
+    };
+  }
+
+  async versionView(version: McSpotVersion) {
+    return {
+      version: version.version,
+      status: version.status as SpotStatus,
+      origin: version.origin,
+      document: await this.documentView(version.document),
+      compiled: null,
+      rounds: version.rounds,
+      generateAnotherLeft: Math.max(
+        0,
+        Math.min(SPOT_GENERATE_ANOTHER_MAX, SPOT_GENERATE_ANOTHER_MAX - (version.rounds - 1)),
+      ),
+      candidates: [] as unknown[],
+      chosenCandidateId: version.chosenCandidateId,
+      deliveredUrl: null as string | null,
+      durationMs: null as number | null,
+      ownCredits: version.ownCredits,
+      accumulatedCredits: version.accumulatedCredits,
+      rerollRate: 0,
+      failure: failureView(version.failure),
+      etaSeconds: null as number | null,
+      createdAt: version.createdAt.toISOString(),
+      finalizedAt: version.finalizedAt ? version.finalizedAt.toISOString() : null,
+    };
+  }
+
+  async spotView(spot: McSpot, versions: McSpotVersion[], name: string | null) {
+    const current =
+      versions.find((v) => v.id === spot.currentVersionId) ?? versions[versions.length - 1];
+    const currentView = await this.versionView(current);
+    return {
+      id: spot.id,
+      title: spot.title,
+      status: spot.status as SpotStatus,
+      revision: spot.revision,
+      tier: spot.tier,
+      mode: spot.mode,
+      character: {
+        kitId: spot.kitId,
+        bibleVersion: spot.bibleVersion,
+        name,
+        origin: currentView.document.character.origin,
+      },
+      art: {
+        kind: currentView.document.art.kind,
+        url: currentView.document.art.url,
+        width: currentView.document.art.widthPx,
+        height: currentView.document.art.heightPx,
+        aspectRatio: currentView.document.art.aspectRatio,
+      },
+      currentVersion: currentView,
+      versions: versions.map((v) => ({
+        version: v.version,
+        status: v.status as SpotStatus,
+        origin: v.origin,
+        ownCredits: v.ownCredits,
+        accumulatedCredits: v.accumulatedCredits,
+        deliveredUrl: null as string | null,
+        createdAt: v.createdAt.toISOString(),
+      })),
+      createdAt: spot.createdAt.toISOString(),
+      updatedAt: spot.updatedAt.toISOString(),
+    };
+  }
+
+  /** Item de `GET spots`: `thumbUrl` = a arte de origem (até existir entrega, 1.13). */
+  async summaries(spots: McSpot[], versions: Map<string, McSpotVersion>) {
+    const docs = spots.map((s) => versions.get(s.currentVersionId ?? '')).filter(Boolean);
+    const urls = await this.assetUrls(
+      docs.map((v) => (v.document as unknown as SpotDocument).art.assetId),
+    );
+    return spots.map((spot) => {
+      const version = versions.get(spot.currentVersionId ?? '');
+      const artId = version ? (version.document as unknown as SpotDocument).art.assetId : '';
+      return {
+        id: spot.id,
+        title: spot.title,
+        status: spot.status as SpotStatus,
+        tier: spot.tier,
+        mode: spot.mode,
+        thumbUrl: urls.get(artId) ?? null,
+        currentVersion: {
+          version: version?.version ?? 1,
+          ownCredits: version?.ownCredits ?? 0,
+          accumulatedCredits: version?.accumulatedCredits ?? 0,
+        },
+        updatedAt: spot.updatedAt.toISOString(),
+      };
+    });
+  }
+}

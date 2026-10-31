@@ -57,6 +57,7 @@ function pickEngine(
       throw new SpotPlanError(
         'SPOT_TIER_UNAVAILABLE',
         'O nível premium não está disponível. Use o econômico.',
+        { tier: 'premium' },
       );
     }
     return engines.omnihuman_v2;
@@ -64,6 +65,25 @@ function pickEngine(
   // Com o H3 ligado ele É o motor do logo econômico: sem queda silenciosa para a Hedra.
   if (engines.h3_max.enabled && input.origin === 'logo') return engines.h3_max;
   return engines.hedra_c3;
+}
+
+/**
+ * Tier e modo contra o registro, ANTES de qualquer leitura ou gasto (criação do spot, 422):
+ * premium desligado → `SPOT_TIER_UNAVAILABLE`; `full_frame` sem `fundoPreservado` →
+ * `SPOT_MODE_UNAVAILABLE_FOR_ENGINE`. Devolve o motor escolhido.
+ */
+export function assertTierAndMode(
+  input: Pick<PlanSpotEngineInput, 'tier' | 'origin' | 'mode' | 'engines'>,
+): SpotEngineCapability {
+  const engine = pickEngine(input as PlanSpotEngineInput, input.engines ?? spotEngines());
+  if (input.mode === 'full_frame' && !engine.fundoPreservado) {
+    throw new SpotPlanError(
+      'SPOT_MODE_UNAVAILABLE_FOR_ENGINE',
+      'O quadro cheio só está disponível no nível premium. Use "sobre a arte".',
+      { mode: input.mode, engine: engine.key },
+    );
+  }
+  return engine;
 }
 
 function assertDuration(audioS: number, engine: SpotEngineCapability, config: SpotConfig): void {
@@ -128,13 +148,7 @@ export function quotedSeconds(engine: SpotEngineCapability, requestAudioMs: numb
 export function planSpotEngine(input: PlanSpotEngineInput): SpotEnginePlan {
   const engines = input.engines ?? spotEngines();
   const config = input.config ?? parseSpotConfig();
-  const engine = pickEngine(input, engines);
-  if (input.mode === 'full_frame' && !engine.fundoPreservado) {
-    throw new SpotPlanError(
-      'SPOT_MODE_UNAVAILABLE_FOR_ENGINE',
-      'O quadro cheio só está disponível no nível premium. Use "sobre a arte".',
-    );
-  }
+  const engine = assertTierAndMode({ ...input, engines });
   assertDuration(input.audioMs / 1000, engine, config);
   const padding = planTalkAudioPadding(engine.model, input.audioMs);
   const requestAudioMs = padding?.submittedMs ?? input.audioMs;
