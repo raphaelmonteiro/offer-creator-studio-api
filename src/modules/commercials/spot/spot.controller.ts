@@ -5,6 +5,7 @@ import {
   Param,
   ParseIntPipe,
   Patch,
+  Put,
   ParseUUIDPipe,
   HttpCode,
   Post,
@@ -20,10 +21,13 @@ import { McEnabledGuard } from '../mc-enabled.guard';
 import { CreateSpotDto, ListSpotsQueryDto } from './dto/create-spot.dto';
 import { SpotRevisionDto } from './dto/spot-command.dto';
 import { SpotConfirmDto, SpotQuoteDto } from './dto/spot-operation.dto';
+import { SpotChooseDto, SpotVetoesDto } from './dto/spot-review.dto';
 import { UpdateSpotDraftDto, ValidateRegionDto } from './dto/update-spot-draft.dto';
 import { SpotDraftService } from './services/spot-draft.service';
 import { SpotCommandResult, SpotPrepareService } from './services/spot-prepare.service';
 import { SpotConfirmService } from './services/spot-confirm.service';
+import { SpotLifecycleService } from './services/spot-lifecycle.service';
+import { SpotReviewService } from './services/spot-review.service';
 import { SpotQuoteService } from './services/spot-quote.service';
 import { SpotService } from './services/spot.service';
 
@@ -42,6 +46,8 @@ export class SpotController {
     private readonly draftService: SpotDraftService,
     private readonly quoteService: SpotQuoteService,
     private readonly confirmService: SpotConfirmService,
+    private readonly reviewService: SpotReviewService,
+    private readonly lifecycleService: SpotLifecycleService,
   ) {}
 
   @Post()
@@ -147,6 +153,55 @@ export class SpotController {
     @Res({ passthrough: true }) res: Response,
   ) {
     return this.reply(res, await this.confirmService.confirm(user.id, id, dto));
+  }
+
+  @Put(':id/versions/:n/candidates/:cid/vetoes')
+  @ApiOperation({ summary: 'Spot: vetos de uma tomada (substitui o conjunto; idempotente)' })
+  vetoes(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('n', ParseIntPipe) n: number,
+    @Param('cid', ParseUUIDPipe) cid: string,
+    @Body() dto: SpotVetoesDto,
+  ) {
+    return this.reviewService.setVetoes(user.id, id, n, cid, dto);
+  }
+
+  @Post(':id/versions/:n/choose')
+  @HttpCode(202)
+  @ApiOperation({ summary: 'Spot: escolhe a tomada e manda montar (idempotente)' })
+  async choose(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('n', ParseIntPipe) n: number,
+    @Body() dto: SpotChooseDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.reply(res, await this.reviewService.choose(user.id, id, n, dto));
+  }
+
+  @Post(':id/versions/:n/retry')
+  @HttpCode(202)
+  @ApiOperation({ summary: 'Spot: reenfileira o que falhou antes de qualquer cobrança' })
+  async retry(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('n', ParseIntPipe) _n: number,
+    @Body() dto: SpotRevisionDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.reply(res, await this.lifecycleService.retry(user.id, id, dto.expectedRevision));
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Spot: cancela (qualquer estado menos finalizado)' })
+  async cancel(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SpotRevisionDto,
+  ) {
+    return (await this.lifecycleService.cancel(user.id, id, dto.expectedRevision)).view;
   }
 
   /** Repetição devolve o estado atual com 200; comando novo, 202 (design 7.3). */

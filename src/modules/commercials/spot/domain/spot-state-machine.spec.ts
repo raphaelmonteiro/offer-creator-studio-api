@@ -7,8 +7,9 @@ describe('máquina de estados do spot', () => {
     expect(canSpotTransition(from, to)).toBe(SPOT_TRANSITIONS[from].includes(to));
   });
 
-  it('só gerar outro sai de finalized; canceled é terminal; compiled volta a draft', () => {
-    expect(SPOT_TRANSITIONS.finalized).toEqual(['generating']);
+  it('de finalized só saem gerar outro e escolher outra tomada; canceled é terminal; compiled volta a draft', () => {
+    expect(SPOT_TRANSITIONS.finalized).toEqual(['generating', 'approved']);
+    expect(canSpotTransition('rejected', 'in_review')).toBe(true);
     expect(SPOT_TRANSITIONS.canceled).toEqual([]);
     expect(canSpotTransition('compiled', 'draft')).toBe(true);
     expect(canSpotTransition('draft', 'generating')).toBe(false);

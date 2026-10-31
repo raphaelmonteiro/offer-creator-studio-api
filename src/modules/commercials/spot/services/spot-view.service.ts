@@ -152,6 +152,7 @@ export class SpotViewService {
 
   async versionView(version: McSpotVersion) {
     const candidates = await this.candidatesView(version);
+    const delivered = await this.deliveredAsset(version);
     return {
       version: version.version,
       status: version.status as SpotStatus,
@@ -165,8 +166,8 @@ export class SpotViewService {
       ),
       candidates,
       chosenCandidateId: version.chosenCandidateId,
-      deliveredUrl: null as string | null,
-      durationMs: null as number | null,
+      deliveredUrl: delivered?.fileUrl ?? null,
+      durationMs: delivered?.durationMs ?? null,
       ownCredits: version.ownCredits,
       accumulatedCredits: version.accumulatedCredits,
       rerollRate: candidates.length ? version.vetoCount / candidates.length : 0,
@@ -177,7 +178,16 @@ export class SpotViewService {
     };
   }
 
+  /** Entrega da versão (asset `spot_final`); `null` até a montagem terminar. */
+  private async deliveredAsset(version: McSpotVersion) {
+    if (!version.deliveredAssetId) return null;
+    return this.dataSource
+      .getRepository(AnimationAsset)
+      .findOneBy({ id: version.deliveredAssetId });
+  }
+
   async spotView(spot: McSpot, versions: McSpotVersion[], name: string | null) {
+    const deliveredUrls = await this.assetUrls(versions.map((v) => v.deliveredAssetId ?? ''));
     const current =
       versions.find((v) => v.id === spot.currentVersionId) ?? versions[versions.length - 1];
     const currentView = await this.versionView(current);
@@ -208,7 +218,7 @@ export class SpotViewService {
         origin: v.origin,
         ownCredits: v.ownCredits,
         accumulatedCredits: v.accumulatedCredits,
-        deliveredUrl: null as string | null,
+        deliveredUrl: (v.deliveredAssetId && deliveredUrls.get(v.deliveredAssetId)) || null,
         createdAt: v.createdAt.toISOString(),
       })),
       createdAt: spot.createdAt.toISOString(),

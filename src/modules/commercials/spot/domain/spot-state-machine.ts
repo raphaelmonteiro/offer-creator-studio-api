@@ -25,11 +25,12 @@ export const SPOT_TRANSITIONS: Readonly<Record<SpotStatus, readonly SpotStatus[]
   generating: ['in_review', 'needs_attention', 'canceled'],
   // "gerar outro" também sai de `in_review` (design 7.5: o operador pede outra sem vetar)
   in_review: ['approved', 'rejected', 'generating', 'needs_attention', 'canceled'],
-  rejected: ['generating', 'canceled'],
+  // limpar um veto devolve a revisão (`in_review`) quando a tomada volta a ser escolhível
+  rejected: ['generating', 'in_review', 'canceled'],
   approved: ['assembling', 'needs_attention', 'canceled'],
   assembling: ['finalized', 'needs_attention', 'canceled'],
-  // única saída de `finalized`: "gerar outro" (rodadas novas da mesma versão)
-  finalized: ['generating'],
+  // saídas de `finalized`: "gerar outro" (rodadas novas) ou escolher OUTRA tomada (remonta a versão)
+  finalized: ['generating', 'approved'],
   // retentativa re-enfileira a execução que falhou: volta ao estado de origem da execução
   needs_attention: ['compiling', 'generating', 'assembling', 'draft', 'canceled'],
   canceled: [],

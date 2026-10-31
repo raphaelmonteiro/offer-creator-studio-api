@@ -1,4 +1,5 @@
 import type { SpotCompiledWarning } from './spot-compiled';
+import { isCandidateSelectable } from './spot-review';
 
 /** Linha do candidato como o mapeamento precisa (campos da entidade, sem import de TypeORM). */
 export interface CandidateRow {
@@ -42,7 +43,7 @@ export function candidateView(
     durationMs: typeof row.measured?.durationMs === 'number' ? row.measured.durationMs : null,
     vetoes: row.vetoes,
     chosen: row.chosen,
-    selectable: row.status === 'ready' && row.vetoes.length === 0 && framingOk,
+    selectable: isCandidateSelectable(row),
     framing: {
       ok: framingOk,
       // ok com mensagem = aviso (ex.: alinhamento incerto); reprovado sempre explica

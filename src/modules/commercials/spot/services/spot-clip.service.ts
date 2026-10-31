@@ -15,6 +15,7 @@ import {
 } from '../../domain/mc-pipeline.config';
 import { mcFailurePresentation } from '../../domain/mc-failure-messages';
 import { SpotCompiled } from '../domain/spot-compiled';
+import { reviewStatusFor } from '../domain/spot-review';
 import { SpotDocument } from '../domain/spot-document';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
 import { spotEngines } from '../domain/spot-engine-config';
@@ -28,6 +29,7 @@ import { ClipContext, SpotClipCandidateService } from './spot-clip-candidate.ser
 import { RoundInputs, SpotClipInputsService } from './spot-clip-inputs.service';
 import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
 import { SpotExecutionService } from './spot-execution.service';
+import { SpotRefundService } from './spot-refund.service';
 import { SpotStateService } from './spot-state.service';
 
 export interface SpotClipJob {
@@ -61,6 +63,7 @@ export class SpotClipService {
     private readonly executions: SpotExecutionService,
     private readonly state: SpotStateService,
     private readonly queue: AnimationQueueService,
+    private readonly refunds: SpotRefundService,
   ) {}
 
   async runRound(job: SpotClipJob): Promise<void> {
@@ -124,6 +127,7 @@ export class SpotClipService {
     } catch (err) {
       if (err instanceof TransientProviderError) throw err;
       for (const ctx of todo) await this.candidates.failCandidate(ctx, err);
+      await this.refundRefused(todo);
       return;
     }
     if (!round) return;
@@ -134,6 +138,15 @@ export class SpotClipService {
         return;
       }
     }
+  }
+
+  /** D41: entrada recusada antes de qualquer chamada paga devolve os créditos cobrados no `confirm`. */
+  private refundRefused(todo: ClipContext[]): Promise<number> {
+    return this.refunds.refundUnstartedRound({
+      versionId: todo[0].version.id,
+      executions: todo.map((c) => c.execution),
+      candidateIds: todo.map((c) => c.candidate.id),
+    });
   }
 
   /** Imagem/áudio montados e enviados uma vez; as URLs ficam na execução (reentrega = mesmo corpo). */
@@ -241,23 +254,31 @@ export class SpotClipService {
     );
   }
 
-  /** ≥ 1 tomada pronta → `in_review`; nenhuma → `needs_attention` com o texto do catálogo. */
+  /**
+   * ≥ 1 tomada pronta → `in_review`; nenhuma → `needs_attention` com o texto do catálogo. Pronta
+   * mas nenhuma escolhível (todas com enquadramento reprovado, em nenhuma rodada) → `rejected`:
+   * a única saída é "gerar outro".
+   */
   private async finishRound(version: McSpotVersion, round: number): Promise<void> {
-    const rows = await this.dataSource
+    const all = await this.dataSource
       .getRepository(McSpotCandidate)
-      .findBy({ versionId: version.id, round });
+      .findBy({ versionId: version.id });
+    const rows = all.filter((r) => r.round === round);
     if (rows.some((r) => r.status === 'pending' || r.status === 'generating')) return;
     const ready = rows.some((r) => r.status === 'ready');
     const failure = ready ? null : this.roundFailure(rows);
-    await this.dataSource.transaction((manager) =>
-      this.state.move(manager, {
-        spotId: version.spotId,
-        versionId: version.id,
+    const base = { spotId: version.spotId, versionId: version.id };
+    await this.dataSource.transaction(async (manager) => {
+      await this.state.move(manager, {
+        ...base,
         from: 'generating',
         to: ready ? 'in_review' : 'needs_attention',
         ...(failure ? { patch: { failure } } : {}),
-      }),
-    );
+      });
+      if (ready && reviewStatusFor(all) === 'rejected') {
+        await this.state.move(manager, { ...base, from: 'in_review', to: 'rejected' });
+      }
+    });
     if (failure)
       this.logger.warn(`Spot ${version.spotId}: rodada ${round} sem tomada (${failure.code})`);
   }

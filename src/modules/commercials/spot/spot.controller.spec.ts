@@ -10,12 +10,19 @@ describe('SpotController', () => {
   };
   const quote = { quote: jest.fn().mockResolvedValue('cotacao') };
   const confirm = { confirm: jest.fn() };
+  const review = {
+    setVetoes: jest.fn().mockResolvedValue('versao'),
+    choose: jest.fn(),
+  };
+  const lifecycle = { retry: jest.fn(), cancel: jest.fn() };
   const controller = new SpotController(
     service as unknown as SpotService,
     {} as never,
     {} as never,
     quote as never,
     confirm as never,
+    review as never,
+    lifecycle as never,
   );
   const user = { id: 'u1' };
 
@@ -42,6 +49,30 @@ describe('SpotController', () => {
     confirm.confirm.mockResolvedValueOnce({ view: 'igual', replayed: true });
     await controller.confirm(user, 'sid', { quoteId: 'q', expectedRevision: 2 }, res as never);
     expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  it('veto, escolha, retry e cancel delegam com o usuário do token; repetição responde 200', async () => {
+    await controller.vetoes(user, 'sid', 1, 'cid', { vetoes: ['invented_text'] });
+    expect(review.setVetoes).toHaveBeenCalledWith('u1', 'sid', 1, 'cid', {
+      vetoes: ['invented_text'],
+    });
+    const res = { status: jest.fn() };
+    review.choose.mockResolvedValueOnce({ view: 'v', replayed: true });
+    await controller.choose(
+      user,
+      'sid',
+      1,
+      { candidateId: 'c', expectedRevision: 2 },
+      res as never,
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+    lifecycle.retry.mockResolvedValueOnce({ view: 'r', replayed: false });
+    await expect(
+      controller.retry(user, 'sid', 1, { expectedRevision: 3 }, res as never),
+    ).resolves.toBe('r');
+    expect(lifecycle.retry).toHaveBeenCalledWith('u1', 'sid', 3);
+    lifecycle.cancel.mockResolvedValueOnce({ view: 'c', replayed: false });
+    await expect(controller.cancel(user, 'sid', { expectedRevision: 3 })).resolves.toBe('c');
   });
 
   it('as rotas estão sob JwtAuthGuard e McEnabledGuard', () => {

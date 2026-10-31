@@ -38,6 +38,9 @@ function setup(
       engineKey: 'hedra_c3',
       executionId: `e${idx}`,
     }));
+  candidates.forEach((c) => {
+    c.vetoes ??= [];
+  });
   const executions = new Map(
     candidates.map((c) => [
       c.executionId,
@@ -107,6 +110,7 @@ function setup(
     }),
   };
   const queue = { publish: jest.fn() };
+  const refunds = { refundUnstartedRound: jest.fn(async () => 0) };
   const executionsSvc = { resume: jest.fn(), patch: jest.fn(), finish: jest.fn() };
   const resolver = { resolve: jest.fn(() => provider) };
   const service = new SpotClipService(
@@ -117,8 +121,20 @@ function setup(
     executionsSvc as never,
     state as never,
     queue as never,
+    refunds as never,
   );
-  return { service, candidates, cand, provider, inputs, moves, queue, executionsSvc, state };
+  return {
+    service,
+    refunds,
+    candidates,
+    cand,
+    provider,
+    inputs,
+    moves,
+    queue,
+    executionsSvc,
+    state,
+  };
 }
 
 const job = { spotId: 's1', versionId: 'v1', round: 0 };
@@ -172,6 +188,20 @@ describe('SpotClipService — rodada de clipes', () => {
     expect(moves[0].patch.failure).toMatchObject({ code: 'quota' });
   });
 
+  it('prontas mas nenhuma escolhível (enquadramento reprovado nas duas): a rodada fecha em rejected', async () => {
+    const { service, cand, moves } = setup();
+    cand.poll.mockImplementation(async (ctx: { candidate: Cand }) => {
+      ctx.candidate.status = 'ready';
+      ctx.candidate.framing = { ok: false, reason: 'CROPPED_EDGE' };
+      return 'ready';
+    });
+    await service.runRound(job);
+    expect(moves.map((m) => [m.from, m.to])).toEqual([
+      ['generating', 'in_review'],
+      ['in_review', 'rejected'],
+    ]);
+  });
+
   it('1ª ok e 2ª falha de saldo: a rodada fecha em in_review com a tomada boa', async () => {
     const { service, cand, moves } = setup();
     cand.submit.mockImplementationOnce(async (ctx: any) => {
@@ -217,13 +247,15 @@ describe('SpotClipService — rodada de clipes', () => {
   });
 
   it('entrada não segura (texto na imagem): nada é submetido, as duas tomadas falham com o motivo da regra', async () => {
-    const { service, cand, inputs, moves } = setup();
+    const { service, cand, inputs, moves, refunds } = setup();
     const { SpotRuleError } = jest.requireActual('../domain/spot-errors');
     inputs.build.mockRejectedValue(new SpotRuleError('SPOT_MODEL_FACING_HAS_TEXT', 'texto'));
     await service.runRound(job);
     expect(cand.submit).not.toHaveBeenCalled();
     expect(cand.failCandidate).toHaveBeenCalledTimes(2);
     expect(moves[0].patch.failure).toMatchObject({ code: 'SPOT_MODEL_FACING_HAS_TEXT' });
+    // D41: recusada antes de qualquer chamada paga, os créditos do confirm voltam
+    expect(refunds.refundUnstartedRound).toHaveBeenCalledTimes(1);
   });
 
   it('versão que não está em generating (job duplicado/atrasado) é no-op', async () => {

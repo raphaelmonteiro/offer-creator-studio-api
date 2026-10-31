@@ -93,6 +93,11 @@ import { SpotSpokenCheckService } from './spot/services/spot-spoken-check.servic
 import { SpotClipProcessor } from './spot/processors/spot-clip.processor';
 import { SpotClipService, SpotClipJob } from './spot/services/spot-clip.service';
 import { SpotClipCandidateService } from './spot/services/spot-clip-candidate.service';
+import { SpotAssembleProcessor } from './spot/processors/spot-assemble.processor';
+import { SpotAssemblyJobService } from './spot/services/spot-assembly-job.service';
+import { SpotLifecycleService } from './spot/services/spot-lifecycle.service';
+import { SpotRefundService } from './spot/services/spot-refund.service';
+import { SpotReviewService } from './spot/services/spot-review.service';
 import { SpotIngestService } from './spot/services/spot-ingest.service';
 import { SpotInspectionService } from './spot/services/spot-inspection.service';
 import { SpotClipInputsService } from './spot/services/spot-clip-inputs.service';
@@ -257,6 +262,11 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotClipService,
     SpotClipCandidateService,
     SpotIngestService,
+    SpotAssembleProcessor,
+    SpotAssemblyJobService,
+    SpotLifecycleService,
+    SpotReviewService,
+    SpotRefundService,
     SpotInspectionService,
     SpotClipInputsService,
     SpotTextVisionService,
@@ -296,6 +306,7 @@ export class CommercialsModule implements OnModuleInit {
     private readonly bibleMasterViewProcessor: BibleMasterViewProcessor,
     private readonly spotCompileProcessor: SpotCompileProcessor,
     private readonly spotClipProcessor: SpotClipProcessor,
+    private readonly spotAssembleProcessor: SpotAssembleProcessor,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -401,7 +412,8 @@ export class CommercialsModule implements OnModuleInit {
       await this.queue.subscribe(
         QUEUES.MC_RENDER,
         MC_QUEUE_CONCURRENCY[QUEUES.MC_RENDER] ?? 1,
-        (d: { stepId: string; type?: string }) => this.dispatchRender(d),
+        (d: { stepId: string; type?: string; spotId?: string; versionId?: string }) =>
+          this.dispatchRender(d),
         () => this.resourceGuard.admitHeavyJob(),
       );
       // spot-ator-unico (1.7): compilador do roteiro; clipes e ingest entram nas tasks 1.9 e 1.10.
@@ -435,7 +447,19 @@ export class CommercialsModule implements OnModuleInit {
     return this.assemblyProcessor.process(d);
   }
 
-  private async dispatchRender(d: { stepId: string; type?: string }): Promise<void> {
+  private async dispatchRender(d: {
+    stepId: string;
+    type?: string;
+    spotId?: string;
+    versionId?: string;
+  }): Promise<void> {
+    // spot-ator-unico (1.12): montagem do spot (SpotCanvas + finalize) na mesma fila de navegador
+    if (d.type === 'spot_assemble') {
+      return this.spotAssembleProcessor.process({
+        spotId: d.spotId as string,
+        versionId: d.versionId as string,
+      });
+    }
     const type = d.type ?? (await this.stepType(d.stepId)) ?? McStepType.RENDER_REMOTION;
     if (type === McStepType.RENDER_STILL) return this.renderStillProcessor.process(d);
     return this.renderRemotionProcessor.process(d);
