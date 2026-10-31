@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { createHash } from 'crypto';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { AnimationAsset } from '../../../../shared/media-assets/animation-asset.entity';
 import {
   PROVIDER_AUTH_CODE,
@@ -28,6 +28,14 @@ import { McStorageService } from '../../services/mc-storage.service';
 import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 import { MASTER_VIEW_EVENT_DONE } from '../services/spot-bible-view.service';
 import { SpotLedgerService } from '../services/spot-ledger.service';
+
+interface PersistInput {
+  kit: McCharacterKit;
+  bible: McCharacterBibleVersion;
+  row: McKitCandidate;
+  generated: CharacterImageResult;
+  cost: McKitProviderCost | null;
+}
 
 const MOCK_COLORS = ['#4F86C6', '#6BAA75', '#C68C4F', '#A05FB5', '#D9534F', '#2A9D8F'];
 
@@ -135,65 +143,80 @@ export class BibleMasterViewProcessor {
   }
 
   /** Grava arquivo + asset + custo do kit + vínculo na linha (CAS `assetId IS NULL`; perdedor é descartado). */
-  private async persist(input: {
-    kit: McCharacterKit;
-    bible: McCharacterBibleVersion;
-    row: McKitCandidate;
-    generated: CharacterImageResult;
-    cost: McKitProviderCost | null;
-  }): Promise<void> {
-    const { kit, bible, row, generated, cost } = input;
-    const context = {
-      roundId: row.roundId,
-      candidateId: row.id,
-      idx: row.idx,
-      bibleVersionId: bible.id,
-    };
-    const url = await this.storage
-      .saveFile(
+  private async persist(input: PersistInput): Promise<void> {
+    const url = await this.saveMasterViewFile(input);
+    await this.dataSource.transaction((manager) => this.attachMasterViewAsset(manager, input, url));
+  }
+
+  /** Arquivo no bucket; se falhar, a imagem JÁ foi paga: o custo do kit fica registrado antes de propagar. */
+  private async saveMasterViewFile(input: PersistInput): Promise<string> {
+    const { kit, row, generated, cost } = input;
+    try {
+      return await this.storage.saveFile(
         `commercials/kits/${kit.id}`,
         `master-${row.roundId.slice(0, 8)}-${row.idx}-${Date.now()}.png`,
         generated.image,
-      )
-      .catch(async (err: Error) => {
-        // a imagem foi paga mesmo sem arquivo: o custo do kit fica registrado
-        if (cost)
-          await this.dataSource.transaction((m) =>
-            recordKitProviderCost(m, this.commercials, kit, cost, { ...context, assetId: null }),
-          );
-        throw err;
-      });
-    await this.dataSource.transaction(async (manager) => {
-      const asset = await manager.save(AnimationAsset, {
-        userId: kit.userId,
-        kind: 'kit_candidate' as const,
-        status: 'ready' as const,
-        name: `Vista mestre ${row.idx + 1} — ${kit.id.slice(0, 8)}`,
-        origin: 'ai_generated' as const,
-        fileUrl: url,
-        mimeType: 'image/png',
-        fileSize: String(generated.image.length),
-        contentHash: createHash('sha256').update(generated.image).digest('hex'),
-        metadata: {
-          ...context,
-          kitId: kit.id,
-          candidateKind: 'master_view',
-          model: generated.model,
-          ...costMetadata(cost),
-        },
-      });
-      if (cost)
-        await recordKitProviderCost(manager, this.commercials, kit, cost, {
-          ...context,
-          assetId: asset.id,
-        });
-      const won = await manager.update(
-        McKitCandidate,
-        { id: row.id, assetId: IsNull() },
-        { assetId: asset.id },
       );
-      if (!won.affected) await manager.softDelete(AnimationAsset, asset.id);
+    } catch (err) {
+      if (cost) {
+        await this.dataSource.transaction((m) =>
+          recordKitProviderCost(m, this.commercials, kit, cost, {
+            ...this.costContext(input),
+            assetId: null,
+          }),
+        );
+      }
+      throw err;
+    }
+  }
+
+  /** Asset `kit_candidate`, custo do kit e vínculo da linha por CAS; quem perdeu a corrida descarta o asset. */
+  private async attachMasterViewAsset(
+    manager: EntityManager,
+    input: PersistInput,
+    url: string,
+  ): Promise<void> {
+    const { kit, row, generated, cost } = input;
+    const context = this.costContext(input);
+    const asset = await manager.save(AnimationAsset, {
+      userId: kit.userId,
+      kind: 'kit_candidate' as const,
+      status: 'ready' as const,
+      name: `Vista mestre ${row.idx + 1} — ${kit.id.slice(0, 8)}`,
+      origin: 'ai_generated' as const,
+      fileUrl: url,
+      mimeType: 'image/png',
+      fileSize: String(generated.image.length),
+      contentHash: createHash('sha256').update(generated.image).digest('hex'),
+      metadata: {
+        ...context,
+        kitId: kit.id,
+        candidateKind: 'master_view',
+        model: generated.model,
+        ...costMetadata(cost),
+      },
     });
+    if (cost) {
+      await recordKitProviderCost(manager, this.commercials, kit, cost, {
+        ...context,
+        assetId: asset.id,
+      });
+    }
+    const won = await manager.update(
+      McKitCandidate,
+      { id: row.id, assetId: IsNull() },
+      { assetId: asset.id },
+    );
+    if (!won.affected) await manager.softDelete(AnimationAsset, asset.id);
+  }
+
+  private costContext(input: PersistInput) {
+    return {
+      roundId: input.row.roundId,
+      candidateId: input.row.id,
+      idx: input.row.idx,
+      bibleVersionId: input.bible.id,
+    };
   }
 
   /** Evento terminal da rodada + um `admin_alert` por rodada quando faltou saldo ou chave. */
