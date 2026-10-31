@@ -150,6 +150,15 @@ function parseHosts(raw: string | undefined): string[] {
     .filter(Boolean);
 }
 
+/** `MC_SPOT_INSPECTION`: `on` (padrão) ou `off`; outro valor derruba o boot com mensagem legível. */
+function parseInspection(raw: string | undefined): boolean {
+  const value = raw?.trim().toLowerCase() || 'on';
+  if (value !== 'on' && value !== 'off') {
+    fail('MC_SPOT_INSPECTION', `valor inválido "${value}" (aceitos: on, off)`);
+  }
+  return value === 'on';
+}
+
 /** Faixa e tetos do produto (design 9.4 e 14). */
 export interface SpotConfig {
   audioMinS: number;
@@ -170,6 +179,10 @@ export interface SpotConfig {
   balancePrecheck: boolean;
   /** Allowlist do download do clipe (`*.dominio` ou host exato; só https). */
   downloadHosts: string[];
+  /** Limiar do alinhamento da janela do clipe (10.6 passo 3); abaixo, ajuste uniforme "cobrir" + aviso. */
+  alignMinScore: number;
+  /** `MC_SPOT_INSPECTION=off` desliga a inspeção de visão por tomada (a tela mostra "não conferido"). */
+  inspectionEnabled: boolean;
 }
 
 /** Lê e valida as variáveis do `spot`; valor inválido derruba o boot com mensagem legível. */
@@ -200,6 +213,8 @@ export function parseSpotConfig(env: Env = process.env): SpotConfig {
     sttEnabled: parseFlag(env, 'MC_SPOT_STT_ENABLED', true),
     balancePrecheck: parseFlag(env, 'MC_SPOT_HEDRA_BALANCE_PRECHECK', true),
     downloadHosts: parseHosts(env.MC_SPOT_ENGINE_DOWNLOAD_HOSTS),
+    alignMinScore: Math.min(1, num('MC_SPOT_ALIGN_MIN_SCORE', 0.6)),
+    inspectionEnabled: parseInspection(env.MC_SPOT_INSPECTION),
   };
 }
 

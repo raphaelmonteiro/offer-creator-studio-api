@@ -93,6 +93,8 @@ import { SpotSpokenCheckService } from './spot/services/spot-spoken-check.servic
 import { SpotClipProcessor } from './spot/processors/spot-clip.processor';
 import { SpotClipService, SpotClipJob } from './spot/services/spot-clip.service';
 import { SpotClipCandidateService } from './spot/services/spot-clip-candidate.service';
+import { SpotIngestService } from './spot/services/spot-ingest.service';
+import { SpotInspectionService } from './spot/services/spot-inspection.service';
 import { SpotClipInputsService } from './spot/services/spot-clip-inputs.service';
 import { SpotTextVisionService } from './spot/services/spot-text-vision.service';
 import { SpotQuoteService } from './spot/services/spot-quote.service';
@@ -254,6 +256,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotClipProcessor,
     SpotClipService,
     SpotClipCandidateService,
+    SpotIngestService,
+    SpotInspectionService,
     SpotClipInputsService,
     SpotTextVisionService,
     ElevenLabsSttProvider,

@@ -6,12 +6,6 @@ import { compiledFixture } from './spot-ops.fixture';
 
 jest.mock('./spot-clip-mock', () => ({
   mockClipBuffer: jest.fn(async () => Buffer.from('mp4')),
-  probeClip: jest.fn(async () => ({
-    widthPx: 320,
-    heightPx: 280,
-    durationMs: 18_181,
-    hasVideo: true,
-  })),
 }));
 jest.mock('./spot-clip-download', () => ({
   downloadClip: jest.fn(async () => Buffer.from('mp4-real')),
@@ -63,6 +57,14 @@ function setup(opts: { provider?: 'hedra' | 'fal'; balance?: number | null; meta
     saveFile: jest.fn(async () => '/uploads/dir/clip.mp4'),
   };
   const commercials = { appendEvent: jest.fn() };
+  const ingestor = {
+    ingest: jest.fn(async () => ({
+      file: Buffer.from('conformed'),
+      measured: { widthPx: 320, heightPx: 280, durationMs: 18_181, window: { scale: 1 } },
+      framing: { ok: true, bbox: null, score: 0.9 },
+      inspection: { status: 'ok', notes: [] },
+    })),
+  };
   const service = new SpotClipCandidateService(
     dataSource as never,
     ledger as never,
@@ -71,6 +73,7 @@ function setup(opts: { provider?: 'hedra' | 'fal'; balance?: number | null; meta
     {} as never,
     commercials as never,
     { notify: jest.fn() } as never,
+    ingestor as never,
   );
   const mock = new SpotEngineMock(
     'hedra_c3',
@@ -101,7 +104,19 @@ function setup(opts: { provider?: 'hedra' | 'fal'; balance?: number | null; meta
     engine: engine(opts.provider ?? 'hedra'),
     requestAudioMs: 18_181,
   } as never as Parameters<SpotClipCandidateService['submit']>[0];
-  return { service, ctx, ledger, calls, settles, updates, mock, executions, storage, commercials };
+  return {
+    service,
+    ctx,
+    ledger,
+    calls,
+    settles,
+    updates,
+    mock,
+    executions,
+    storage,
+    commercials,
+    ingestor,
+  };
 }
 
 const input = {
@@ -173,7 +188,23 @@ describe('SpotClipCandidateService', () => {
     expect(updates.find((u) => u.status === 'ready')).toMatchObject({
       assetId: 'asset-1',
       measured: { widthPx: 320, heightPx: 280, durationMs: 18_181 },
+      framing: { ok: true },
+      inspection: { status: 'ok', notes: [] },
     });
+  });
+
+  it('ingest recusa clipe curto demais (clip_too_short): candidato failed, o custo já cobrado fica no ledger', async () => {
+    const { service, ctx, settles, updates, ingestor } = setup();
+    ctx.candidate.providerRequestId = 'mock-hedra_c3-1';
+    ingestor.ingest.mockRejectedValue(
+      new TerminalProviderError('Clipe de 10000 ms', 'clip_too_short'),
+    );
+    await expect(service.poll(ctx)).resolves.toBe('failed');
+    expect(settles[0].settle).toMatchObject({ result: 'ok' });
+    expect(updates.find((u) => u.status === 'failed')).toMatchObject({
+      failure: { code: 'clip_too_short' },
+    });
+    expect(updates.some((u) => u.status === 'ready')).toBe(false);
   });
 
   it('job falho da Hedra depois de cobrado: candidato failed, linha failed COM o custo do job', async () => {

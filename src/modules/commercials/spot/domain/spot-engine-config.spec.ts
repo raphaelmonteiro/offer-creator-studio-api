@@ -90,7 +90,15 @@ describe('parseSpotConfig', () => {
         '*.fal.media',
         '*.fal.run',
       ],
+      alignMinScore: 0.6,
+      inspectionEnabled: true,
     });
+  });
+  it('limiar de alinhamento e inspeção por variável (valor inválido derruba)', () => {
+    expect(
+      parseSpotConfig({ MC_SPOT_ALIGN_MIN_SCORE: '0.7', MC_SPOT_INSPECTION: 'OFF' }),
+    ).toMatchObject({ alignMinScore: 0.7, inspectionEnabled: false });
+    expect(() => parseSpotConfig({ MC_SPOT_INSPECTION: 'talvez' })).toThrow(/MC_SPOT_INSPECTION/);
   });
   it('STT, pré-cheque e hosts de download vêm de variável (valor inválido derruba)', () => {
     const config = parseSpotConfig({

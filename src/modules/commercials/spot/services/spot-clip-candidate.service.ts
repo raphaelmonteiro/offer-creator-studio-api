@@ -19,7 +19,9 @@ import {
   SpotClipUploads,
 } from '../domain/spot-clip-provider';
 import { SpotCompiled } from '../domain/spot-compiled';
+import { SpotDocument } from '../domain/spot-document';
 import { parseSpotConfig } from '../domain/spot-engine-config';
+import { spotEngineMockScenario } from './spot-engine-mock';
 import { SpotEngineCapability } from '../domain/spot-engines';
 import { quotedSeconds } from '../domain/spot-planner';
 import { McSpot } from '../entities/mc-spot.entity';
@@ -28,7 +30,8 @@ import { McSpotExecution } from '../entities/mc-spot-execution.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { recordSpotAdminAlertOnce } from './spot-admin-alert';
 import { downloadClip } from './spot-clip-download';
-import { mockClipBuffer, probeClip } from './spot-clip-mock';
+import { mockClipBuffer } from './spot-clip-mock';
+import { SpotIngestService } from './spot-ingest.service';
 import { spotFailureFrom } from './spot-failure';
 import { SpotExecutionService } from './spot-execution.service';
 import { SpotLedgerService } from './spot-ledger.service';
@@ -38,6 +41,7 @@ export interface ClipContext {
   spot: McSpot;
   version: McSpotVersion;
   compiled: SpotCompiled;
+  document: SpotDocument;
   candidate: McSpotCandidate;
   execution: McSpotExecution;
   provider: SpotClipProvider;
@@ -70,6 +74,7 @@ export class SpotClipCandidateService {
     private readonly ffmpeg: FfmpegRunner,
     private readonly commercials: CommercialsService,
     private readonly transitions: TaskTransitionService,
+    private readonly ingestor: SpotIngestService,
   ) {}
 
   /** Linha do ledger da chamada (aberta no submit, mesma chave em reentrega e no poll). */
@@ -212,24 +217,22 @@ export class SpotClipCandidateService {
     });
   }
 
-  /** Baixa (allowlist) ou fabrica (mock), mede com ffprobe e grava o asset `spot_clip` + candidato `ready`. */
+  /**
+   * Baixa (allowlist) ou fabrica (mock), faz o ingest (corte ao áudio, medida real, janela,
+   * enquadramento, inspeção) e grava o asset `spot_clip` + candidato `ready` numa transação.
+   */
   private async store(ctx: ClipContext, result: SpotClipResult): Promise<void> {
     const { spot, version, candidate } = ctx;
-    const clip = isMock()
-      ? await mockClipBuffer(this.ffmpeg, ctx.compiled.totalMs)
+    const raw = isMock()
+      ? await mockClipBuffer(this.ffmpeg, ctx.compiled.totalMs, spotEngineMockScenario())
       : await downloadClip(result.videoUrl, parseSpotConfig().downloadHosts);
-    const measured = await probeClip(this.ffmpeg, clip);
-    if (!measured.hasVideo) {
-      throw new TerminalProviderError(
-        'O arquivo do clipe não tem vídeo',
-        'invalid_provider_output',
-      );
-    }
+    const ingested = await this.ingestor.ingest(ctx, raw);
+    const measured = ingested.measured as { widthPx: number; heightPx: number; durationMs: number };
     const relDir = this.storage.spotRelDir(spot.userId, spot.id, version.version);
     const fileUrl = await this.storage.saveFile(
       relDir,
       `clip-r${candidate.round}-${candidate.idx}-${Date.now()}.mp4`,
-      clip,
+      ingested.file,
     );
     await this.dataSource.transaction(async (manager) => {
       const asset = await manager.save(
@@ -241,7 +244,7 @@ export class SpotClipCandidateService {
           origin: 'ai_generated' as const,
           fileUrl,
           mimeType: 'video/mp4',
-          fileSize: String(clip.length),
+          fileSize: String(ingested.file.length),
           durationMs: measured.durationMs,
           width: measured.widthPx,
           height: measured.heightPx,
@@ -257,7 +260,13 @@ export class SpotClipCandidateService {
       await manager.update(
         McSpotCandidate,
         { id: candidate.id },
-        { status: 'ready', assetId: asset.id, measured: { ...measured } },
+        {
+          status: 'ready',
+          assetId: asset.id,
+          measured: { ...ingested.measured },
+          framing: { ...ingested.framing },
+          inspection: { ...ingested.inspection },
+        },
       );
     });
     await this.executions.finish(ctx.execution.id, 'succeeded', { resultAssetId: null });

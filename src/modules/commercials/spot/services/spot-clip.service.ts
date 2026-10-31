@@ -101,6 +101,7 @@ export class SpotClipService {
         spot,
         version,
         compiled,
+        document,
         candidate,
         execution,
         provider: this.providers.resolve(candidate.engineKey),

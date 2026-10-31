@@ -35,6 +35,14 @@ describe('candidateView', () => {
     const cropped = candidateView(row({ framing: { ok: false } }), 'u', [], true);
     expect(cropped.selectable).toBe(false);
     expect(cropped.framing.message).toContain('cortado');
+    const warned = candidateView(
+      row({ framing: { ok: true, reason: 'LOW_ALIGN_SCORE', message: 'Confira a emenda.' } }),
+      'u',
+      [],
+      true,
+    );
+    expect(warned.framing).toEqual({ ok: true, message: 'Confira a emenda.' });
+    expect(warned.selectable).toBe(true);
   });
 
   it('avisos do STT entram como notas pt-BR e a visão ainda não feita aparece como "não conferido"', () => {

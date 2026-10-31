@@ -45,8 +45,11 @@ export function candidateView(
     selectable: row.status === 'ready' && row.vetoes.length === 0 && framingOk,
     framing: {
       ok: framingOk,
+      // ok com mensagem = aviso (ex.: alinhamento incerto); reprovado sempre explica
       message: framingOk
-        ? null
+        ? typeof row.framing?.message === 'string'
+          ? row.framing.message
+          : null
         : String(row.framing?.message ?? 'O personagem ficou cortado na janela.'),
     },
     inspection: {
