@@ -80,6 +80,7 @@ MC_KIT_IMAGE_PROVIDER         # mock | gemini | fal — modelo das IMAGENS do pe
                               # vazio segue MC_KIT_PROVIDER; fal = GPT Image 2.5 Flare (openai/gpt-image-2.5/flare/edit, exige
                               # FAL_API_KEY; tarifa estimada 0,0527/imagem em MC_KIT_PRICES). Keyframe do scenes segue no Gemini
 FAL_QUEUE_BASE_URL            # base da fila fal (default https://queue.fal.run); override p/ fal falso de QA
+FAL_STORAGE_BASE_URL          # base do storage fal (default https://rest.alpha.fal.ai): upload de imagem/áudio do spot; override p/ fal falso de QA
 MC_KIT_PRICES                 # tarifas do custo registrado do kit: "modelo|US$/imagem|US$/1M entrada|US$/1M saída",
                               # vírgula entre modelos; vazio = tabela padrão (domain/mc-kit-costs.ts); substitui/acrescenta
                               # por modelo; mal escrita derruba o boot

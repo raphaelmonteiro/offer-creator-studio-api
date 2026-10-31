@@ -40,6 +40,9 @@ export function falRequestResponseUrl(model: string, requestId: string): string 
   return `${falQueueBaseUrl()}/${falQueueAppId(model)}/requests/${requestId}`;
 }
 
+/** Prazo do PUT ao storage do fal (imagem/áudio de poucos MB). */
+export const FAL_UPLOAD_TIMEOUT_MS = 60_000;
+
 const FAL_STORAGE_DEFAULT_BASE_URL = 'https://rest.alpha.fal.ai';
 
 /** Base do storage do fal; `FAL_STORAGE_BASE_URL` troca por um fal falso (QA). */
@@ -132,15 +135,27 @@ export class FalQueueClient extends HttpProviderBase {
         'invalid_provider_output',
       );
     }
-    const put = await fetch(init.upload_url, {
-      method: 'PUT',
-      headers: { 'Content-Type': file.mime },
-      body: new Blob([new Uint8Array(file.data)], { type: file.mime }),
-    }).catch((err: Error) => {
-      throw new TransientProviderError(`Falha de rede no upload do fal: ${err.message}`);
-    });
-    if (!put.ok) throw await providerErrorFromResponse(put);
-    return init.file_url;
+    // PUT com prazo (R14): um storage pendurado não pode travar o worker sem limite
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FAL_UPLOAD_TIMEOUT_MS);
+    try {
+      const put = await fetch(init.upload_url, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.mime },
+        body: new Blob([new Uint8Array(file.data)], { type: file.mime }),
+        signal: controller.signal,
+      }).catch((err: Error) => {
+        throw new TransientProviderError(
+          controller.signal.aborted
+            ? `Upload do fal excedeu ${FAL_UPLOAD_TIMEOUT_MS / 1000}s`
+            : `Falha de rede no upload do fal: ${err.message}`,
+        );
+      });
+      if (!put.ok) throw await providerErrorFromResponse(put);
+      return init.file_url;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async status(statusUrl: string): Promise<FalStatusResult> {

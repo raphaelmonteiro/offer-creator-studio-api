@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import {
+  FAL_UPLOAD_TIMEOUT_MS,
   FalQueueClient,
   falQueueAppId,
   falRequestResponseUrl,
@@ -201,6 +202,28 @@ describe('FalQueueClient — cliente genérico da fila fal (plano §5.2)', () =>
         expect((fetchSpy.mock.calls[1][1] as RequestInit).method).toBe('PUT');
       } finally {
         delete process.env.FAL_STORAGE_BASE_URL;
+      }
+    });
+
+    it('PUT leva AbortSignal e, se o storage pendurar, estoura o prazo como erro transitório (R14)', async () => {
+      jest.useFakeTimers();
+      try {
+        fetchSpy.mockResolvedValueOnce(
+          jsonResponse(200, { upload_url: 'https://u/put', file_url: 'https://f' }),
+        );
+        fetchSpy.mockImplementationOnce(
+          (_url: string, init: RequestInit) =>
+            new Promise((_resolve, reject) => {
+              init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+            }),
+        );
+        const pending = client.uploadFile(file).catch((e) => e);
+        await jest.advanceTimersByTimeAsync(FAL_UPLOAD_TIMEOUT_MS + 1);
+        const err = await pending;
+        expect(err).toBeInstanceOf(TransientProviderError);
+        expect(err.message).toMatch(/excedeu 60s/);
+      } finally {
+        jest.useRealTimers();
       }
     });
 
