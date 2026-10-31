@@ -1,0 +1,188 @@
+import { McSpot } from '../entities/mc-spot.entity';
+import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { SpotDraftService } from './spot-draft.service';
+
+const document = {
+  schemaVersion: 1,
+  art: {
+    kind: 'upload',
+    assetId: 'a',
+    sourceArt: null,
+    widthPx: 1080,
+    heightPx: 1350,
+    aspectRatio: '4:5',
+    hash: 'h',
+  },
+  character: {
+    kitId: 'k',
+    bibleVersion: 1,
+    bibleVersionId: 'b',
+    masterViewAssetId: 'm',
+    voiceId: 'v',
+    voiceDelivery: null,
+    lexicon: [],
+    subject: 's',
+    origin: 'mascot',
+  },
+  tier: 'economico',
+  mode: 'over_art',
+  contextSource: 'art_as_is',
+  region: { x: 0, y: 0, w: 0.45, h: 0.34 },
+  coverage: {
+    status: 'confirmed',
+    source: 'operator',
+    regions: [
+      {
+        id: 'cp',
+        kind: 'price',
+        box: { x: 0.5, y: 0.5, w: 0.2, h: 0.1 },
+        offerBeatId: null,
+        layer: { source: 'art_pixels' },
+      },
+    ],
+  },
+  beats: [
+    {
+      id: 'o1',
+      kind: 'offer',
+      productId: 'p1',
+      snapshot: { name: 'Arroz', price: '5,89', originalPrice: null, unit: null, imageUrl: null },
+      spoken: 'x',
+    },
+  ],
+  plan: { preset: 'apresenta', candidatesPerRound: 2 },
+  coverageMoments: [],
+  finish: {
+    vignette: false,
+    backgroundPreset: 'none',
+    channel: null,
+    music: false,
+    captions: false,
+  },
+};
+
+function setup(status: string, revision = 3) {
+  const spot = { id: 's1', userId: 'u1', currentVersionId: 'v1', revision };
+  const version = { id: 'v1', spotId: 's1', version: 1, status, document };
+  const repos = new Map<unknown, unknown>([
+    [McSpot, { findOneBy: jest.fn().mockResolvedValue(spot) }],
+    [McSpotVersion, { findOneBy: jest.fn().mockResolvedValue(version) }],
+  ]);
+  const affected = { affected: 1 };
+  const qb: Record<string, unknown> = {};
+  for (const m of ['update', 'set', 'where']) qb[m] = () => qb;
+  qb.execute = async () => affected;
+  const manager = { createQueryBuilder: () => qb, update: jest.fn() };
+  const dataSource = {
+    getRepository: (e: unknown) => repos.get(e),
+    transaction: (fn: (m: unknown) => unknown) => fn(manager),
+  };
+  const state = { move: jest.fn().mockResolvedValue(true) };
+  const commercials = { appendEvent: jest.fn() };
+  const views = { load: jest.fn().mockResolvedValue({ ok: true }) };
+  const service = new SpotDraftService(
+    dataSource as never,
+    { findOne: jest.fn() } as never,
+    state as never,
+    commercials as never,
+    views as never,
+  );
+  return { service, state, manager, affected, commercials };
+}
+
+beforeAll(() => {
+  process.env.MC_FORMATS = 'spot';
+});
+afterAll(() => {
+  delete process.env.MC_FORMATS;
+});
+
+describe('SpotDraftService', () => {
+  const free = { x: 0.5, y: 0.7, w: 0.4, h: 0.3 };
+
+  it('draft: grava o documento por CAS de revisão e registra o evento', async () => {
+    const { service, manager, commercials } = setup('draft');
+    await service.update('u1', 's1', { expectedRevision: 3, region: free });
+    expect(manager.update).toHaveBeenCalledWith(
+      McSpotVersion,
+      { id: 'v1' },
+      expect.objectContaining({ document: expect.objectContaining({ region: free }) }),
+    );
+    expect(commercials.appendEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ kind: 'draft_updated' }),
+    );
+  });
+
+  it('compiled: volta a draft (compiled limpo) pela máquina de estados', async () => {
+    const { service, state } = setup('compiled');
+    await service.update('u1', 's1', { expectedRevision: 3, region: free });
+    expect(state.move).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        from: 'compiled',
+        to: 'draft',
+        expectedRevision: 3,
+        patch: expect.objectContaining({ compiled: null, compileHash: null }),
+      }),
+    );
+  });
+
+  it('revisão velha: 409 REVISION_CONFLICT sem gravar nada', async () => {
+    const { service, manager } = setup('draft', 5);
+    await expect(
+      service.update('u1', 's1', { expectedRevision: 3, region: free }),
+    ).rejects.toMatchObject({
+      response: { code: 'REVISION_CONFLICT', details: { currentRevision: 5 } },
+    });
+    expect(manager.update).not.toHaveBeenCalled();
+  });
+
+  it('perdeu a corrida do CAS: 409 e o documento não é gravado', async () => {
+    const { service, manager, affected } = setup('draft');
+    affected.affected = 0;
+    await expect(
+      service.update('u1', 's1', { expectedRevision: 3, region: free }),
+    ).rejects.toMatchObject({
+      response: { code: 'REVISION_CONFLICT' },
+    });
+    expect(manager.update).not.toHaveBeenCalled();
+  });
+
+  it('estado fora de draft/compiled: 409 SPOT_INVALID_STATE', async () => {
+    const { service } = setup('generating');
+    await expect(
+      service.update('u1', 's1', { expectedRevision: 3, region: free }),
+    ).rejects.toMatchObject({
+      response: { code: 'SPOT_INVALID_STATE' },
+    });
+  });
+
+  it('região sobre o preço: 422 e nada gravado', async () => {
+    const { service, manager } = setup('draft');
+    await expect(
+      service.update('u1', 's1', {
+        expectedRevision: 3,
+        region: { x: 0.45, y: 0.45, w: 0.3, h: 0.3 },
+      }),
+    ).rejects.toMatchObject({ response: { code: 'SPOT_REGION_INVALID' } });
+    expect(manager.update).not.toHaveBeenCalled();
+  });
+
+  it('region/validate: sem custo e sem gravar; usa a cobertura enviada quando houver', async () => {
+    const { service, manager } = setup('draft');
+    const bad = await service.validate('u1', 's1', {
+      region: { x: 0.45, y: 0.45, w: 0.3, h: 0.3 },
+    });
+    expect(bad).toMatchObject({
+      valid: false,
+      issues: [{ code: 'REGION_OVERLAPS_COVERED', coveredId: 'cp' }],
+    });
+    const ok = await service.validate('u1', 's1', {
+      region: { x: 0.45, y: 0.45, w: 0.3, h: 0.3 },
+      coverage: [],
+    });
+    expect(ok).toEqual({ valid: true, issues: [] });
+    expect(manager.update).not.toHaveBeenCalled();
+  });
+});

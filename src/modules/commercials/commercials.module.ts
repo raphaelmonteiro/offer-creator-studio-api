@@ -78,6 +78,8 @@ import { McSpotVersion } from './spot/entities/mc-spot-version.entity';
 import { SpotLedgerService } from './spot/services/spot-ledger.service';
 import { SpotCompileProcessor } from './spot/processors/spot-compile.processor';
 import { SpotCompileJob, SpotCompileService } from './spot/services/spot-compile.service';
+import { SpotDraftService } from './spot/services/spot-draft.service';
+import { SpotModelFacingService } from './spot/services/spot-model-facing.service';
 import { SpotExecutionService } from './spot/services/spot-execution.service';
 import { SpotPrepareService } from './spot/services/spot-prepare.service';
 import { SpotStateService } from './spot/services/spot-state.service';
@@ -220,6 +222,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotCompileService,
     SpotCompileProcessor,
     SpotPrepareService,
+    SpotDraftService,
+    SpotModelFacingService,
     SpotService,
     SpotViewService,
     SpotBibleService,

@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   ParseUUIDPipe,
   HttpCode,
   Post,
@@ -18,6 +19,8 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { McEnabledGuard } from '../mc-enabled.guard';
 import { CreateSpotDto, ListSpotsQueryDto } from './dto/create-spot.dto';
 import { SpotRevisionDto } from './dto/spot-command.dto';
+import { UpdateSpotDraftDto, ValidateRegionDto } from './dto/update-spot-draft.dto';
+import { SpotDraftService } from './services/spot-draft.service';
 import { SpotCommandResult, SpotPrepareService } from './services/spot-prepare.service';
 import { SpotService } from './services/spot.service';
 
@@ -33,6 +36,7 @@ export class SpotController {
   constructor(
     private readonly spots: SpotService,
     private readonly prepareService: SpotPrepareService,
+    private readonly draftService: SpotDraftService,
   ) {}
 
   @Post()
@@ -61,6 +65,29 @@ export class SpotController {
     @Param('n', ParseIntPipe) n: number,
   ) {
     return this.spots.getVersion(user.id, id, n);
+  }
+
+  @Patch(':id/draft')
+  @ApiOperation({
+    summary: 'Spot: edita o rascunho (região, cobertura, ofertas, textos); sem custo',
+  })
+  updateDraft(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateSpotDraftDto,
+  ) {
+    return this.draftService.update(user.id, id, dto);
+  }
+
+  @Post(':id/region/validate')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Spot: valida a região do personagem contra os blocos cobertos' })
+  validateRegion(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ValidateRegionDto,
+  ) {
+    return this.draftService.validate(user.id, id, dto);
   }
 
   @Post(':id/prepare')

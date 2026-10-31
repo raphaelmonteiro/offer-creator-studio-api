@@ -86,9 +86,13 @@ export function assertOfferCount(count: number, max: number): void {
   );
 }
 
-function buildBeats(input: BuildSpotDocumentInput): SpotBeat[] {
-  const offers = input.products.map((product) => {
-    const beat = buildOfferBeat(randomUUID(), product);
+/** Beats de oferta pelo catálogo (texto falado derivado); preço ilegível é recusa 422. */
+export function buildOfferBeats(
+  products: SpotCatalogProduct[],
+  idFor: (productId: string) => string,
+): SpotBeat[] {
+  return products.map((product) => {
+    const beat = buildOfferBeat(idFor(product.id), product);
     if (!beat) {
       throw new SpotRuleError(
         'SPOT_OFFER_PRODUCT_NOT_FOUND',
@@ -98,14 +102,25 @@ function buildBeats(input: BuildSpotDocumentInput): SpotBeat[] {
     }
     return beat;
   });
+}
+
+function buildBeats(input: BuildSpotDocumentInput): SpotBeat[] {
+  const offers = buildOfferBeats(input.products, () => randomUUID());
   const opening = freeTextBeat('opening', input.opening);
   const closing = freeTextBeat('closing', input.closing);
   return [...(opening ? [opening] : []), ...offers, ...(closing ? [closing] : [])];
 }
 
-function buildCoverage(input: BuildSpotDocumentInput, beats: SpotBeat[]): SpotDocument['coverage'] {
+export type SpotCoverageInput = NonNullable<BuildSpotDocumentInput['coverage']>;
+
+/** Cobertura do cliente (`offerIndex` = posição da oferta) → regiões do documento, ligadas aos beats. */
+export function buildCoverage(
+  items: SpotCoverageInput | undefined,
+  beats: SpotBeat[],
+  fromChromaArt: boolean,
+): SpotDocument['coverage'] {
   const offerBeats = beats.filter((beat) => beat.kind === 'offer');
-  const regions: SpotCoverageRegion[] = (input.coverage ?? []).map((item) => {
+  const regions: SpotCoverageRegion[] = (items ?? []).map((item) => {
     if (item.offerIndex != null && !offerBeats[item.offerIndex]) {
       throw new SpotRuleError(
         'SPOT_COVERAGE_INVALID',
@@ -123,7 +138,7 @@ function buildCoverage(input: BuildSpotDocumentInput, beats: SpotBeat[]): SpotDo
   });
   return {
     status: regions.length > 0 ? 'confirmed' : 'pending',
-    source: input.art.source ? 'layout' : 'operator',
+    source: fromChromaArt ? 'layout' : 'operator',
     regions,
   };
 }
@@ -164,7 +179,7 @@ export function buildSpotDocument(input: BuildSpotDocumentInput): SpotDocument {
     );
   }
   const beats = buildBeats(input);
-  const coverage = buildCoverage(input, beats);
+  const coverage = buildCoverage(input.coverage, beats, Boolean(input.art.source));
   const region = resolveRegion(input, coverage);
   return {
     schemaVersion: SPOT_DOCUMENT_SCHEMA_VERSION,
