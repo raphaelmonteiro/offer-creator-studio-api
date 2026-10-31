@@ -1,3 +1,4 @@
+import { SpotLedgerService } from '../spot/services/spot-ledger.service';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 import * as fs from 'fs/promises';
@@ -159,6 +160,10 @@ describe('McKitCandidatesProcessor — rodada de candidatos na fila mc.image (D4
       mascots as unknown as MascotsService,
       new McStorageService(config),
       view as unknown as McKitViewService,
+      {
+        recordPaidCall: jest.fn().mockResolvedValue('ledger-call'),
+        settlePaidCall: jest.fn().mockResolvedValue(true),
+      } as unknown as SpotLedgerService,
     );
   });
 

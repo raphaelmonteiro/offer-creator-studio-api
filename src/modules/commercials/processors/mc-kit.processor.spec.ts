@@ -1,3 +1,4 @@
+import { SpotLedgerService } from '../spot/services/spot-ledger.service';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager, FindOperator } from 'typeorm';
 import * as fs from 'fs/promises';
@@ -183,6 +184,10 @@ describe('McKitProcessor — geração do kit na fila mc.image (plano §4)', () 
       mascots as unknown as MascotsService,
       config as unknown as ConfigService,
       view as unknown as McKitViewService,
+      {
+        recordPaidCall: jest.fn().mockResolvedValue('ledger-call'),
+        settlePaidCall: jest.fn().mockResolvedValue(true),
+      } as unknown as SpotLedgerService,
     );
   });
 
@@ -809,6 +814,10 @@ describe('McKitProcessor — geração do kit na fila mc.image (plano §4)', () 
         mascots as unknown as MascotsService,
         config as unknown as ConfigService,
         view as unknown as McKitViewService,
+        {
+          recordPaidCall: jest.fn().mockResolvedValue('ledger-call'),
+          settlePaidCall: jest.fn().mockResolvedValue(true),
+        } as unknown as SpotLedgerService,
       );
     const costEvents = () => savedEvents.filter((e) => e.kind === 'provider_cost');
     const costDetail = (i: number) => costEvents()[i].detail as Record<string, unknown>;

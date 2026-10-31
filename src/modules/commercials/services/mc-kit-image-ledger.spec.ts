@@ -51,7 +51,7 @@ describe('trackKitImageCall (ledger das imagens do kit e da Bíblia)', () => {
       'call-1',
       expect.objectContaining({
         result: 'ok',
-        costSource: 'billable_units',
+        costSource: 'estimated_rate',
         billableUnits: 0.0448,
         providerRequestId: 'req-9',
         actualUsd: 0.0527,
@@ -98,14 +98,13 @@ describe('trackKitImageCall (ledger das imagens do kit e da Bíblia)', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it('sem ledger (specs antigos) passa direto', async () => {
+  it('R11: se a linha do ledger não abre, nenhuma chamada paga sai (não existe caminho sem registro)', async () => {
+    const { ledger, svc } = fakeLedger();
+    ledger.recordPaidCall.mockRejectedValue(new Error('db fora'));
     const run = jest.fn().mockResolvedValue(image);
-    expect(
-      await trackKitImageCall(
-        undefined,
-        { kit, vendor: 'gemini', model: 'm', call: 'candidate' },
-        run,
-      ),
-    ).toBe(image);
+    await expect(
+      trackKitImageCall(svc, { kit, vendor: 'gemini', model: 'm', call: 'candidate' }, run),
+    ).rejects.toThrow('db fora');
+    expect(run).not.toHaveBeenCalled();
   });
 });

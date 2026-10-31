@@ -3,7 +3,16 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 
 export type ProviderCallKind = 'tts' | 'stt' | 'clip' | 'image' | 'vision';
 export type ProviderCallProvider = 'hedra' | 'fal' | 'elevenlabs' | 'openai' | 'gemini';
 export type ProviderCallResult = 'pending' | 'ok' | 'failed' | 'refused' | 'timed_out' | 'canceled';
-export type ProviderCostSource = 'provider_reported' | 'billable_units' | 'tariff';
+/**
+ * `provider_reported` = o fornecedor informou o US$ (Hedra); `billable_units` = US$ calculado das unidades
+ * do cabeçalho do fal; `estimated_rate` = US$ calculado pela tarifa configurada (imagem × `MC_KIT_PRICES`),
+ * mesmo que o fornecedor tenha informado unidades; `tariff` = tarifa de lista de TTS/STT/visão.
+ */
+export type ProviderCostSource =
+  | 'provider_reported'
+  | 'billable_units'
+  | 'estimated_rate'
+  | 'tariff';
 
 /** numeric do pg chega como texto: custo sai como número (US$); `null` preservado. */
 export const nullableNumeric = {

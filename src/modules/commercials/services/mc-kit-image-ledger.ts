@@ -44,15 +44,14 @@ export function failureSettle(err: unknown): SettleInput {
  * (referências, candidatos do kit e vista mestre da Bíblia): abre a linha `pending` com a
  * estimativa da tarifa ANTES de sair, e fecha a MESMA linha com o resultado. O custo do kit
  * (`provider_cost` + `providerCostUsd`) continua gravado pelos processors, como antes: aqui
- * não há segunda soma. Sem `ledger` (specs antigos) a chamada passa direto. Falha ao FECHAR a
+ * não há segunda soma.  O `ledger` é obrigatório: não existe caminho de chamada paga sem linha (R11 da revisão). Falha ao FECHAR a
  * linha nunca derruba a geração já paga; falha ao ABRIR propaga (nada é gasto sem registro).
  */
 export async function trackKitImageCall<T extends CharacterImageResult>(
-  ledger: SpotLedgerService | undefined,
+  ledger: SpotLedgerService,
   info: KitImageCallInfo,
   run: () => Promise<T>,
 ): Promise<T> {
-  if (!ledger) return run();
   const rate = findModelPrice(info.model, mcModelPrices());
   const callId = await ledger.recordPaidCall({
     userId: info.kit.userId,
@@ -80,7 +79,8 @@ export async function trackKitImageCall<T extends CharacterImageResult>(
     result: 'ok',
     providerRequestId: generated.requestId ?? null,
     actualUsd: cost.costUsd,
-    costSource: generated.billableUnits != null ? 'billable_units' : 'tariff',
+    // o US$ vem da tarifa (MC_KIT_PRICES × 1 imagem); as unidades do fal só ficam registradas (R13)
+    costSource: 'estimated_rate',
     billableUnits: generated.billableUnits ?? null,
     meta: { effectiveModel: generated.model },
   });

@@ -180,8 +180,8 @@ export class McKitProcessor {
     private readonly mascots: MascotsService,
     private readonly config: ConfigService,
     private readonly view: McKitViewService,
-    /** Ledger por chamada paga (spot-ator-unico 1.19); ausente em specs antigos. */
-    private readonly ledger?: SpotLedgerService,
+    /** Ledger por chamada paga (spot-ator-unico 1.19); obrigatório: nenhuma chamada paga sem linha no ledger. */
+    private readonly ledger: SpotLedgerService,
   ) {
     const apiKey = this.config.get<string>('OPENAI_API_KEY');
     this.openai = apiKey ? new OpenAI({ apiKey }) : null;

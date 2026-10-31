@@ -90,8 +90,8 @@ export class McKitCandidatesProcessor {
     private readonly mascots: MascotsService,
     private readonly storage: McStorageService,
     private readonly view: McKitViewService,
-    /** Ledger por chamada paga (spot-ator-unico 1.19); ausente em specs antigos. */
-    private readonly ledger?: SpotLedgerService,
+    /** Ledger por chamada paga (spot-ator-unico 1.19); obrigatório: nenhuma chamada paga sem linha no ledger. */
+    private readonly ledger: SpotLedgerService,
   ) {}
 
   async process({ kitId, roundId }: { kitId: string; roundId: string }): Promise<void> {
