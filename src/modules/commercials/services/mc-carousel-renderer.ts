@@ -55,11 +55,11 @@ export interface McCarouselRenderResult {
   compositionVersion: string;
 }
 
-export interface McCarouselRenderer {
+export interface McCarouselRenderer<P = OfferCarouselProps> {
   readonly kind: McCarouselRendererKind;
   /** Versão da composição que ESTE renderizador desenha (entra no hash do render). */
   compositionVersion(): Promise<string>;
-  render(request: McCarouselRenderRequest): Promise<McCarouselRenderResult>;
+  render(request: McCarouselRenderRequest<P>): Promise<McCarouselRenderResult>;
   /** Libera navegador/bundle (fim do processo). */
   dispose?(): Promise<void>;
 }
@@ -183,7 +183,7 @@ function renderProgressHandler(
   };
 }
 
-export class RemotionCarouselRenderer implements McCarouselRenderer {
+export class RemotionCarouselRenderer<P = OfferCarouselProps> implements McCarouselRenderer<P> {
   readonly kind = 'remotion' as const;
   private readonly logger = new Logger(RemotionCarouselRenderer.name);
   private modules: Promise<RemotionModules> | null = null;
@@ -344,7 +344,7 @@ export class RemotionCarouselRenderer implements McCarouselRenderer {
     }
   }
 
-  async render(request: McCarouselRenderRequest<unknown>): Promise<McCarouselRenderResult> {
+  async render(request: McCarouselRenderRequest<P>): Promise<McCarouselRenderResult> {
     const modules = await this.load();
     this.validateWithPackage(modules.core, request.props);
     const compositionVersion = modules.core.COMPOSITION_VERSION ?? mcCompositionVersion(this.env);
@@ -360,7 +360,7 @@ export class RemotionCarouselRenderer implements McCarouselRenderer {
   /** Bundle, navegador, seleção e render dentro do tratamento: morte de processo vira `render_interrupted`. */
   private async renderGuarded(
     modules: RemotionModules,
-    request: McCarouselRenderRequest<unknown>,
+    request: McCarouselRenderRequest<P>,
     compositionVersion: string,
   ): Promise<McCarouselRenderResult> {
     const phase: { current: McRenderPhase } = { current: 'bundle' };

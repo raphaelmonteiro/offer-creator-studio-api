@@ -85,7 +85,7 @@ function assertValidProps(props: SpotCanvasProps): void {
  */
 @Injectable()
 export class SpotRendererService implements OnModuleDestroy {
-  private remotion: RemotionCarouselRenderer | null = null;
+  private remotion: RemotionCarouselRenderer<SpotCanvasProps> | null = null;
 
   constructor(private readonly ffmpeg: FfmpegRunner) {}
 
@@ -99,7 +99,8 @@ export class SpotRendererService implements OnModuleDestroy {
   ): Promise<SpotRenderResult> {
     assertValidProps(request.props);
     if (this.kind(env) === 'mock') return this.renderMock(request, env);
-    this.remotion = this.remotion ?? new RemotionCarouselRenderer(env, loadSpotRemotionModules);
+    this.remotion =
+      this.remotion ?? new RemotionCarouselRenderer<SpotCanvasProps>(env, loadSpotRemotionModules);
     const result = await this.remotion.render({
       props: request.props,
       localFiles: {},
