@@ -1,5 +1,6 @@
 import { compiledFixture, spotDocFixture } from './spot-ops.fixture';
 import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
+import { SpotRoundOpener } from './spot-round-opener';
 import { SpotConfirmService } from './spot-confirm.service';
 
 process.env.MC_FORMATS = 'spot';
@@ -85,15 +86,19 @@ function setup(opts: Opts = {}) {
   const views = { load: jest.fn(async () => ({ id: 's1' })) };
   const ledger = { versionSpentUsd: jest.fn().mockResolvedValue(opts.spentUsd ?? 0) };
   const resolver = { resolve: jest.fn() } as unknown as SpotClipProviderResolver;
+  const regions = { setRegion: jest.fn(async () => true) };
+  const speech = { confirm: jest.fn(async () => true) };
   const service = new SpotConfirmService(
     dataSource as never,
     state as never,
-    queue as never,
+    new SpotRoundOpener(queue as never),
     views as never,
     ledger as never,
     resolver,
+    regions as never,
+    speech as never,
   );
-  return { service, state, queue, saved, manager, resolver };
+  return { service, state, queue, saved, manager, resolver, regions, speech };
 }
 
 const dto = { quoteId: 'q1', expectedRevision: 4 };
@@ -193,6 +198,40 @@ describe('SpotConfirmService', () => {
     expect(blocked.queue.publish).not.toHaveBeenCalled();
   });
 
+  it('gerar outro numa versão finalizada: rodada nova, a entrega e as tomadas anteriores seguem valendo', async () => {
+    const { service, state, saved } = setup({
+      quote: { operation: 'generate_another' },
+      version: { status: 'finalized', rounds: 2, ownCredits: 20, accumulatedCredits: 20 },
+    });
+    await service.confirm('u1', 's1', dto);
+    expect(state.move).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        from: 'finalized',
+        to: 'generating',
+        patch: expect.objectContaining({ rounds: 3, ownCredits: 39 }),
+      }),
+    );
+    // só as 2 tomadas novas (rodada 2) são criadas; nada das rodadas anteriores é regravado
+    const candidates = saved.filter((s) => s.entity === 'McSpotCandidate').map((s) => s.row);
+    expect(candidates.map((c) => [c.round, c.idx])).toEqual([
+      [2, 0],
+      [2, 1],
+    ]);
+  });
+
+  it('gerar outro com uma rodada em andamento: 409 SPOT_INVALID_STATE, nunca duas rodadas simultâneas', async () => {
+    const { service, queue } = setup({
+      quote: { operation: 'generate_another' },
+      version: { status: 'generating', rounds: 1 },
+    });
+    expect(await fail(service.confirm('u1', 's1', dto))).toEqual({
+      status: 409,
+      code: 'SPOT_INVALID_STATE',
+    });
+    expect(queue.publish).not.toHaveBeenCalled();
+  });
+
   it('o 3º gerar outro é refeito no confirm (422), mesmo com cotação antiga', async () => {
     const { service, queue } = setup({
       quote: { operation: 'generate_another' },
@@ -214,13 +253,50 @@ describe('SpotConfirmService', () => {
     expect(queue.publish).not.toHaveBeenCalled();
   });
 
-  it('operação ainda sem confirmação (N+1): 422 SPOT_OPERATION_NOT_AVAILABLE, nada cobrado', async () => {
-    const { service, state } = setup({ quote: { operation: 'update_offer' } });
+  it('set_preset segue sem confirmação: 422 SPOT_OPERATION_NOT_AVAILABLE, nada cobrado', async () => {
+    const { service, state } = setup({
+      quote: { operation: 'set_preset' },
+      version: { status: 'finalized', rounds: 1 },
+    });
     expect(await fail(service.confirm('u1', 's1', dto))).toEqual({
       status: 422,
       code: 'SPOT_OPERATION_NOT_AVAILABLE',
     });
     expect(state.move).not.toHaveBeenCalled();
+  });
+
+  it('set_region delega ao serviço de região (0 crédito); update_offer e edit_script, ao de fala', async () => {
+    const finalized = { status: 'finalized', rounds: 1 };
+    const region = setup({ quote: { operation: 'set_region' }, version: finalized });
+    await region.service.confirm('u1', 's1', dto);
+    expect(region.regions.setRegion).toHaveBeenCalledTimes(1);
+    expect(region.speech.confirm).not.toHaveBeenCalled();
+    for (const operation of ['update_offer', 'edit_script']) {
+      const speech = setup({ quote: { operation }, version: finalized });
+      const result = await speech.service.confirm('u1', 's1', dto);
+      expect(result.replayed).toBe(false);
+      expect(speech.speech.confirm).toHaveBeenCalledTimes(1);
+      expect(speech.queue.publish).not.toHaveBeenCalled();
+    }
+  });
+
+  it('operação N+1 numa versão que ainda não terminou: 409 SPOT_INVALID_STATE, nada delegado', async () => {
+    const { service, regions, speech } = setup({ quote: { operation: 'update_offer' } });
+    expect(await fail(service.confirm('u1', 's1', dto))).toEqual({
+      status: 409,
+      code: 'SPOT_INVALID_STATE',
+    });
+    expect(regions.setRegion).not.toHaveBeenCalled();
+    expect(speech.confirm).not.toHaveBeenCalled();
+  });
+
+  it('operação N+1 que perdeu a corrida do CAS da cotação devolve o replay', async () => {
+    const { service, speech } = setup({
+      quote: { operation: 'edit_script' },
+      version: { status: 'finalized', rounds: 1 },
+    });
+    speech.confirm.mockResolvedValueOnce(false);
+    await expect(service.confirm('u1', 's1', dto)).resolves.toMatchObject({ replayed: true });
   });
 
   it('motor sem adapter (H3): recusa antes de cobrar', async () => {

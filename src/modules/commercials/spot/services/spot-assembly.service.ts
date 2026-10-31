@@ -64,6 +64,7 @@ export class SpotAssemblyService {
         art: `${base}${art.fileUrl}`,
         clip: `${base}${clip.fileUrl}`,
         audio: `${base}${audio.fileUrl}`,
+        layerImages: layerImageUrls(args.document, base),
       },
       window: args.window,
     });
@@ -119,4 +120,19 @@ export class SpotAssemblyService {
       metadata: { spotId: args.spotId, versionId: args.versionId, clipAssetId: args.clipAssetId },
     });
   }
+}
+
+/**
+ * Foto nova de `update_offer` (camada `image`): a imagem do produto no snapshot da oferta ligada
+ * à região. URL relativa do catálogo (`/uploads/...`) ganha a base que o navegador do render enxerga.
+ */
+export function layerImageUrls(document: SpotDocument, base: string): Record<string, string> {
+  const urls: Record<string, string> = {};
+  for (const region of document.coverage.regions) {
+    if (region.layer.source !== 'image') continue;
+    const beat = document.beats.find((b) => b.kind === 'offer' && b.id === region.offerBeatId);
+    const src = beat && beat.kind === 'offer' ? beat.snapshot.imageUrl : null;
+    if (src) urls[region.id] = /^https?:\/\//.test(src) ? src : `${base}${src}`;
+  }
+  return urls;
 }

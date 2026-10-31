@@ -19,11 +19,27 @@ import {
 import { isRegionScaleCompatible } from '../domain/spot-region';
 import { assertRegionFree } from '../domain/spot-region-guard';
 import { freeTextBeat } from '../domain/spot-document.builder';
+import { updateOfferInDocument } from '../domain/spot-operations';
 
 /** Catálogo (injetado para o teste não precisar de banco): produto por id ou erro 422 já traduzido. */
 export type ProductLookup = (productId: string) => Promise<SpotCatalogProduct>;
 
-interface EstimateContext {
+/** Catálogo real como `ProductLookup`: produto que sumiu vira 422 `SPOT_OFFER_PRODUCT_NOT_FOUND`. */
+export function catalogLookup(products: { findOne(id: string): Promise<unknown> }): ProductLookup {
+  return async (productId) => {
+    try {
+      return (await products.findOne(productId)) as SpotCatalogProduct;
+    } catch {
+      throw new SpotRuleError(
+        'SPOT_OFFER_PRODUCT_NOT_FOUND',
+        'O produto escolhido não existe mais no catálogo.',
+        { productId },
+      );
+    }
+  };
+}
+
+export interface EstimateContext {
   document: SpotDocument;
   compiled: SpotCompiled;
   params: SpotOperationParams;
@@ -37,7 +53,7 @@ const notFoundOffer = () =>
   );
 
 /** Oferta nova de `update_offer`: re-lê o catálogo (ou o produto trocado) e recusa o que não mudou. */
-async function replacementOffer(
+export async function replacementOffer(
   ctx: EstimateContext,
   params: Extract<SpotOperationParams, { operation: 'update_offer' }>,
 ): Promise<{ old: SpotBeat; next: SpotBeat }> {
@@ -90,11 +106,10 @@ function scriptEdits(
 }
 
 /** Regiões do `set_region`: livre dos blocos cobertos e compatível com a tomada escolhida (D10). */
-function checkNewRegion(
-  ctx: EstimateContext,
+export function checkNewRegion(
+  document: SpotDocument,
   params: Extract<SpotOperationParams, { operation: 'set_region' }>,
 ): void {
-  const { document } = ctx;
   assertRegionFree({
     region: params.region,
     coverage: document.coverage.regions,
@@ -124,7 +139,7 @@ export async function estimateOperation(ctx: EstimateContext): Promise<QuoteEsti
     sttAudioMs: compiled.totalMs,
   };
   if (params.operation === 'set_region') {
-    checkNewRegion(ctx, params);
+    checkNewRegion(document, params);
     return buildQuoteEstimate({ ...base, round: null });
   }
   assertRegionFree({
@@ -137,6 +152,13 @@ export async function estimateOperation(ctx: EstimateContext): Promise<QuoteEsti
   let speechChars = 0;
   if (params.operation === 'update_offer') {
     const { old, next } = await replacementOffer(ctx, params);
+    // recusa já na cotação (422) quando não há região da oferta para redesenhar
+    updateOfferInDocument(document, {
+      offerBeatId: old.id,
+      next,
+      productChanged:
+        next.kind === 'offer' && old.kind === 'offer' && next.productId !== old.productId,
+    });
     const text = beatTtsText(next, document.character.lexicon);
     speechChars = text.length;
     audioMs = estimateScriptMs({

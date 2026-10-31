@@ -9,6 +9,7 @@ import { TransientProviderError } from '../../../../shared/providers/provider-er
 import { precoPorExtenso } from '../../domain/mc-preco-extenso';
 import { failureSettle } from '../../services/mc-kit-image-ledger';
 import { SpotCompiled, SpotCompiledWarning } from '../domain/spot-compiled';
+import { SpotDocument } from '../domain/spot-document';
 import { parseSpotConfig } from '../domain/spot-engine-config';
 import { sttCostUsd } from '../domain/spot-quote';
 import { checkSpoken, SpokenBeat, spokenWarnings } from '../domain/spot-spoken-check';
@@ -71,6 +72,48 @@ export class SpotSpokenCheckService {
     private readonly ledger: SpotLedgerService,
     private readonly executions: SpotExecutionService,
   ) {}
+
+  /**
+   * Confere o roteiro compilado (1.11): resultado por beat em `compiled.beats[].spokenCheck` e
+   * avisos pt-BR em `compiled.warnings`; nunca bloqueia sozinho. Devolve o US$ do STT.
+   */
+  async checkCompiled(args: {
+    userId: string;
+    spotId: string;
+    versionId: string;
+    document: SpotDocument;
+    compiled: SpotCompiled;
+    audio: Buffer;
+  }): Promise<number> {
+    const { document, compiled } = args;
+    const beats: SpokenBeat[] = compiled.beats.map((b, i) => {
+      const beat = document.beats[i];
+      const window = { startMs: b.startMs, endMs: b.endMs };
+      return beat.kind === 'offer'
+        ? {
+            beatId: b.beatId,
+            kind: 'offer',
+            ...window,
+            name: beat.snapshot.name,
+            price: beat.snapshot.price,
+          }
+        : { beatId: b.beatId, kind: beat.kind, ...window };
+    });
+    const result = await this.verify({
+      userId: args.userId,
+      spotId: args.spotId,
+      versionId: args.versionId,
+      audio: args.audio,
+      audioAssetId: compiled.audioAssetId,
+      audioMs: compiled.totalMs,
+      beats,
+    });
+    for (const beat of compiled.beats) {
+      beat.spokenCheck = result.spokenChecks.get(beat.beatId) ?? null;
+    }
+    compiled.warnings.push(...result.warnings);
+    return result.usd;
+  }
 
   async verify(args: {
     userId: string;

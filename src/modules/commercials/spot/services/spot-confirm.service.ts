@@ -1,9 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { createHash } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
-import { AnimationQueueService, QUEUES } from '../../../../shared/queue/animation-queue.service';
-import { assertSpotFormatEnabled, mcExpireForQueue } from '../../domain/mc-pipeline.config';
+import { assertSpotFormatEnabled } from '../../domain/mc-pipeline.config';
 import { SpotCompiled } from '../domain/spot-compiled';
 import { SpotDocument } from '../domain/spot-document';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
@@ -12,17 +10,19 @@ import {
   assertGenerateAnotherCap,
   assertVersionCostCeiling,
   roundCost,
+  SPEECH_OPERATIONS,
   SpotOperation,
 } from '../domain/spot-quote';
 import { assertRegionFree } from '../domain/spot-region-guard';
 import { SpotStatus } from '../domain/spot-state-machine';
-import { buildRoundCandidates } from '../domain/spot-round';
 import { SpotConfirmDto } from '../dto/spot-operation.dto';
 import { McSpot } from '../entities/mc-spot.entity';
-import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
-import { McSpotExecution } from '../entities/mc-spot-execution.entity';
 import { McSpotQuote } from '../entities/mc-spot-quote.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { claimQuote } from './spot-quote-claim';
+import { OperationContext, SpotOperationsService } from './spot-operations.service';
+import { SpotSpeechOperationService } from './spot-speech-operation.service';
+import { SpotRoundOpener } from './spot-round-opener';
 import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
 import { SpotLedgerService } from './spot-ledger.service';
 import { currentVersionOf, findOwnedSpot } from './spot-lookup';
@@ -53,10 +53,12 @@ export class SpotConfirmService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly state: SpotStateService,
-    private readonly queue: AnimationQueueService,
+    private readonly opener: SpotRoundOpener,
     private readonly views: SpotViewService,
     private readonly ledger: SpotLedgerService,
     private readonly providers: SpotClipProviderResolver,
+    private readonly regions: SpotOperationsService,
+    private readonly speech: SpotSpeechOperationService,
   ) {}
 
   async confirm(userId: string, spotId: string, dto: SpotConfirmDto): Promise<SpotCommandResult> {
@@ -103,19 +105,30 @@ export class SpotConfirmService {
   }
 
   private async run(spot: McSpot, quote: McSpotQuote, dto: SpotConfirmDto): Promise<boolean> {
-    if (!ROUND_OPERATIONS.includes(quote.operation)) {
-      throw new SpotRuleError(
-        'SPOT_OPERATION_NOT_AVAILABLE',
-        'Esta alteração ainda não está disponível para confirmar.',
-        { operation: quote.operation },
-      );
-    }
     const version = await currentVersionOf(this.dataSource, spot);
     if (version.id !== quote.baseVersionId) throw revisionConflict(spot.revision);
     const document = migrateSpotDocument(version.document);
+    const operation = quote.operation as SpotOperation;
+    if (!ROUND_OPERATIONS.includes(operation)) {
+      return this.newVersion({ spot, version, document, quote, dto });
+    }
     const round = await this.revalidate(spot, version, document, quote);
     return this.dataSource.transaction((manager) =>
       this.apply(manager, { spot, version, document, quote, dto, round }),
+    );
+  }
+
+  /** Operações que criam a versão N+1; `set_preset` segue sem confirmação (fora das tasks 1.15–1.18). */
+  private newVersion(ctx: OperationContext): Promise<boolean> {
+    assertBaseState(ctx.quote.operation as SpotOperation, ctx.version.status);
+    if (ctx.quote.operation === 'set_region') return this.regions.setRegion(ctx);
+    if (SPEECH_OPERATIONS.includes(ctx.quote.operation as SpotOperation)) {
+      return this.speech.confirm(ctx);
+    }
+    throw new SpotRuleError(
+      'SPOT_OPERATION_NOT_AVAILABLE',
+      'Esta alteração ainda não está disponível para confirmar.',
+      { operation: ctx.quote.operation },
     );
   }
 
@@ -158,13 +171,7 @@ export class SpotConfirmService {
     },
   ): Promise<boolean> {
     const { spot, version, quote } = ctx;
-    const claimed = await manager
-      .createQueryBuilder()
-      .update(McSpotQuote)
-      .set({ confirmedAt: new Date(), resultVersionId: version.id })
-      .where('id = :id AND "confirmedAt" IS NULL', { id: quote.id })
-      .execute();
-    if ((claimed.affected ?? 0) !== 1) return false;
+    if (!(await claimQuote(manager, quote.id, version.id))) return false;
     const roundNumber = version.rounds;
     const moved = await this.state.move(manager, {
       spotId: spot.id,
@@ -186,63 +193,16 @@ export class SpotConfirmService {
         details: { status: version.status },
       });
     }
-    await this.openRound(manager, { ...ctx, roundNumber });
-    return true;
-  }
-
-  /** Candidatos pendentes + uma execução por candidato + o job do worker (na mesma transação). */
-  private async openRound(
-    manager: EntityManager,
-    ctx: {
-      spot: McSpot;
-      version: McSpotVersion;
-      document: SpotDocument;
-      quote: McSpotQuote;
-      round: ReturnType<typeof roundCost>;
-      roundNumber: number;
-    },
-  ): Promise<void> {
-    const { spot, version, roundNumber } = ctx;
-    const specs = buildRoundCandidates({
+    await this.opener.open(manager, {
+      spotId: spot.id,
       versionId: version.id,
-      round: roundNumber,
-      preset: ctx.document.plan.preset,
-      plan: ctx.round.plan,
+      compileHash: version.compileHash,
+      document: ctx.document,
+      quoteId: quote.id,
+      roundNumber,
+      round: ctx.round,
     });
-    for (const spec of specs) {
-      const { variantIndex: _ignored, ...columns } = spec;
-      const execution = await manager.save(
-        manager.create(McSpotExecution, {
-          spotId: spot.id,
-          versionId: version.id,
-          kind: 'clip',
-          round: roundNumber,
-          inputHash: createHash('sha256')
-            .update(`${version.compileHash ?? ''}:${roundNumber}:${spec.idx}:${spec.variant}`)
-            .digest('hex'),
-          status: 'queued',
-          meta: { quoteId: ctx.quote.id, variantIndex: spec.variantIndex },
-        }),
-      );
-      const candidate = await manager.save(
-        manager.create(McSpotCandidate, {
-          ...columns,
-          spotId: spot.id,
-          versionId: version.id,
-          executionId: execution.id,
-        }),
-      );
-      await manager.update(McSpotExecution, { id: execution.id }, { candidateId: candidate.id });
-    }
-    await this.queue.publish(
-      QUEUES.MC_SPOT,
-      { kind: 'clip', spotId: spot.id, versionId: version.id, round: roundNumber },
-      {
-        manager,
-        expireInSeconds: mcExpireForQueue(QUEUES.MC_SPOT),
-        singletonKey: `spot-clip:${version.id}:${roundNumber}`,
-      },
-    );
+    return true;
   }
 
   private async replay(spot: McSpot): Promise<SpotCommandResult> {

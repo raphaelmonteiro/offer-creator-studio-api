@@ -97,6 +97,10 @@ import { SpotAssembleProcessor } from './spot/processors/spot-assemble.processor
 import { SpotAssemblyJobService } from './spot/services/spot-assembly-job.service';
 import { SpotLifecycleService } from './spot/services/spot-lifecycle.service';
 import { SpotRefundService } from './spot/services/spot-refund.service';
+import { SpotRoundOpener } from './spot/services/spot-round-opener';
+import { SpotOperationsService } from './spot/services/spot-operations.service';
+import { SpotSpeechOperationService } from './spot/services/spot-speech-operation.service';
+import { SpotAutoProduceService } from './spot/services/spot-auto-produce.service';
 import { SpotReviewService } from './spot/services/spot-review.service';
 import { SpotIngestService } from './spot/services/spot-ingest.service';
 import { SpotInspectionService } from './spot/services/spot-inspection.service';
@@ -266,6 +270,10 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotAssemblyJobService,
     SpotLifecycleService,
     SpotReviewService,
+    SpotAutoProduceService,
+    SpotOperationsService,
+    SpotSpeechOperationService,
+    SpotRoundOpener,
     SpotRefundService,
     SpotInspectionService,
     SpotClipInputsService,

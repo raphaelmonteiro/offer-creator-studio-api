@@ -45,6 +45,23 @@ function setup(
   return { service, saved, products, ledger };
 }
 
+/** Documento com o cartão da oferta marcado (região `photo` ligada ao beat): onde o preço novo é redesenhado. */
+const withCard = spotDocFixture({
+  coverage: {
+    status: 'confirmed',
+    source: 'operator',
+    regions: [
+      {
+        id: 'card',
+        kind: 'photo',
+        box: { x: 0.55, y: 0.05, w: 0.4, h: 0.45 },
+        offerBeatId: OFFER_ID,
+        layer: { source: 'art_pixels' },
+      },
+    ],
+  },
+});
+
 const code = (p: Promise<unknown>) =>
   p.then(
     () => null,
@@ -135,7 +152,7 @@ describe('SpotQuoteService', () => {
   });
 
   it('update_offer cobra o clipe novo (TTS + STT + 2 clipes), não 1 crédito', async () => {
-    const { service, products } = setup({ status: 'finalized', rounds: 1 });
+    const { service, products } = setup({ status: 'finalized', rounds: 1, document: withCard });
     const view = await service.quote('u1', 's1', {
       operation: 'update_offer',
       params: { offerBeatId: OFFER_ID },
@@ -146,7 +163,7 @@ describe('SpotQuoteService', () => {
   });
 
   it('update_offer: oferta inexistente 404, catálogo igual 422 SPOT_OFFER_UNCHANGED, produto sumido 422', async () => {
-    const finalized = { status: 'finalized', rounds: 1 };
+    const finalized = { status: 'finalized', rounds: 1, document: withCard };
     expect(
       await code(
         setup(finalized).service.quote('u1', 's1', {
@@ -175,6 +192,16 @@ describe('SpotQuoteService', () => {
         }),
       ),
     ).toBe('SPOT_OFFER_PRODUCT_NOT_FOUND');
+  });
+
+  it('update_offer sem região da oferta marcada: 422 SPOT_OFFER_REGION_MISSING, nada cotado', async () => {
+    const { service, saved } = setup({ status: 'finalized', rounds: 1 });
+    expect(
+      await code(
+        service.quote('u1', 's1', { operation: 'update_offer', params: { offerBeatId: OFFER_ID } }),
+      ),
+    ).toBe('SPOT_OFFER_REGION_MISSING');
+    expect(saved).toHaveLength(0);
   });
 
   it('edit_script com preço no texto: 422 SPOT_TEXT_HAS_PRICE; params malformados: 400', async () => {

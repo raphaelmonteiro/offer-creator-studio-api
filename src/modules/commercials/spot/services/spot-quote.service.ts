@@ -22,7 +22,7 @@ import { McSpotQuote } from '../entities/mc-spot-quote.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { currentVersionOf, findOwnedSpot } from './spot-lookup';
 import { SpotLedgerService } from './spot-ledger.service';
-import { estimateOperation, ProductLookup } from './spot-quote-estimate';
+import { catalogLookup, estimateOperation } from './spot-quote-estimate';
 
 /** Estados da versão base em que cada operação pode ser cotada (design 7.5). */
 const BASE_STATUSES: Record<SpotOperation, readonly SpotStatus[]> = {
@@ -117,7 +117,7 @@ export class SpotQuoteService {
       document,
       compiled,
       params,
-      products: this.productLookup,
+      products: catalogLookup(this.products),
     });
     if (estimate.roundUsd > 0) {
       assertVersionCostCeiling({
@@ -128,18 +128,6 @@ export class SpotQuoteService {
     }
     return estimate;
   }
-
-  private readonly productLookup: ProductLookup = async (productId) => {
-    try {
-      return await this.products.findOne(productId);
-    } catch {
-      throw new SpotRuleError(
-        'SPOT_OFFER_PRODUCT_NOT_FOUND',
-        'O produto escolhido não existe mais no catálogo.',
-        { productId },
-      );
-    }
-  };
 
   private persist(args: {
     spot: McSpot;

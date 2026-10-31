@@ -129,6 +129,7 @@ function setup(
     commercials as never,
     { notify: jest.fn() } as never,
     new SpotSpokenCheckService({} as never, {} as never, {} as never),
+    { proceed: jest.fn() } as never,
   );
   return { service, tts, moves, spot, commercials, alertWon };
 }
