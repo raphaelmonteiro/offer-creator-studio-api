@@ -1,4 +1,4 @@
-import { SpotLedgerService } from './spot-ledger.service';
+import { SpotLedgerService, updatedRowCount } from './spot-ledger.service';
 import { settleCost } from '../domain/spot-ledger-rules';
 
 function setup(queryResults: unknown[][]) {
@@ -62,7 +62,7 @@ describe('settleCost', () => {
 
 describe('SpotLedgerService', () => {
   it('abre a linha pending com ON CONFLICT na chave de idempotência e grava o evento do spot', async () => {
-    const { service, calls, commercials } = setup([[{ id: 'c1' }]]);
+    const { service, calls, commercials } = setup([[{ id: 'c1', inserted: true }]]);
     const id = await service.recordPaidCall({
       ...base,
       attempt: 2,
@@ -79,14 +79,18 @@ describe('SpotLedgerService', () => {
     );
   });
 
-  it('reentrega devolve o mesmo id (a linha existente)', async () => {
-    const { service } = setup([[{ id: 'c1' }], [{ id: 'c1' }]]);
+  it('reentrega devolve o mesmo id e NÃO grava um segundo evento provider_cost (R12)', async () => {
+    const { service, commercials } = setup([
+      [{ id: 'c1', inserted: true }],
+      [{ id: 'c1', inserted: false }],
+    ]);
     const input = { ...base, links: { spotId: 's1', executionId: 'e1' } };
     expect(await service.recordPaidCall(input)).toBe(await service.recordPaidCall(input));
+    expect(commercials.appendEvent).toHaveBeenCalledTimes(1);
   });
 
   it('imagem do kit não gera evento de spot', async () => {
-    const { service, commercials } = setup([[{ id: 'c2' }]]);
+    const { service, commercials } = setup([[{ id: 'c2', inserted: true }]]);
     await service.recordPaidCall({
       ...base,
       kind: 'image',
@@ -96,8 +100,11 @@ describe('SpotLedgerService', () => {
     expect(commercials.appendEvent).not.toHaveBeenCalled();
   });
 
-  it('fecha só linha pending e informa se mudou', async () => {
-    const { service, calls } = setup([[{ id: 'c1' }], []]);
+  it('fecha só linha pending e informa se mudou (UPDATE do driver devolve [linhas, rowCount])', async () => {
+    const { service, calls } = setup([
+      [[{ id: 'c1' }], 1],
+      [[], 0],
+    ]);
     const settle = {
       result: 'ok' as const,
       actualUsd: 0.9,
@@ -117,8 +124,11 @@ describe('SpotLedgerService', () => {
     ]);
   });
 
-  it('com kit: alimenta o gravador do kit só quando a linha foi fechada', async () => {
-    const { service, commercials } = setup([[{ id: 'c1' }], []]);
+  it('com kit: a reentrega (UPDATE sem linha, [[], 0]) não soma o custo do kit de novo (R1)', async () => {
+    const { service, commercials } = setup([
+      [[{ id: 'c1' }], 1],
+      [[], 0],
+    ]);
     const cost = {
       call: 'candidate',
       provider: 'gemini',
@@ -131,5 +141,18 @@ describe('SpotLedgerService', () => {
     await service.settlePaidCall('c1', { result: 'ok' }, { kit });
     await service.settlePaidCall('c1', { result: 'ok' }, { kit });
     expect(commercials.appendEvent).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('updatedRowCount — formato real do driver pg (R1)', () => {
+  it.each([
+    [[[{ id: 'a' }], 1], 1],
+    [[[], 0], 0],
+    [[[{ id: 'a' }, { id: 'b' }], 2], 2],
+    [[{ id: 'a' }], 1],
+    [[], 0],
+    [undefined, 0],
+  ])('%j → %i', (result, expected) => {
+    expect(updatedRowCount(result)).toBe(expected);
   });
 });

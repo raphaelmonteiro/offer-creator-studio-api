@@ -6,6 +6,17 @@ import { MC_KIT_COST_EVENT, recordKitProviderCost } from '../../services/mc-kit-
 import { roundUsd, settleCost, SettleInput } from '../domain/spot-ledger-rules';
 import { ProviderCallKind, ProviderCallProvider } from '../entities/mc-provider-call.entity';
 
+/**
+ * Linhas afetadas por um `UPDATE ... RETURNING` via `query()`: no TypeORM 0.3 com `pg`, `UPDATE`
+ * devolve `[linhas, rowCount]` (e `INSERT`, só as linhas). Tratar o retorno como lista de linhas
+ * dá sempre "2" e fecha a mesma chamada duas vezes (R1 da revisão).
+ */
+export function updatedRowCount(result: unknown): number {
+  if (!Array.isArray(result)) return 0;
+  if (typeof result[1] === 'number') return result[1];
+  return Array.isArray(result[0]) ? result[0].length : result.length;
+}
+
 /** Vínculos da chamada: spot (versão/execução/candidato/cotação) ou kit/Bíblia (imagens). */
 export interface PaidCallLinks {
   spotId?: string | null;
@@ -54,7 +65,7 @@ export class SpotLedgerService {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
        ON CONFLICT ("executionId","kind","attempt") WHERE "executionId" IS NOT NULL
        DO UPDATE SET "providerRequestId" = COALESCE(EXCLUDED."providerRequestId", "mc_provider_calls"."providerRequestId")
-       RETURNING "id"`,
+       RETURNING "id", (xmax = 0) AS "inserted"`,
       [
         input.userId,
         l.spotId ?? null,
@@ -72,9 +83,10 @@ export class SpotLedgerService {
         input.providerRequestId ?? null,
         input.meta ? JSON.stringify(input.meta) : null,
       ],
-    )) as Array<{ id: string }>;
-    const id = rows[0].id;
-    await this.audit(run, input, id);
+    )) as Array<{ id: string; inserted: boolean }>;
+    const { id, inserted } = rows[0];
+    // reentrega devolve a linha existente (`inserted = false`): o evento de auditoria já foi gravado
+    if (inserted) await this.audit(run, input, id);
     return id;
   }
 
@@ -93,7 +105,7 @@ export class SpotLedgerService {
   ): Promise<boolean> {
     const run = options.manager ?? this.dataSource.manager;
     const cost = settleCost(settle);
-    const result = (await run.query(
+    const result: unknown = await run.query(
       `UPDATE "mc_provider_calls" SET
          "result" = $2, "failureCode" = $3,
          "providerRequestId" = COALESCE($4, "providerRequestId"),
@@ -115,8 +127,8 @@ export class SpotLedgerService {
         settle.billedSeconds ?? null,
         settle.meta ? JSON.stringify(settle.meta) : null,
       ],
-    )) as Array<{ id: string }>;
-    const changed = result.length > 0;
+    );
+    const changed = updatedRowCount(result) > 0;
     if (changed && options.kit) {
       const { id: kitId, userId, cost: kitCost } = options.kit;
       await recordKitProviderCost(run, this.commercials, { id: kitId, userId }, kitCost, {

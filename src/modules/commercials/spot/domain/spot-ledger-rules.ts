@@ -40,7 +40,7 @@ export function settleCost(input: SettleInput): SettledCost {
   };
 }
 
-/** `ceil(micro-dólares)` evita erro de ponto flutuante ao guardar em numeric(12,6). */
+/** Arredonda ao micro-dólar mais próximo (não para cima): evita erro de ponto flutuante em numeric(12,6). */
 export function roundUsd(value: number): number {
   return Math.round(value * 1e6) / 1e6;
 }
