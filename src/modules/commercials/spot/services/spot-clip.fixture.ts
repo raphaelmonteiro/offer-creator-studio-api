@@ -1,0 +1,137 @@
+import { compiledFixture, spotDocFixture } from './spot-ops.fixture';
+import { SpotClipService } from './spot-clip.service';
+
+process.env.MC_FORMATS = 'spot';
+
+/** Montagem comum dos specs do `SpotClipService` (rodada de clipes e submit/reentrega). */
+export type Cand = Record<string, any>;
+
+export function setup(
+  opts: {
+    versionStatus?: string;
+    candidates?: Cand[];
+    uploads?: boolean;
+    executionMeta?: Record<string, unknown>;
+  } = {},
+) {
+  const version = {
+    id: 'v1',
+    spotId: 's1',
+    version: 1,
+    status: opts.versionStatus ?? 'generating',
+    document: spotDocFixture(),
+    compiled: compiledFixture(18_181),
+  };
+  const spot = { id: 's1', userId: 'u1', title: 'Spot' };
+  const candidates: Cand[] =
+    opts.candidates ??
+    [0, 1].map((idx) => ({
+      id: `c${idx}`,
+      versionId: 'v1',
+      round: 0,
+      idx,
+      status: 'pending',
+      providerRequestId: null,
+      engineKey: 'hedra_c3',
+      executionId: `e${idx}`,
+    }));
+  candidates.forEach((c) => {
+    c.vetoes ??= [];
+  });
+  const executions = new Map(
+    candidates.map((c) => [
+      c.executionId,
+      {
+        id: c.executionId,
+        meta: opts.uploads
+          ? {
+              uploads: { imageUrl: 'i', audioUrl: 'a' },
+              variantIndex: c.idx,
+              ...opts.executionMeta,
+            }
+          : { variantIndex: c.idx, ...opts.executionMeta },
+      },
+    ]),
+  );
+  const repos = new Map<string, unknown>([
+    ['McSpot', { findOneBy: async () => spot }],
+    ['McSpotVersion', { findOneBy: async () => version }],
+    [
+      'McSpotCandidate',
+      {
+        find: async () => candidates,
+        findBy: async (w: { status?: string }) =>
+          candidates.filter((c) => !w.status || c.status === w.status),
+      },
+    ],
+    ['McSpotExecution', { findOneBy: async ({ id }: { id: string }) => executions.get(id) }],
+  ]);
+  const moves: Array<Record<string, any>> = [];
+  const dataSource = {
+    getRepository: (e: { name: string }) => repos.get(e.name),
+    transaction: (fn: (m: unknown) => unknown) => fn({}),
+  };
+  const provider = { upload: jest.fn(async () => ({ imageUrl: 'i', audioUrl: 'a' })) };
+  const cand = {
+    submit: jest.fn(async (ctx: { candidate: Cand }, _input?: Record<string, any>) => {
+      ctx.candidate.status = 'generating';
+      ctx.candidate.providerRequestId = `job-${ctx.candidate.idx}`;
+    }),
+    poll: jest.fn(async (ctx: { candidate: Cand }) => {
+      ctx.candidate.status = 'ready';
+      return 'ready';
+    }),
+    failCandidate: jest.fn(async (ctx: { candidate: Cand }, err: { code?: string }) => {
+      ctx.candidate.status = 'failed';
+      ctx.candidate.failure = {
+        code: err.code ?? 'compile_failed',
+        message: 'm',
+        action: 'refazer',
+      };
+    }),
+  };
+  const inputs = {
+    build: jest.fn(async () => ({
+      image: {},
+      audio: {},
+      aspectRatio: '3:4',
+      background: 'plain',
+      side: 'right',
+      checkedByVision: true,
+    })),
+  };
+  const state = {
+    move: jest.fn(async (_m: unknown, mv: Record<string, any>) => {
+      moves.push(mv);
+      return true;
+    }),
+  };
+  const queue = { publish: jest.fn() };
+  const refunds = { refundUnstartedRound: jest.fn(async () => 0) };
+  const executionsSvc = { resume: jest.fn(), patch: jest.fn(), finish: jest.fn() };
+  const resolver = { resolve: jest.fn(() => provider) };
+  const service = new SpotClipService(
+    dataSource as never,
+    resolver as never,
+    inputs as never,
+    cand as never,
+    executionsSvc as never,
+    state as never,
+    queue as never,
+    refunds as never,
+  );
+  return {
+    service,
+    refunds,
+    candidates,
+    cand,
+    provider,
+    inputs,
+    moves,
+    queue,
+    executionsSvc,
+    state,
+  };
+}
+
+export const job = { spotId: 's1', versionId: 'v1', round: 0 };
