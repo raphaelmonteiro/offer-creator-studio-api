@@ -2,6 +2,7 @@ import { DataSource } from 'typeorm';
 import { VoiceCatalogEntry } from '../../../../shared/voice/voice-catalog.entity';
 import { buildSpotDocument } from '../domain/spot-document.builder';
 import { McSpot } from '../entities/mc-spot.entity';
+import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { SpotViewService } from './spot-view.service';
 
@@ -34,6 +35,7 @@ const doc = buildSpotDocument({
 
 function service() {
   const repos = new Map<unknown, unknown>([
+    [McSpotCandidate, { findBy: jest.fn().mockResolvedValue([]) }],
     [
       VoiceCatalogEntry,
       { findOneBy: jest.fn().mockResolvedValue({ id: 'cat-1', name: 'Marina' }) },

@@ -90,6 +90,11 @@ import { SpotTtsService } from './spot/services/spot-tts.service';
 import { SpotHedraAdapter } from './spot/services/spot-hedra.adapter';
 import { ElevenLabsSttProvider } from '../../shared/providers/elevenlabs-stt.provider';
 import { SpotSpokenCheckService } from './spot/services/spot-spoken-check.service';
+import { SpotClipProcessor } from './spot/processors/spot-clip.processor';
+import { SpotClipService, SpotClipJob } from './spot/services/spot-clip.service';
+import { SpotClipCandidateService } from './spot/services/spot-clip-candidate.service';
+import { SpotClipInputsService } from './spot/services/spot-clip-inputs.service';
+import { SpotTextVisionService } from './spot/services/spot-text-vision.service';
 import { SpotQuoteService } from './spot/services/spot-quote.service';
 import { SpotConfirmService } from './spot/services/spot-confirm.service';
 import { SpotAdminCostsService } from './spot/services/spot-admin-costs.service';
@@ -246,6 +251,11 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotHedraAdapter,
     SpotOmniHumanAdapter,
     SpotClipProviderResolver,
+    SpotClipProcessor,
+    SpotClipService,
+    SpotClipCandidateService,
+    SpotClipInputsService,
+    SpotTextVisionService,
     ElevenLabsSttProvider,
     SpotSpokenCheckService,
     SpotQuoteService,
@@ -281,6 +291,7 @@ export class CommercialsModule implements OnModuleInit {
     private readonly voices: McVoicesService,
     private readonly bibleMasterViewProcessor: BibleMasterViewProcessor,
     private readonly spotCompileProcessor: SpotCompileProcessor,
+    private readonly spotClipProcessor: SpotClipProcessor,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -393,8 +404,10 @@ export class CommercialsModule implements OnModuleInit {
       await this.queue.subscribe(
         QUEUES.MC_SPOT,
         MC_QUEUE_CONCURRENCY[QUEUES.MC_SPOT] ?? 3,
-        (d: { kind: string } & SpotCompileJob) =>
-          d.kind === 'compile' ? this.spotCompileProcessor.process(d) : Promise.resolve(),
+        (d: { kind: string } & SpotCompileJob & SpotClipJob) => {
+          if (d.kind === 'compile') return this.spotCompileProcessor.process(d);
+          return d.kind === 'clip' ? this.spotClipProcessor.process(d) : Promise.resolve();
+        },
       );
       // Watchdog de steps órfãos (domain/mc-watchdog.ts): repõe jobs de steps
       // cujo job pg-boss morreu (ex.: retries queimados por recusa do guard).

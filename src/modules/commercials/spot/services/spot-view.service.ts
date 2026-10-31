@@ -9,7 +9,10 @@ import { SpotCompiled } from '../domain/spot-compiled';
 import { SpotDocument } from '../domain/spot-document';
 import { SPOT_GENERATE_ANOTHER_MAX } from '../domain/spot-limits';
 import { SpotStatus } from '../domain/spot-state-machine';
+import { candidateView, spokenNotes } from '../domain/spot-candidate-view';
+import { spotEngines } from '../domain/spot-engine-config';
 import { McSpot } from '../entities/mc-spot.entity';
+import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 
 export type SpotDocumentView = Omit<SpotDocument, 'art' | 'character' | 'coverage'> & {
@@ -127,7 +130,28 @@ export class SpotViewService {
     return this.spotView(spot, versions, null);
   }
 
+  /** Tomadas de todas as rodadas, por (rodada, tomada); notas do STT acompanham cada uma. */
+  private async candidatesView(version: McSpotVersion) {
+    const rows = await this.dataSource
+      .getRepository(McSpotCandidate)
+      .findBy({ versionId: version.id });
+    rows.sort((a, b) => a.round - b.round || a.idx - b.idx);
+    const urls = await this.assetUrls(rows.map((r) => r.assetId ?? ''));
+    const compiled = version.compiled as unknown as SpotCompiled | null;
+    const notes = spokenNotes(compiled?.warnings ?? []);
+    const engines = spotEngines();
+    return rows.map((row) =>
+      candidateView(
+        row,
+        urls.get(row.assetId ?? '') ?? null,
+        notes,
+        engines[row.engineKey].prompt.supported,
+      ),
+    );
+  }
+
   async versionView(version: McSpotVersion) {
+    const candidates = await this.candidatesView(version);
     return {
       version: version.version,
       status: version.status as SpotStatus,
@@ -139,13 +163,13 @@ export class SpotViewService {
         0,
         Math.min(SPOT_GENERATE_ANOTHER_MAX, SPOT_GENERATE_ANOTHER_MAX - (version.rounds - 1)),
       ),
-      candidates: [] as unknown[],
+      candidates,
       chosenCandidateId: version.chosenCandidateId,
       deliveredUrl: null as string | null,
       durationMs: null as number | null,
       ownCredits: version.ownCredits,
       accumulatedCredits: version.accumulatedCredits,
-      rerollRate: 0,
+      rerollRate: candidates.length ? version.vetoCount / candidates.length : 0,
       failure: failureView(version.failure),
       etaSeconds: null as number | null,
       createdAt: version.createdAt.toISOString(),

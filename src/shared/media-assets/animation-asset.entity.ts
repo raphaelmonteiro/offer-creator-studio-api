@@ -60,6 +60,8 @@ export type AnimationAssetKind =
   | 'spot_tts'
   /** Áudio emendado do roteiro do spot (linha do tempo mestre). O GC de comerciais não o recolhe. */
   | 'spot_audio'
+  /** Clipe do candidato do spot, como o fornecedor entregou (1.9; 1.10 conforma). O GC de comerciais não o recolhe. */
+  | 'spot_clip'
   /** Vídeo final do spot (1.13). O GC de comerciais não o recolhe. */
   | 'spot_final';
 

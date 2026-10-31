@@ -138,6 +138,27 @@ export class SpotLedgerService {
     return changed;
   }
 
+  /** Id da linha de uma chamada (reentrega/poll em outro job): `null` se nunca foi aberta. */
+  async callIdFor(
+    executionId: string,
+    kind: ProviderCallKind,
+    attempt: number,
+  ): Promise<string | null> {
+    const rows = (await this.dataSource.query(
+      `SELECT "id" FROM "mc_provider_calls" WHERE "executionId" = $1 AND "kind" = $2 AND "attempt" = $3`,
+      [executionId, kind, attempt],
+    )) as Array<{ id: string }>;
+    return rows[0]?.id ?? null;
+  }
+
+  /** Grava o id do job do fornecedor na linha ainda aberta (o poll e a conciliação o usam). */
+  async attachRequestId(id: string, providerRequestId: string): Promise<void> {
+    await this.dataSource.query(
+      `UPDATE "mc_provider_calls" SET "providerRequestId" = $2 WHERE "id" = $1 AND "result" = 'pending'`,
+      [id, providerRequestId],
+    );
+  }
+
   /**
    * US$ já registrado dos clipes e da inspeção da versão (real quando o fornecedor informou, senão
    * a estimativa): base da rede de segurança por versão (design 9.4 b).
