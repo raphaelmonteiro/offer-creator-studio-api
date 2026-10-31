@@ -3,7 +3,6 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { AnimationQueueService, QUEUES } from '../../../../shared/queue/animation-queue.service';
 import { assertSpotFormatEnabled, mcExpireForQueue } from '../../domain/mc-pipeline.config';
-import { spotEngines } from '../domain/spot-engine-config';
 import { SpotRuleError, spotErrorToHttp } from '../domain/spot-errors';
 import { SpotStatus } from '../domain/spot-state-machine';
 import { McSpot } from '../entities/mc-spot.entity';
@@ -72,8 +71,9 @@ export class SpotLifecycleService {
 
   /**
    * Tomadas da última rodada que podem sair de novo sem risco de cobrança dupla: `failed`, sem id
-   * de job. No fal, submit que pode ter saído (`meta.submitted`) nunca é reenviado; na Hedra o
-   * reenvio leva a mesma `Idempotency-Key`.
+   * de job, SEM envio registrado (`meta.submitted` falso) e sem linha `clip` no ledger. Envio que
+   * pode ter saído nunca é reenviado, em nenhum fornecedor: a Hedra só recebe um POST por tomada
+   * (a reentrega do job reusa a `Idempotency-Key` original) e a saída é cancelar.
    */
   private async resettable(
     version: McSpotVersion,
@@ -89,11 +89,20 @@ export class SpotLifecycleService {
         .getRepository(McSpotExecution)
         .findOneBy({ id: candidate.executionId });
       const sent = Boolean((execution?.meta as { submitted?: boolean } | null)?.submitted);
-      if (execution && (!sent || spotEngines()[candidate.engineKey].provider === 'hedra')) {
+      if (execution && !sent && !(await this.hasClipCall(candidate.id))) {
         out.push([candidate, execution]);
       }
     }
     return out;
+  }
+
+  /** Linha `clip` do ledger (exceto recusa antes do envio, custo 0): o envio pode ter saído. */
+  private async hasClipCall(candidateId: string): Promise<boolean> {
+    const rows = (await this.dataSource.query(
+      `SELECT 1 FROM "mc_provider_calls" WHERE "kind" = 'clip' AND "candidateId" = $1 AND "result" <> 'refused' LIMIT 1`,
+      [candidateId],
+    )) as unknown[];
+    return rows.length > 0;
   }
 
   private async requeue(

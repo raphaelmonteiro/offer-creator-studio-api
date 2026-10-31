@@ -4,13 +4,11 @@ import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 
 /**
- * `spot-<executionId>`: a mesma chave em toda reentrega da MESMA tentativa (a Hedra deduplica). Uma
- * tentativa nova (`retry` depois de falha sem cobrança) leva `-a<n>`: a resposta guardada da
- * tentativa anterior nunca é devolvida no lugar de um submit novo.
+ * `spot-<executionId>`: a mesma chave em toda reentrega, nunca uma chave nova (a Hedra deduplica o
+ * POST aceito cuja resposta se perdeu). O `retry` só reenfileira tomada sem envio registrado.
  */
-export function idempotencyKeyFor(execution: { id: string; attempt: number }): string {
-  const suffix = execution.attempt > 1 ? `-a${execution.attempt}` : '';
-  return `spot-${execution.id}${suffix}`.slice(0, 255);
+export function idempotencyKeyFor(execution: { id: string }): string {
+  return `spot-${execution.id}`.slice(0, 255);
 }
 
 /** Linha do asset `spot_clip` (fora do GC): o clipe conformado ao áudio, com a medida REAL da saída. */

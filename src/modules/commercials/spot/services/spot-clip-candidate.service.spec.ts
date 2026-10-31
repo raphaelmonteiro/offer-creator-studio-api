@@ -194,9 +194,9 @@ describe('SpotClipCandidateService', () => {
     expect(submit).toHaveBeenCalledTimes(1);
   });
 
-  it('chave de idempotência: igual em toda reentrega da mesma tentativa; tentativa nova leva sufixo', () => {
-    expect(idempotencyKeyFor({ id: 'e0', attempt: 1 })).toBe('spot-e0');
-    expect(idempotencyKeyFor({ id: 'e0', attempt: 3 })).toBe('spot-e0-a3');
+  it('chave de idempotência: sempre a mesma por execução, sem sufixo por tentativa', () => {
+    expect(idempotencyKeyFor({ id: 'e0' })).toBe('spot-e0');
+    expect(idempotencyKeyFor({ id: 'e0', attempt: 3 } as { id: string })).toBe('spot-e0');
   });
 
   it('Hedra: o mesmo cenário reenvia com a mesma chave (a Hedra deduplica)', async () => {

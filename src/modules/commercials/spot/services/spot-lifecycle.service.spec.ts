@@ -11,6 +11,7 @@ function setup(
     version?: Row;
     candidates?: Row[];
     executionMeta?: Row;
+    clipCalls?: number;
   } = {},
 ) {
   const spot = { id: 's1', userId: 'u1', revision: 9, currentVersionId: 'v1' };
@@ -57,6 +58,9 @@ function setup(
   const dataSource = {
     getRepository: (e: { name: string }) => repos.get(e.name),
     transaction: (fn: (m: unknown) => unknown) => fn(manager),
+    query: jest.fn(async () =>
+      Array.from({ length: opts.clipCalls ?? 0 }, () => ({ '?column?': 1 })),
+    ),
   };
   const moves: Row[] = [];
   const state = {
@@ -66,7 +70,7 @@ function setup(
     }),
   };
   const queue = { publish: jest.fn() };
-  const provider = { cancel: jest.fn(async () => true) };
+  const provider = { cancel: jest.fn(async () => true), submit: jest.fn() };
   const service = new SpotLifecycleService(
     dataSource as never,
     state as never,
@@ -74,7 +78,7 @@ function setup(
     { load: jest.fn(async () => ({ id: 's1' })) } as never,
     { resolve: jest.fn(() => provider) } as never,
   );
-  return { service, moves, queue, updates, provider, candidates };
+  return { service, moves, queue, updates, provider, candidates, dataSource };
 }
 
 const fail = (p: Promise<unknown>) =>
@@ -146,27 +150,44 @@ describe('SpotLifecycleService.retry', () => {
     expect(queue.publish).not.toHaveBeenCalled();
   });
 
-  it('fal com submit que pode ter saído: nunca reenvia (sem alvo); na Hedra o mesmo caso reenvia', async () => {
-    const fal = setup({
-      candidates: [
-        {
-          id: 'c0',
-          round: 0,
-          status: 'failed',
-          providerRequestId: null,
-          engineKey: 'omnihuman_v2',
-          executionId: 'e0',
-        },
-      ],
-      executionMeta: { submitted: true },
-    });
-    expect(await fail(fal.service.retry('u1', 's1', 9))).toEqual({
+  it.each([['omnihuman_v2'], ['hedra_c3']])(
+    'submit que pode ter saído (%s): nunca reenfileira nem reenvia, 422',
+    async (engineKey) => {
+      const { service, queue, provider } = setup({
+        candidates: [
+          {
+            id: 'c0',
+            round: 0,
+            status: 'failed',
+            providerRequestId: null,
+            engineKey,
+            executionId: 'e0',
+          },
+        ],
+        executionMeta: { submitted: true },
+      });
+      expect(await fail(service.retry('u1', 's1', 9))).toEqual({
+        status: 422,
+        code: 'SPOT_RETRY_NOT_AVAILABLE',
+      });
+      expect(queue.publish).not.toHaveBeenCalled();
+      expect(provider.submit).not.toHaveBeenCalled();
+    },
+  );
+
+  it('linha clip no ledger (envio registrado) sem marca no meta: 422, nada reenfileirado', async () => {
+    const { service, queue } = setup({ clipCalls: 1 });
+    expect(await fail(service.retry('u1', 's1', 9))).toEqual({
       status: 422,
       code: 'SPOT_RETRY_NOT_AVAILABLE',
     });
-    const hedra = setup({ executionMeta: { submitted: true } });
-    await hedra.service.retry('u1', 's1', 9);
-    expect(hedra.moves[0]).toMatchObject({ to: 'generating' });
+    expect(queue.publish).not.toHaveBeenCalled();
+  });
+
+  it('a consulta ao ledger ignora recusa antes do envio (result refused)', async () => {
+    const { service, dataSource } = setup();
+    await service.retry('u1', 's1', 9);
+    expect(dataSource.query).toHaveBeenCalledWith(expect.stringContaining(`<> 'refused'`), ['c0']);
   });
 
   it('falha da montagem (tomada escolhida, nenhuma a regravar): reenfileira a montagem', async () => {
