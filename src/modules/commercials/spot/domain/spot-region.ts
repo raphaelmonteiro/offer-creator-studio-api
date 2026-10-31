@@ -102,3 +102,26 @@ export function suggestRegion(
   ];
   return corners.find((corner) => validateRegion(corner, regions, art).length === 0) ?? null;
 }
+
+/** Tolerância da proporção e faixa de escala do `set_region` (design 11.3, D10). */
+export const SPOT_REGION_ASPECT_TOLERANCE = 0.08;
+export const SPOT_REGION_SCALE_RANGE = { min: 0.6, max: 1.6 } as const;
+
+/**
+ * A tomada escolhida só serve à região nova se a proporção fica (±8 %) e a escala fica entre
+ * 0,6× e 1,6×; senão é preciso gerar de novo. Pura; razões em pixels da arte.
+ */
+export function isRegionScaleCompatible(
+  original: SpotBox,
+  next: SpotBox,
+  art: { widthPx: number; heightPx: number },
+): boolean {
+  const ratio = (r: SpotBox) => (r.w * art.widthPx) / (r.h * art.heightPx);
+  const aspectDelta = Math.abs(ratio(next) / ratio(original) - 1);
+  const scale = next.w / original.w;
+  return (
+    aspectDelta <= SPOT_REGION_ASPECT_TOLERANCE &&
+    scale >= SPOT_REGION_SCALE_RANGE.min - EPS &&
+    scale <= SPOT_REGION_SCALE_RANGE.max + EPS
+  );
+}

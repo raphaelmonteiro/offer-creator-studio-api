@@ -8,10 +8,14 @@ describe('SpotController', () => {
     get: jest.fn().mockResolvedValue('spot'),
     getVersion: jest.fn().mockResolvedValue('versao'),
   };
+  const quote = { quote: jest.fn().mockResolvedValue('cotacao') };
+  const confirm = { confirm: jest.fn() };
   const controller = new SpotController(
     service as unknown as SpotService,
     {} as never,
     {} as never,
+    quote as never,
+    confirm as never,
   );
   const user = { id: 'u1' };
 
@@ -24,6 +28,20 @@ describe('SpotController', () => {
     expect(service.list).toHaveBeenCalledWith('u1', { page: 1 });
     expect(service.get).toHaveBeenCalledWith('u1', 'sid');
     expect(service.getVersion).toHaveBeenCalledWith('u1', 'sid', 2);
+  });
+
+  it('cotação delega com o usuário do token; confirm responde 202 e a repetição, 200', async () => {
+    await controller.quote(user, 'sid', { operation: 'produce' });
+    expect(quote.quote).toHaveBeenCalledWith('u1', 'sid', { operation: 'produce' });
+    const res = { status: jest.fn() };
+    confirm.confirm.mockResolvedValueOnce({ view: 'novo', replayed: false });
+    await expect(
+      controller.confirm(user, 'sid', { quoteId: 'q', expectedRevision: 2 }, res as never),
+    ).resolves.toBe('novo');
+    expect(res.status).not.toHaveBeenCalled();
+    confirm.confirm.mockResolvedValueOnce({ view: 'igual', replayed: true });
+    await controller.confirm(user, 'sid', { quoteId: 'q', expectedRevision: 2 }, res as never);
+    expect(res.status).toHaveBeenCalledWith(200);
   });
 
   it('as rotas estão sob JwtAuthGuard e McEnabledGuard', () => {

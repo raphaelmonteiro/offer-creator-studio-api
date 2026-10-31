@@ -14,7 +14,12 @@ import { CurrentUser } from '../../common/decorators/user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AdminCostsQueryDto } from './dto/admin-costs.dto';
 import { McEnabledGuard } from './mc-enabled.guard';
-import { McAdminCostsService } from './services/mc-admin-costs.service';
+import {
+  McAdminCostsService,
+  mcCostMonthRange,
+  mcCurrentCostMonth,
+} from './services/mc-admin-costs.service';
+import { SpotAdminCostsService } from './spot/services/spot-admin-costs.service';
 import { McWindowPriceService } from './services/mc-window-price.service';
 
 /**
@@ -32,6 +37,7 @@ export class CommercialsInsightsController {
   constructor(
     private readonly configService: ConfigService,
     private readonly costs: McAdminCostsService,
+    private readonly spotCosts: SpotAdminCostsService,
     private readonly windowPrice: McWindowPriceService,
   ) {}
 
@@ -58,7 +64,11 @@ export class CommercialsInsightsController {
     @Query() query: AdminCostsQueryDto,
   ) {
     this.assertAdminToken(adminToken);
-    return this.costs.monthlyCosts(query.month);
+    const range = mcCostMonthRange(query.month ?? mcCurrentCostMonth());
+    // resposta atual intacta + chave nova `spots` (design 9.6)
+    return Promise.all([this.costs.monthlyCosts(query.month), this.spotCosts.monthly(range)]).then(
+      ([base, spots]) => ({ ...base, spots }),
+    );
   }
 
   /**

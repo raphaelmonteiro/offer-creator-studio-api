@@ -23,7 +23,8 @@ export const SPOT_TRANSITIONS: Readonly<Record<SpotStatus, readonly SpotStatus[]
   compiling: ['compiled', 'needs_attention', 'canceled'],
   compiled: ['generating', 'draft', 'canceled'],
   generating: ['in_review', 'needs_attention', 'canceled'],
-  in_review: ['approved', 'rejected', 'needs_attention', 'canceled'],
+  // "gerar outro" também sai de `in_review` (design 7.5: o operador pede outra sem vetar)
+  in_review: ['approved', 'rejected', 'generating', 'needs_attention', 'canceled'],
   rejected: ['generating', 'canceled'],
   approved: ['assembling', 'needs_attention', 'canceled'],
   assembling: ['finalized', 'needs_attention', 'canceled'],

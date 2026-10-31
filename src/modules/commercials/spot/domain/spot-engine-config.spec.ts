@@ -79,7 +79,33 @@ describe('parseSpotConfig', () => {
       quoteTtlS: 1800,
       visionUsdPerCall: 0.003,
       ttsUsdPer1kChars: 0.08,
+      sttModel: 'scribe_v2',
+      sttUsdPerHour: 0.4,
+      sttEnabled: true,
+      balancePrecheck: true,
+      downloadHosts: [
+        '*.amazonaws.com',
+        '*.cloudfront.net',
+        '*.hedra.com',
+        '*.fal.media',
+        '*.fal.run',
+      ],
     });
+  });
+  it('STT, pré-cheque e hosts de download vêm de variável (valor inválido derruba)', () => {
+    const config = parseSpotConfig({
+      MC_SPOT_STT_MODEL: 'scribe_v9',
+      MC_SPOT_STT_ENABLED: 'false',
+      MC_SPOT_HEDRA_BALANCE_PRECHECK: 'false',
+      MC_SPOT_ENGINE_DOWNLOAD_HOSTS: 'a.com, *.B.com',
+    });
+    expect(config).toMatchObject({
+      sttModel: 'scribe_v9',
+      sttEnabled: false,
+      balancePrecheck: false,
+      downloadHosts: ['a.com', '*.b.com'],
+    });
+    expect(() => parseSpotConfig({ MC_SPOT_STT_ENABLED: 'talvez' })).toThrow(/MC_SPOT_STT_ENABLED/);
   });
   it('min >= max e número inválido derrubam', () => {
     expect(() => parseSpotConfig({ MC_SPOT_AUDIO_MIN_S: '30', MC_SPOT_AUDIO_MAX_S: '30' })).toThrow(

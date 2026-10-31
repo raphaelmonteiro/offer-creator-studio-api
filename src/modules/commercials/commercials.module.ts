@@ -88,6 +88,10 @@ import { SpotPrepareService } from './spot/services/spot-prepare.service';
 import { SpotStateService } from './spot/services/spot-state.service';
 import { SpotTtsService } from './spot/services/spot-tts.service';
 import { SpotHedraAdapter } from './spot/services/spot-hedra.adapter';
+import { SpotQuoteService } from './spot/services/spot-quote.service';
+import { SpotConfirmService } from './spot/services/spot-confirm.service';
+import { SpotAdminCostsService } from './spot/services/spot-admin-costs.service';
+import { SpotClipProviderResolver } from './spot/services/spot-clip-provider.resolver';
 import { SpotOmniHumanAdapter } from './spot/services/spot-omnihuman.adapter';
 import { McPiecesService } from './services/mc-pieces.service';
 import { McFromPieceService } from './services/mc-from-piece.service';
@@ -239,6 +243,10 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     // 1.4/1.5: motores de clipe do spot (Hedra econômico, OmniHuman 2.0 premium atrás da flag).
     SpotHedraAdapter,
     SpotOmniHumanAdapter,
+    SpotClipProviderResolver,
+    SpotQuoteService,
+    SpotConfirmService,
+    SpotAdminCostsService,
     // 1.20: imagens do personagem por MC_KIT_IMAGE_PROVIDER (gemini | fal | mock).
     GeminiCharacterImage,
     FalFlareCharacterImage,

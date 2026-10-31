@@ -19,9 +19,12 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { McEnabledGuard } from '../mc-enabled.guard';
 import { CreateSpotDto, ListSpotsQueryDto } from './dto/create-spot.dto';
 import { SpotRevisionDto } from './dto/spot-command.dto';
+import { SpotConfirmDto, SpotQuoteDto } from './dto/spot-operation.dto';
 import { UpdateSpotDraftDto, ValidateRegionDto } from './dto/update-spot-draft.dto';
 import { SpotDraftService } from './services/spot-draft.service';
 import { SpotCommandResult, SpotPrepareService } from './services/spot-prepare.service';
+import { SpotConfirmService } from './services/spot-confirm.service';
+import { SpotQuoteService } from './services/spot-quote.service';
 import { SpotService } from './services/spot.service';
 
 /**
@@ -37,6 +40,8 @@ export class SpotController {
     private readonly spots: SpotService,
     private readonly prepareService: SpotPrepareService,
     private readonly draftService: SpotDraftService,
+    private readonly quoteService: SpotQuoteService,
+    private readonly confirmService: SpotConfirmService,
   ) {}
 
   @Post()
@@ -119,6 +124,29 @@ export class SpotController {
       dto.expectedRevision,
     );
     return this.reply(res, result);
+  }
+
+  @Post(':id/operations/quote')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Spot: cotação em créditos de uma operação (não gasta nada)' })
+  quote(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SpotQuoteDto,
+  ) {
+    return this.quoteService.quote(user.id, id, dto);
+  }
+
+  @Post(':id/operations/confirm')
+  @HttpCode(202)
+  @ApiOperation({ summary: 'Spot: confirma a cotação (cobra os créditos cotados; idempotente)' })
+  async confirm(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SpotConfirmDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.reply(res, await this.confirmService.confirm(user.id, id, dto));
   }
 
   /** Repetição devolve o estado atual com 200; comando novo, 202 (design 7.3). */

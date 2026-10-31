@@ -1,0 +1,153 @@
+import { HttpException, HttpStatus } from '@nestjs/common';
+import { beatTtsText } from '../domain/spot-beats';
+import { SpotCompiled } from '../domain/spot-compiled';
+import {
+  buildOfferBeat,
+  SpotBeat,
+  SpotCatalogProduct,
+  SpotDocument,
+} from '../domain/spot-document';
+import { SpotRuleError } from '../domain/spot-errors';
+import { SpotOperationParams } from '../domain/spot-operation-params';
+import {
+  buildQuoteEstimate,
+  estimateScriptMs,
+  QuoteCostInput,
+  QuoteEstimate,
+  roundCost,
+} from '../domain/spot-quote';
+import { isRegionScaleCompatible } from '../domain/spot-region';
+import { assertRegionFree } from '../domain/spot-region-guard';
+import { freeTextBeat } from '../domain/spot-document.builder';
+
+/** Catálogo (injetado para o teste não precisar de banco): produto por id ou erro 422 já traduzido. */
+export type ProductLookup = (productId: string) => Promise<SpotCatalogProduct>;
+
+interface EstimateContext {
+  document: SpotDocument;
+  compiled: SpotCompiled;
+  params: SpotOperationParams;
+  products: ProductLookup;
+}
+
+const notFoundOffer = () =>
+  new HttpException(
+    { code: 'SPOT_OFFER_NOT_FOUND', message: 'Esta oferta não faz parte do vídeo.' },
+    HttpStatus.NOT_FOUND,
+  );
+
+/** Oferta nova de `update_offer`: re-lê o catálogo (ou o produto trocado) e recusa o que não mudou. */
+async function replacementOffer(
+  ctx: EstimateContext,
+  params: Extract<SpotOperationParams, { operation: 'update_offer' }>,
+): Promise<{ old: SpotBeat; next: SpotBeat }> {
+  const old = ctx.document.beats.find((b) => b.kind === 'offer' && b.id === params.offerBeatId);
+  if (!old || old.kind !== 'offer') throw notFoundOffer();
+  const product = await ctx.products(params.productId ?? old.productId);
+  const next = buildOfferBeat(old.id, product);
+  if (!next || next.kind !== 'offer') {
+    throw new SpotRuleError(
+      'SPOT_OFFER_PRICE_UNREADABLE',
+      'O preço deste produto não pôde ser lido do catálogo. Corrija o produto.',
+      { productId: product.id },
+    );
+  }
+  const same =
+    next.productId === old.productId &&
+    next.snapshot.name === old.snapshot.name &&
+    next.snapshot.price === old.snapshot.price &&
+    next.snapshot.imageUrl === old.snapshot.imageUrl;
+  if (same) {
+    throw new SpotRuleError(
+      'SPOT_OFFER_UNCHANGED',
+      'Esta oferta já está igual ao catálogo. Mude o produto antes de pedir de novo.',
+      { productId: product.id },
+    );
+  }
+  return { old, next };
+}
+
+function beatDurationMs(compiled: SpotCompiled, beatId: string): number | null {
+  return compiled.beats.find((b) => b.beatId === beatId)?.durationMs ?? null;
+}
+
+/** Texto novo de abertura/fechamento (guarda de preço) e a duração que ele ocupava antes. */
+function scriptEdits(
+  ctx: EstimateContext,
+  params: Extract<SpotOperationParams, { operation: 'edit_script' }>,
+): Array<{ oldDurationMs: number | null; newText: string }> {
+  const out: Array<{ oldDurationMs: number | null; newText: string }> = [];
+  for (const field of ['opening', 'closing'] as const) {
+    const beat = freeTextBeat(field, params[field]);
+    if (!beat || beat.kind === 'offer') continue;
+    const old = ctx.document.beats.find((b) => b.kind === field);
+    out.push({
+      oldDurationMs: old ? beatDurationMs(ctx.compiled, old.id) : null,
+      newText: beatTtsText(beat, ctx.document.character.lexicon),
+    });
+  }
+  return out;
+}
+
+/** Regiões do `set_region`: livre dos blocos cobertos e compatível com a tomada escolhida (D10). */
+function checkNewRegion(
+  ctx: EstimateContext,
+  params: Extract<SpotOperationParams, { operation: 'set_region' }>,
+): void {
+  const { document } = ctx;
+  assertRegionFree({
+    region: params.region,
+    coverage: document.coverage.regions,
+    art: document.art,
+    beats: document.beats,
+  });
+  if (!isRegionScaleCompatible(document.region, params.region, document.art)) {
+    throw new SpotRuleError(
+      'SPOT_REGION_ASPECT_CHANGED',
+      'Para mudar a forma da janela é preciso gerar de novo. Mantenha a proporção ao redimensionar.',
+      { original: document.region, requested: params.region },
+    );
+  }
+}
+
+/**
+ * Custo cotado de uma operação sobre a versão base (design 11.1): o que é refeito, em US$, vira
+ * créditos UMA vez. `update_offer` cobra TTS do beat + STT + o clipe NOVO (N=2), nunca "só o
+ * preço"; `set_region` só remonta (0 crédito). Recusas de regra são 422 antes de qualquer gasto.
+ */
+export async function estimateOperation(ctx: EstimateContext): Promise<QuoteEstimate> {
+  const { document, compiled, params } = ctx;
+  const base: Omit<QuoteCostInput, 'round'> = {
+    operation: params.operation,
+    tier: document.tier,
+    speechChars: 0,
+    sttAudioMs: compiled.totalMs,
+  };
+  if (params.operation === 'set_region') {
+    checkNewRegion(ctx, params);
+    return buildQuoteEstimate({ ...base, round: null });
+  }
+  assertRegionFree({
+    region: document.region,
+    coverage: document.coverage.regions,
+    art: document.art,
+    beats: document.beats,
+  });
+  let audioMs = compiled.totalMs;
+  let speechChars = 0;
+  if (params.operation === 'update_offer') {
+    const { old, next } = await replacementOffer(ctx, params);
+    const text = beatTtsText(next, document.character.lexicon);
+    speechChars = text.length;
+    audioMs = estimateScriptMs({
+      totalMs: compiled.totalMs,
+      edits: [{ oldDurationMs: beatDurationMs(compiled, old.id), newText: text }],
+    });
+  } else if (params.operation === 'edit_script') {
+    const edits = scriptEdits(ctx, params);
+    speechChars = edits.reduce((sum, e) => sum + e.newText.length, 0);
+    audioMs = estimateScriptMs({ totalMs: compiled.totalMs, edits });
+  }
+  const round = roundCost({ document, audioMs });
+  return buildQuoteEstimate({ ...base, round, speechChars, sttAudioMs: audioMs });
+}

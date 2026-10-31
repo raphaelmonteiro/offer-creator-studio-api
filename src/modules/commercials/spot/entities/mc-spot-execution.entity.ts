@@ -75,6 +75,10 @@ export class McSpotExecution {
   @Column({ type: 'uuid', nullable: true })
   resultAssetId: string | null;
 
+  /** Clipe: `{ uploads: { imageUrl, audioUrl }, quoteId }`; o submit reenviado leva o mesmo corpo. */
+  @Column({ type: 'jsonb', nullable: true })
+  meta: Record<string, unknown> | null;
+
   @Column({ type: 'timestamptz', default: () => 'now()' })
   queuedAt: Date;
 

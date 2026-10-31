@@ -13,6 +13,9 @@ export interface BeginExecution {
   kind: SpotExecutionKind;
   beatId?: string | null;
   inputHash: string;
+  round?: number | null;
+  candidateId?: string | null;
+  meta?: Record<string, unknown> | null;
   /** Nova execução mesmo que haja uma concluída com a mesma entrada (regerar a fala). */
   fresh?: boolean;
 }
@@ -51,6 +54,9 @@ export class SpotExecutionService {
         versionId: args.versionId,
         kind: args.kind,
         beatId: args.beatId ?? null,
+        round: args.round ?? null,
+        candidateId: args.candidateId ?? null,
+        meta: args.meta ?? null,
         inputHash: args.inputHash,
         status: 'running',
         attempt: previous.length + 1,
@@ -79,6 +85,28 @@ export class SpotExecutionService {
         errorMessage: patch.errorMessage ? patch.errorMessage.slice(0, 500) : null,
       },
     );
+  }
+
+  /** Execução já aberta (por exemplo, criada no `confirm`) → marca `running`; senão `null`. */
+  async resume(id: string): Promise<McSpotExecution | null> {
+    const repo = this.dataSource.getRepository(McSpotExecution);
+    const row = await repo.findOneBy({ id });
+    if (!row) return null;
+    row.status = row.status === 'queued' ? 'running' : row.status;
+    row.startedAt = row.startedAt ?? new Date();
+    return repo.save(row);
+  }
+
+  /** Grava o que a reentrega precisa reaproveitar (URLs de upload, id do job, estado). */
+  async patch(
+    id: string,
+    patch: {
+      status?: SpotExecutionStatus;
+      meta?: Record<string, unknown>;
+      providerRequestId?: string | null;
+    },
+  ): Promise<void> {
+    await this.dataSource.getRepository(McSpotExecution).update({ id }, patch as never);
   }
 
   /** Quantas vezes a fala deste texto foi gerada para o beat na versão (a 1ª + as regerações). */

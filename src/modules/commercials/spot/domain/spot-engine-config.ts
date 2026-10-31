@@ -141,6 +141,15 @@ export function spotEngines(env: Env = process.env): Record<SpotEngineKey, SpotE
   };
 }
 
+const DEFAULT_DOWNLOAD_HOSTS = '*.amazonaws.com,*.cloudfront.net,*.hedra.com,*.fal.media,*.fal.run';
+
+function parseHosts(raw: string | undefined): string[] {
+  return (raw?.trim() || DEFAULT_DOWNLOAD_HOSTS)
+    .split(',')
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 /** Faixa e tetos do produto (design 9.4 e 14). */
 export interface SpotConfig {
   audioMinS: number;
@@ -151,6 +160,16 @@ export interface SpotConfig {
   visionUsdPerCall: number;
   /** Estimativa do TTS no ledger (US$ por 1000 caracteres); a ElevenLabs não devolve US$ por chamada. */
   ttsUsdPer1kChars: number;
+  /** Modelo do STT da conferência do falado (`scribe_v2`); id por variável, nunca literal no código. */
+  sttModel: string;
+  /** Estimativa do STT no ledger (US$ por hora de áudio). */
+  sttUsdPerHour: number;
+  /** `false` pula a conferência do falado (aviso `SPOKEN_CHECK_SKIPPED`; só dev). */
+  sttEnabled: boolean;
+  /** `GET /balance` da Hedra antes de cada submit. */
+  balancePrecheck: boolean;
+  /** Allowlist do download do clipe (`*.dominio` ou host exato; só https). */
+  downloadHosts: string[];
 }
 
 /** Lê e valida as variáveis do `spot`; valor inválido derruba o boot com mensagem legível. */
@@ -176,6 +195,11 @@ export function parseSpotConfig(env: Env = process.env): SpotConfig {
     quoteTtlS: Math.floor(num('MC_SPOT_QUOTE_TTL_S', 1800, 1)),
     visionUsdPerCall: num('MC_SPOT_VISION_USD_PER_CALL', 0.003),
     ttsUsdPer1kChars: num('MC_SPOT_TTS_USD_PER_1K_CHARS', 0.08),
+    sttModel: env.MC_SPOT_STT_MODEL?.trim() || 'scribe_v2',
+    sttUsdPerHour: num('MC_SPOT_STT_USD_PER_HOUR', 0.4),
+    sttEnabled: parseFlag(env, 'MC_SPOT_STT_ENABLED', true),
+    balancePrecheck: parseFlag(env, 'MC_SPOT_HEDRA_BALANCE_PRECHECK', true),
+    downloadHosts: parseHosts(env.MC_SPOT_ENGINE_DOWNLOAD_HOSTS),
   };
 }
 

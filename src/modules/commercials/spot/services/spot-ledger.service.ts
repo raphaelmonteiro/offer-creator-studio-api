@@ -138,6 +138,21 @@ export class SpotLedgerService {
     return changed;
   }
 
+  /**
+   * US$ já registrado dos clipes e da inspeção da versão (real quando o fornecedor informou, senão
+   * a estimativa): base da rede de segurança por versão (design 9.4 b).
+   */
+  async versionSpentUsd(versionId: string, manager?: EntityManager): Promise<number> {
+    const run = manager ?? this.dataSource.manager;
+    const rows = (await run.query(
+      `SELECT COALESCE(SUM(COALESCE("actualUsd", "estimatedUsd")), 0)::text AS "usd"
+         FROM "mc_provider_calls"
+        WHERE "versionId" = $1 AND "kind" IN ('clip', 'vision') AND "result" <> 'refused'`,
+      [versionId],
+    )) as Array<{ usd: string }>;
+    return Number(rows[0]?.usd ?? 0);
+  }
+
   /** Evento por linha do spot; imagens do kit/Bíblia já geram o seu em `recordKitProviderCost`. */
   private async audit(run: EntityManager, input: RecordPaidCallInput, id: string): Promise<void> {
     const spotId = input.links?.spotId;
