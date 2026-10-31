@@ -1,3 +1,4 @@
+import { TerminalProviderError } from '../../../../shared/providers/provider-errors';
 import type { SpotEngineKey } from './spot-engines';
 
 /** Arquivo de entrada de um clipe (imagem de contexto ou áudio emendado). */
@@ -7,11 +8,19 @@ export interface SpotClipFile {
   mime: string;
 }
 
+/**
+ * URLs de entrada JÁ enviadas ao fornecedor (`upload`). A 1.9 persiste isto na execução: numa
+ * reentrega o `submit` leva o MESMO corpo com a mesma `Idempotency-Key` (R8 da revisão).
+ */
+export interface SpotClipUploads {
+  imageUrl: string;
+  audioUrl: string;
+}
+
 export interface SpotClipSubmitInput {
   /** `spot-<executionId>[-<candidato>]` (≤ 255): reenvio seguro quando o fornecedor aceita. */
   idempotencyKey: string;
-  image: SpotClipFile;
-  audio: SpotClipFile;
+  uploads: SpotClipUploads;
   /** Só enviado por motor com prompt (o planejador decide). */
   prompt: string | null;
   /** Razão suportada mais próxima da região; null = o motor escolhe pela imagem. */
@@ -40,14 +49,17 @@ export interface SpotClipResult {
   costSource: 'provider_reported' | 'billable_units' | 'tariff';
 }
 
-/** Clipe terminal sem vídeo (job falho): leva o custo, que pode ter sido cobrado. */
-export class SpotClipFailedError extends Error {
-  readonly code = 'provider_rejected';
+/**
+ * Clipe terminal sem vídeo (job falho): leva o custo, que pode ter sido cobrado. É um
+ * `TerminalProviderError` (`provider_rejected`): quem trata "terminal = não tentar de novo" (o padrão
+ * dos processors) nunca repete uma chamada paga por engano (R9 da revisão).
+ */
+export class SpotClipFailedError extends TerminalProviderError {
   constructor(
     message: string,
     readonly costUsd: number | null,
   ) {
-    super(message);
+    super(message, 'provider_rejected');
   }
 }
 
@@ -60,6 +72,8 @@ export interface SpotClipProvider {
   readonly engineKey: SpotEngineKey;
   /** Saldo em US$ para o pré-cheque (Hedra); null = motor sem consulta de saldo. */
   balanceUsd(): Promise<number | null>;
+  /** Sobe imagem e áudio (grátis). Separado do `submit` para a 1.9 persistir as URLs e reenviar o mesmo corpo. */
+  upload(files: { image: SpotClipFile; audio: SpotClipFile }): Promise<SpotClipUploads>;
   submit(input: SpotClipSubmitInput): Promise<SpotClipHandle>;
   status(handle: SpotClipHandle): Promise<SpotClipState>;
   result(handle: SpotClipHandle): Promise<SpotClipResult>;

@@ -18,6 +18,7 @@ import {
   SpotClipResult,
   SpotClipState,
   SpotClipSubmitInput,
+  SpotClipUploads,
 } from '../domain/spot-clip-provider';
 import { SpotEngineCapability } from '../domain/spot-engines';
 
@@ -54,14 +55,22 @@ export class SpotOmniHumanAdapter implements SpotClipProvider {
     return null;
   }
 
+  async upload(files: { image: SpotClipFile; audio: SpotClipFile }): Promise<SpotClipUploads> {
+    this.engine();
+    if (!this.config.get<string>('FAL_API_KEY')) {
+      throw new TerminalProviderError('FAL_API_KEY não configurada', PROVIDER_AUTH_CODE);
+    }
+    return { imageUrl: await this.fileUrl(files.image), audioUrl: await this.fileUrl(files.audio) };
+  }
+
   async submit(input: SpotClipSubmitInput): Promise<SpotClipHandle> {
     const engine = this.engine();
     if (!this.config.get<string>('FAL_API_KEY')) {
       throw new TerminalProviderError('FAL_API_KEY não configurada', PROVIDER_AUTH_CODE);
     }
     const body: Record<string, unknown> = {
-      image_url: await this.fileUrl(input.image),
-      audio_url: await this.fileUrl(input.audio),
+      image_url: input.uploads.imageUrl,
+      audio_url: input.uploads.audioUrl,
     };
     if (input.prompt) body.prompt = input.prompt;
     const submitted = await this.fal.submit(engine.model, body);

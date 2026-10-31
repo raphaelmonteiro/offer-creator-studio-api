@@ -4,15 +4,17 @@ import { TerminalProviderError } from '../../../../shared/providers/provider-err
 import { spotEngines } from '../domain/spot-engine-config';
 import {
   SpotClipFailedError,
+  SpotClipFile,
   SpotClipHandle,
   SpotClipProvider,
   SpotClipResult,
   SpotClipState,
   SpotClipSubmitInput,
+  SpotClipUploads,
 } from '../domain/spot-clip-provider';
 
 /**
- * Motor econômico: Hedra Character-3 (design 8.4). Sobe imagem e áudio (grátis), submete com
+ * Motor econômico: Hedra Character-3 (design 8.4). Sobe imagem e áudio (`upload`, grátis), submete com
  * `Idempotency-Key` e lê o `cost` real do job. Hedra não tem endpoint de cancelamento (`cancel`
  * devolve false): job abandonado é conciliado por `GET /jobs/{id}`.
  */
@@ -26,6 +28,13 @@ export class SpotHedraAdapter implements SpotClipProvider {
     return this.hedra.balanceUsd();
   }
 
+  async upload(files: { image: SpotClipFile; audio: SpotClipFile }): Promise<SpotClipUploads> {
+    return {
+      imageUrl: await this.hedra.uploadFile(files.image),
+      audioUrl: await this.hedra.uploadFile(files.audio),
+    };
+  }
+
   async submit(input: SpotClipSubmitInput): Promise<SpotClipHandle> {
     if (!input.prompt || !input.aspectRatio || !input.resolution) {
       throw new TerminalProviderError(
@@ -33,12 +42,10 @@ export class SpotHedraAdapter implements SpotClipProvider {
         'invalid_input',
       );
     }
-    const startImageUrl = await this.hedra.uploadFile(input.image);
-    const audioUrl = await this.hedra.uploadFile(input.audio);
     const { jobId } = await this.hedra.submit({
       model: spotEngines().hedra_c3.model,
-      startImageUrl,
-      audioUrl,
+      startImageUrl: input.uploads.imageUrl,
+      audioUrl: input.uploads.audioUrl,
       prompt: input.prompt,
       aspectRatio: input.aspectRatio,
       resolution: input.resolution,

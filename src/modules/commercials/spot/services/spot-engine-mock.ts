@@ -10,6 +10,7 @@ import {
   SpotClipResult,
   SpotClipState,
   SpotClipSubmitInput,
+  SpotClipUploads,
 } from '../domain/spot-clip-provider';
 import { SpotEngineKey } from '../domain/spot-engines';
 
@@ -59,6 +60,10 @@ export class SpotEngineMock implements SpotClipProvider {
 
   async balanceUsd(): Promise<number | null> {
     return this.balance;
+  }
+
+  async upload(): Promise<SpotClipUploads> {
+    return { imageUrl: 'mock://upload/image', audioUrl: 'mock://upload/audio' };
   }
 
   async submit(input: SpotClipSubmitInput): Promise<SpotClipHandle> {
