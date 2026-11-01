@@ -1,5 +1,5 @@
 import { SpotBeat, SpotCoverageRegion } from './spot-document';
-import { assertRegionFree } from './spot-region-guard';
+import { assertCharacterCovered, assertRegionFree } from './spot-region-guard';
 
 const art = { widthPx: 1080, heightPx: 1350 };
 const beats = [
@@ -55,5 +55,40 @@ describe('assertRegionFree — região ∩ cobertas = ∅ antes do submit (desig
     expect(attempt({ x: 0, y: 0, w: 0.1, h: 0.3 })).toThrow(
       expect.objectContaining({ details: expect.objectContaining({ reason: 'TOO_SMALL' }) }),
     );
+  });
+});
+
+describe('assertCharacterCovered — set_region em art_as_is (B7, QA-r3)', () => {
+  const initial = { x: 0, y: 0, w: 0.47, h: 0.34 };
+  const check =
+    (next: { x: number; y: number; w: number; h: number }, ctx = 'art_as_is') =>
+    () =>
+      assertCharacterCovered({ initial, next, contextSource: ctx as 'art_as_is' | 'composite' });
+
+  it('mantém ou cresce (cobrindo a região inicial): aceita', () => {
+    expect(check(initial)).not.toThrow();
+    expect(check({ x: 0, y: 0, w: 0.52, h: 0.376 })).not.toThrow();
+  });
+
+  it('encolhe: 422 CHARACTER_UNCOVERED com texto para leigo', () => {
+    expect(check({ x: 0, y: 0, w: 0.4, h: 0.29 })).toThrow(
+      expect.objectContaining({
+        code: 'SPOT_REGION_INVALID',
+        message: 'A janela precisa cobrir todo o personagem que já está na arte.',
+        details: expect.objectContaining({ reason: 'CHARACTER_UNCOVERED', blocks: [] }),
+      }),
+    );
+  });
+
+  it('desloca para fora da região inicial: 422 CHARACTER_UNCOVERED', () => {
+    expect(check({ x: 0.1, y: 0.05, w: 0.47, h: 0.34 })).toThrow(
+      expect.objectContaining({
+        details: expect.objectContaining({ reason: 'CHARACTER_UNCOVERED' }),
+      }),
+    );
+  });
+
+  it('composite (corpo desenhado por nós): sem a regra', () => {
+    expect(check({ x: 0.3, y: 0.3, w: 0.2, h: 0.1 }, 'composite')).not.toThrow();
   });
 });

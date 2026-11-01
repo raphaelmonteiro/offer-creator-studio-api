@@ -17,7 +17,7 @@ import {
   roundCost,
 } from '../domain/spot-quote';
 import { isRegionScaleCompatible } from '../domain/spot-region';
-import { assertRegionFree } from '../domain/spot-region-guard';
+import { assertCharacterCovered, assertRegionFree } from '../domain/spot-region-guard';
 import { freeTextBeat } from '../domain/spot-document.builder';
 import { updateOfferInDocument } from '../domain/spot-operations';
 
@@ -41,6 +41,8 @@ export function catalogLookup(products: { findOne(id: string): Promise<unknown> 
 
 export interface EstimateContext {
   document: SpotDocument;
+  /** Região da versão 1 (a que gerou o `start_image`); sem ela vale a região da versão base. */
+  initialRegion?: SpotDocument['region'];
   compiled: SpotCompiled;
   params: SpotOperationParams;
   products: ProductLookup;
@@ -109,12 +111,18 @@ function scriptEdits(
 export function checkNewRegion(
   document: SpotDocument,
   params: Extract<SpotOperationParams, { operation: 'set_region' }>,
+  initialRegion: SpotDocument['region'] = document.region,
 ): void {
   assertRegionFree({
     region: params.region,
     coverage: document.coverage.regions,
     art: document.art,
     beats: document.beats,
+  });
+  assertCharacterCovered({
+    initial: initialRegion,
+    next: params.region,
+    contextSource: document.contextSource,
   });
   if (!isRegionScaleCompatible(document.region, params.region, document.art)) {
     throw new SpotRuleError(
@@ -139,7 +147,7 @@ export async function estimateOperation(ctx: EstimateContext): Promise<QuoteEsti
     sttAudioMs: compiled.totalMs,
   };
   if (params.operation === 'set_region') {
-    checkNewRegion(document, params);
+    checkNewRegion(document, params, ctx.initialRegion);
     return buildQuoteEstimate({ ...base, round: null });
   }
   assertRegionFree({

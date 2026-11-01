@@ -1,6 +1,6 @@
 import { SpotRuleError } from './spot-errors';
 import { SpotBeat, SpotBox, SpotCoverageRegion, SpotDocument } from './spot-document';
-import { SpotRegionIssue, validateRegion } from './spot-region';
+import { regionContains, SpotRegionIssue, validateRegion } from './spot-region';
 
 const KIND_LABEL: Record<SpotCoverageRegion['kind'], string> = {
   price: 'o preço',
@@ -52,4 +52,23 @@ export function assertRegionFree(args: {
     .filter((c): c is SpotCoverageRegion => Boolean(c))
     .map((c) => ({ id: c.id, kind: c.kind, offerBeatId: c.offerBeatId }));
   throw new SpotRuleError('SPOT_REGION_INVALID', message, { reason: REASON[first.code], blocks });
+}
+
+/**
+ * `set_region` em arte `art_as_is` (a arte já traz o personagem): a região nova precisa conter a
+ * região inicial, a que gerou o `start_image` (B7 da QA-r3, design 11.3). Pode crescer ou manter;
+ * encolher ou deslocar para fora deixaria o personagem original visível ao redor da janela.
+ */
+export function assertCharacterCovered(args: {
+  initial: SpotBox;
+  next: SpotBox;
+  contextSource: SpotDocument['contextSource'];
+}): void {
+  if (args.contextSource !== 'art_as_is') return;
+  if (regionContains(args.next, args.initial)) return;
+  throw new SpotRuleError(
+    'SPOT_REGION_INVALID',
+    'A janela precisa cobrir todo o personagem que já está na arte.',
+    { reason: 'CHARACTER_UNCOVERED', blocks: [], initial: args.initial, requested: args.next },
+  );
 }

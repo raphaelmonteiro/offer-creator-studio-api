@@ -146,8 +146,19 @@ describe('SpotOperationsService.setRegion (D40)', () => {
     expect(saved).toHaveLength(0);
   });
 
+  it('art_as_is: janela menor que a inicial: 422 CHARACTER_UNCOVERED e nada é criado (B7)', async () => {
+    const { service, ctx, saved } = setup({
+      quoteParams: { region: { x: 0, y: 0.7, w: 0.4, h: 0.3 } },
+    });
+    expect(await fail(service.setRegion(ctx))).toMatchObject({
+      code: 'SPOT_REGION_INVALID',
+      reason: 'CHARACTER_UNCOVERED',
+    });
+    expect(saved).toHaveLength(0);
+  });
+
   it('proporção diferente: 422 SPOT_REGION_ASPECT_CHANGED', async () => {
-    const { service, ctx } = setup({ quoteParams: { region: { x: 0, y: 0.7, w: 0.5, h: 0.3 } } });
+    const { service, ctx } = setup({ quoteParams: { region: { x: 0, y: 0.5, w: 0.45, h: 0.5 } } });
     expect(await fail(service.setRegion(ctx))).toMatchObject({
       code: 'SPOT_REGION_ASPECT_CHANGED',
     });

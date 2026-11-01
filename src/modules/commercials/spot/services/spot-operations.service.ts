@@ -13,6 +13,7 @@ import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { McSpotQuote } from '../entities/mc-spot-quote.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { initialRegionOf } from './spot-lookup';
 import { claimQuote } from './spot-quote-claim';
 import { checkNewRegion } from './spot-quote-estimate';
 import { enqueueAssembly, invalidState } from './spot-review.service';
@@ -46,7 +47,11 @@ export class SpotOperationsService {
   async setRegion(ctx: OperationContext): Promise<boolean> {
     const params = parseOperationParams('set_region', ctx.quote.params);
     if (params.operation !== 'set_region') throw new Error('set_region: parâmetros inesperados');
-    checkNewRegion(ctx.document, params);
+    checkNewRegion(
+      ctx.document,
+      params,
+      await initialRegionOf(this.dataSource, ctx.version, ctx.document.region),
+    );
     const chosen = await this.chosenCandidate(ctx.version);
     const framing = reframe(chosen, ctx.document, params.region);
     if (!framing.ok) {

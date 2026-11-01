@@ -240,7 +240,7 @@ describe('SpotQuoteService', () => {
     const finalized = { status: 'finalized', rounds: 1, document: doc };
     const ok = await setup(finalized).service.quote('u1', 's1', {
       operation: 'set_region',
-      params: { region: { x: 0, y: 0.6, w: 0.5, h: 0.378 } },
+      params: { region: { x: 0, y: 0.622, w: 0.5, h: 0.378 } },
     });
     expect(ok.credits).toBe(0);
     expect(
@@ -259,5 +259,27 @@ describe('SpotQuoteService', () => {
         }),
       ),
     ).toBe('SPOT_REGION_ASPECT_CHANGED');
+  });
+
+  it('set_region em art_as_is: janela menor que a inicial 422 CHARACTER_UNCOVERED; maior aceita (B7)', async () => {
+    const finalized = { status: 'finalized', rounds: 1, document: spotDocFixture() };
+    const reason = (p: Promise<unknown>) =>
+      p.then(
+        () => null,
+        (e) => e.response?.details?.reason ?? e.details?.reason,
+      );
+    expect(
+      await reason(
+        setup(finalized).service.quote('u1', 's1', {
+          operation: 'set_region',
+          params: { region: { x: 0, y: 0.7, w: 0.4, h: 0.3 } },
+        }),
+      ),
+    ).toBe('CHARACTER_UNCOVERED');
+    const bigger = await setup(finalized).service.quote('u1', 's1', {
+      operation: 'set_region',
+      params: { region: { x: 0, y: 0.622, w: 0.5, h: 0.378 } },
+    });
+    expect(bigger.credits).toBe(0);
   });
 });

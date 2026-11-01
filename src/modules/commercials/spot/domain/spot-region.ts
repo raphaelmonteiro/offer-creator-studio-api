@@ -125,3 +125,16 @@ export function isRegionScaleCompatible(
     scale <= SPOT_REGION_SCALE_RANGE.max + EPS
   );
 }
+
+/** Tolerância de arredondamento (fração da arte) ao comparar regiões. */
+const CONTAIN_EPS = 0.002;
+
+/** A região `outer` contém inteira a região `inner` (frações da arte; B7 da QA-r3). */
+export function regionContains(outer: SpotBox, inner: SpotBox): boolean {
+  return (
+    outer.x <= inner.x + CONTAIN_EPS &&
+    outer.y <= inner.y + CONTAIN_EPS &&
+    outer.x + outer.w >= inner.x + inner.w - CONTAIN_EPS &&
+    outer.y + outer.h >= inner.y + inner.h - CONTAIN_EPS
+  );
+}

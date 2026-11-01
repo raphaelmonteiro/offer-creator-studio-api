@@ -20,7 +20,7 @@ import { SpotQuoteDto } from '../dto/spot-operation.dto';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotQuote } from '../entities/mc-spot-quote.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
-import { currentVersionOf, findOwnedSpot } from './spot-lookup';
+import { currentVersionOf, findOwnedSpot, initialRegionOf } from './spot-lookup';
 import { SpotLedgerService } from './spot-ledger.service';
 import { catalogLookup, estimateOperation } from './spot-quote-estimate';
 
@@ -115,6 +115,10 @@ export class SpotQuoteService {
     if (params.operation === 'generate_another') assertGenerateAnotherCap(version.rounds);
     const estimate = await estimateOperation({
       document,
+      initialRegion:
+        params.operation === 'set_region'
+          ? await initialRegionOf(this.dataSource, version, document.region)
+          : undefined,
       compiled,
       params,
       products: catalogLookup(this.products),
