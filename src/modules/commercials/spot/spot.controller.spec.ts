@@ -15,6 +15,7 @@ describe('SpotController', () => {
     choose: jest.fn(),
   };
   const lifecycle = { retry: jest.fn(), cancel: jest.fn() };
+  const coverage = { detect: jest.fn().mockResolvedValue({ regions: [], model: 'mock' }) };
   const controller = new SpotController(
     service as unknown as SpotService,
     {} as never,
@@ -23,6 +24,7 @@ describe('SpotController', () => {
     confirm as never,
     review as never,
     lifecycle as never,
+    coverage as never,
   );
   const user = { id: 'u1' };
 
@@ -77,6 +79,14 @@ describe('SpotController', () => {
     expect(lifecycle.retry).toHaveBeenCalledWith('u1', 'sid', 3);
     lifecycle.cancel.mockResolvedValueOnce({ view: 'c', replayed: false });
     await expect(controller.cancel(user, 'sid', { expectedRevision: 3 })).resolves.toBe('c');
+  });
+
+  it('coverage/detect delega com o usuário do token', async () => {
+    await expect(controller.detectCoverage(user, 'sid')).resolves.toEqual({
+      regions: [],
+      model: 'mock',
+    });
+    expect(coverage.detect).toHaveBeenCalledWith('u1', 'sid');
   });
 
   it('as rotas estão sob JwtAuthGuard e McEnabledGuard', () => {

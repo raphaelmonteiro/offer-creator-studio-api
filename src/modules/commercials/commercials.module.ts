@@ -105,6 +105,7 @@ import { SpotReviewService } from './spot/services/spot-review.service';
 import { SpotIngestService } from './spot/services/spot-ingest.service';
 import { SpotInspectionService } from './spot/services/spot-inspection.service';
 import { SpotClipInputsService } from './spot/services/spot-clip-inputs.service';
+import { SpotCoverageDetectService } from './spot/services/spot-coverage-detect.service';
 import { SpotTextVisionService } from './spot/services/spot-text-vision.service';
 import { SpotQuoteService } from './spot/services/spot-quote.service';
 import { SpotConfirmService } from './spot/services/spot-confirm.service';
@@ -278,6 +279,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotInspectionService,
     SpotClipInputsService,
     SpotTextVisionService,
+    SpotCoverageDetectService,
     ElevenLabsSttProvider,
     SpotSpokenCheckService,
     SpotQuoteService,

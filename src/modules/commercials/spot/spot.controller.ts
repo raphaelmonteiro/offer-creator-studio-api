@@ -23,6 +23,7 @@ import { SpotRevisionDto } from './dto/spot-command.dto';
 import { SpotConfirmDto, SpotQuoteDto } from './dto/spot-operation.dto';
 import { SpotChooseDto, SpotVetoesDto } from './dto/spot-review.dto';
 import { UpdateSpotDraftDto, ValidateRegionDto } from './dto/update-spot-draft.dto';
+import { SpotCoverageDetectService } from './services/spot-coverage-detect.service';
 import { SpotDraftService } from './services/spot-draft.service';
 import { SpotCommandResult, SpotPrepareService } from './services/spot-prepare.service';
 import { SpotConfirmService } from './services/spot-confirm.service';
@@ -48,6 +49,7 @@ export class SpotController {
     private readonly confirmService: SpotConfirmService,
     private readonly reviewService: SpotReviewService,
     private readonly lifecycleService: SpotLifecycleService,
+    private readonly coverageDetect: SpotCoverageDetectService,
   ) {}
 
   @Post()
@@ -88,6 +90,15 @@ export class SpotController {
     @Body() dto: UpdateSpotDraftDto,
   ) {
     return this.draftService.update(user.id, id, dto);
+  }
+
+  @Post(':id/coverage/detect')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Spot: sugere as regiões de texto/preço/foto/logo da arte (visão; não grava)',
+  })
+  detectCoverage(@CurrentUser() user: { id: string }, @Param('id', ParseUUIDPipe) id: string) {
+    return this.coverageDetect.detect(user.id, id);
   }
 
   @Post(':id/region/validate')
