@@ -7,7 +7,10 @@ import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { McSpotExecution } from '../entities/mc-spot-execution.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { ClipContext, SpotClipCandidateService } from './spot-clip-candidate.service';
+import { setSubmitted } from './spot-clip-asset';
 import { roundFailure } from './spot-clip-round-meta';
+import { SpotExecutionService } from './spot-execution.service';
+import { findResettableTakes } from './spot-resettable';
 import { spotFailureFrom } from './spot-failure';
 import { SpotLedgerService } from './spot-ledger.service';
 import { SpotRefundService } from './spot-refund.service';
@@ -27,6 +30,7 @@ export class SpotRoundFinisher {
     private readonly refunds: SpotRefundService,
     private readonly ledger: SpotLedgerService,
     private readonly candidates: SpotClipCandidateService,
+    private readonly executions: SpotExecutionService,
   ) {}
 
   async finish(version: McSpotVersion, round: number): Promise<void> {
@@ -39,6 +43,11 @@ export class SpotRoundFinisher {
     const failure = ready ? null : roundFailure(rows);
     const base = { spotId: version.spotId, versionId: version.id };
     const unspent = ready ? null : await this.refundArgs(version.id, rows);
+    // D49: informativo; o `retry` revalida no servidor com a mesma regra (`findResettableTakes`)
+    if (failure) {
+      const resettable = await findResettableTakes(this.dataSource, version.id, round);
+      Object.assign(failure, { retryAvailable: resettable.length > 0 });
+    }
     // R54: o estorno vai na mesma transação do fechamento; um `retry` não corre entre os dois
     await this.dataSource.transaction(async (manager) => {
       await this.state.move(manager, {
@@ -69,22 +78,16 @@ export class SpotRoundFinisher {
 
   /**
    * Tomada que o job desistiu de enviar/acompanhar: a linha do ledger fecha (`refused`, custo 0,
-   * quando o estúdio nunca aceitou o envio; `failed`, custo desconhecido, quando pode ter saído, inclusive 5xx/timeout ambíguo esgotado, que marca `submitted=true`) e
+   * quando o estúdio nunca aceitou o envio; `failed`, custo desconhecido, quando pode ter saído,
+   * inclusive 5xx/timeout ambíguo esgotado, que marca `submitted=true`) e
    * a tomada falha com o motivo do catálogo.
    */
-  private async markSubmitted(ctx: ClipContext): Promise<void> {
-    ctx.execution.meta = { ...ctx.execution.meta, submitted: true };
-    await this.dataSource
-      .getRepository(McSpotExecution)
-      .update({ id: ctx.execution.id }, { meta: ctx.execution.meta });
-  }
-
   async abortCandidate(ctx: ClipContext, err: unknown): Promise<void> {
     const callId = await this.ledger.callIdFor(ctx.execution.id, 'clip', ctx.execution.attempt);
     if (callId) {
       const ambiguous = err instanceof TransientProviderError;
       // D48: 5xx/timeout ambíguo esgotado = sem prova de que nada foi cobrado (failed, sem estorno nem retry)
-      if (ambiguous) await this.markSubmitted(ctx);
+      if (ambiguous) await setSubmitted(this.executions, ctx, true);
       const submitted = (ctx.execution.meta as { submitted?: boolean } | null)?.submitted;
       const neverAccepted = !ctx.candidate.providerRequestId && !submitted;
       await this.ledger.settlePaidCall(callId, {

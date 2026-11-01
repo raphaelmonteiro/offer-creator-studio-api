@@ -92,7 +92,12 @@ describe('SpotViewService', () => {
       code: 'quota',
       message: 'Indisponível',
       action: 'tentar_mais_tarde',
+      retryAvailable: true,
     });
+    const closed = await s.versionView(
+      version({ failure: { code: 'provider_transient', message: 'x', retryAvailable: false } }),
+    );
+    expect(closed.failure).toMatchObject({ retryAvailable: false });
     expect(JSON.stringify(failed)).not.toMatch(/usd/i);
   });
 

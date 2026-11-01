@@ -52,7 +52,7 @@ describe('SpotClipService — rodada de clipes', () => {
     expect(cand.submit).toHaveBeenCalledTimes(1);
     expect(cand.failCandidate).toHaveBeenCalledTimes(2);
     expect(moves[0]).toMatchObject({ from: 'generating', to: 'needs_attention' });
-    expect(moves[0].patch.failure).toMatchObject({ code: 'quota' });
+    expect(moves[0].patch.failure).toMatchObject({ code: 'quota', retryAvailable: true });
   });
 
   it('prontas mas nenhuma escolhível (enquadramento reprovado nas duas): a rodada fecha em rejected', async () => {
@@ -128,12 +128,14 @@ describe('SpotClipService — rodada de clipes', () => {
   });
 
   it('D48 Hedra: 4 execuções só com 5xx ambíguo fecham `failed` com submitted=true (sem refused, sem retry)', async () => {
-    const { service, cand, ledger, executions } = setup({ uploads: true });
+    const { service, cand, ledger, executions, moves } = setup({ uploads: true });
     cand.submit.mockImplementation(async (ctx: any) => {
       ctx.execution.meta = { ...ctx.execution.meta, submitted: true };
       throw new TransientProviderError('HTTP 503');
     });
     await service.runRound({ ...job, attempt: 4 });
+    // D49: nenhuma tomada reenfileirável → o `retry` responderia 422
+    expect(moves[0].patch.failure).toMatchObject({ retryAvailable: false });
     expect(ledger.settlePaidCall).toHaveBeenCalledWith(
       'call',
       expect.objectContaining({ result: 'failed', failureCode: 'provider_transient' }),

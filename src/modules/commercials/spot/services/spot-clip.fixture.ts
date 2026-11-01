@@ -80,6 +80,7 @@ export function setup(
   const dataSource = {
     getRepository: (e: { name: string }) => repos.get(e.name),
     transaction: (fn: (m: unknown) => unknown) => fn({}),
+    query: jest.fn(async (): Promise<unknown[]> => []),
   };
   const provider = { upload: jest.fn(async () => ({ imageUrl: 'i', audioUrl: 'a' })) };
   const cand = {
@@ -133,6 +134,7 @@ export function setup(
     refunds as never,
     ledger as never,
     cand as never,
+    executionsSvc as never,
   );
   const service = new SpotClipService(
     dataSource as never,

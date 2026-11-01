@@ -14,6 +14,7 @@ import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
 import { currentVersionOf, findOwnedSpot } from './spot-lookup';
 import { SpotCommandResult } from './spot-prepare.service';
 import { enqueueAssembly, invalidState } from './spot-review.service';
+import { findResettableTakes } from './spot-resettable';
 import { SpotStateService } from './spot-state.service';
 import { SpotViewService } from './spot-view.service';
 
@@ -70,40 +71,8 @@ export class SpotLifecycleService {
     return version.chosenCandidateId ? 'assemble' : null;
   }
 
-  /**
-   * Tomadas da última rodada que podem sair de novo sem risco de cobrança dupla: `failed`, sem id
-   * de job, SEM envio registrado (`meta.submitted` falso) e sem linha `clip` no ledger. Envio que
-   * pode ter saído nunca é reenviado, em nenhum fornecedor: a Hedra só recebe um POST por tomada
-   * (a reentrega do job reusa a `Idempotency-Key` original) e a saída é cancelar.
-   */
-  private async resettable(
-    version: McSpotVersion,
-  ): Promise<Array<[McSpotCandidate, McSpotExecution]>> {
-    const round = Math.max(0, version.rounds - 1);
-    const candidates = await this.dataSource
-      .getRepository(McSpotCandidate)
-      .findBy({ versionId: version.id, round, status: 'failed' });
-    const out: Array<[McSpotCandidate, McSpotExecution]> = [];
-    for (const candidate of candidates) {
-      if (candidate.providerRequestId || !candidate.executionId) continue;
-      const execution = await this.dataSource
-        .getRepository(McSpotExecution)
-        .findOneBy({ id: candidate.executionId });
-      const sent = Boolean((execution?.meta as { submitted?: boolean } | null)?.submitted);
-      if (execution && !sent && !(await this.hasClipCall(candidate.id))) {
-        out.push([candidate, execution]);
-      }
-    }
-    return out;
-  }
-
-  /** Linha `clip` do ledger (exceto recusa antes do envio, custo 0): o envio pode ter saído. */
-  private async hasClipCall(candidateId: string): Promise<boolean> {
-    const rows = (await this.dataSource.query(
-      `SELECT 1 FROM "mc_provider_calls" WHERE "kind" = 'clip' AND "candidateId" = $1 AND "result" <> 'refused' LIMIT 1`,
-      [candidateId],
-    )) as unknown[];
-    return rows.length > 0;
+  private resettable(version: McSpotVersion): Promise<Array<[McSpotCandidate, McSpotExecution]>> {
+    return findResettableTakes(this.dataSource, version.id, Math.max(0, version.rounds - 1));
   }
 
   private async requeue(

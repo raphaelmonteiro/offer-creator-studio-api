@@ -74,3 +74,16 @@ export function clipAssetRow(args: {
     },
   };
 }
+
+/** Único escritor de `meta.submitted` (D48): `true` = o envio pode ter saído; `false` = provado que não. */
+export async function setSubmitted(
+  executions: { patch(id: string, p: { meta: Record<string, unknown> }): Promise<void> },
+  ctx: { execution: { id: string; meta: unknown } },
+  value: boolean,
+): Promise<void> {
+  ctx.execution.meta = {
+    ...(ctx.execution.meta as Record<string, unknown> | null),
+    submitted: value,
+  };
+  await executions.patch(ctx.execution.id, { meta: ctx.execution.meta as Record<string, unknown> });
+}

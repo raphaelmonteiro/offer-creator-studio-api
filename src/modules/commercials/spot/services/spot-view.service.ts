@@ -43,8 +43,16 @@ export type SpotDocumentView = Omit<SpotDocument, 'art' | 'character' | 'coverag
   };
 };
 
+/** `retryAvailable` (D49) é gravado no fechamento da rodada; falha sem ele (fala, montagem) é repetível. */
 const failureView = (failure: McSpotVersion['failure']) =>
-  failure ? { code: failure.code, message: failure.message, action: failure.action ?? null } : null;
+  failure
+    ? {
+        code: failure.code,
+        message: failure.message,
+        action: failure.action ?? null,
+        retryAvailable: failure.retryAvailable ?? true,
+      }
+    : null;
 
 /**
  * Mapeia entidades do spot para as respostas da seção 7.2 do design: documento sem ids de asset

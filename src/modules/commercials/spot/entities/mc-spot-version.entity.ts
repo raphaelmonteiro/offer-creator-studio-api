@@ -59,7 +59,13 @@ export class McSpotVersion {
   compileHash: string | null;
 
   @Column({ type: 'jsonb', nullable: true })
-  failure: { code: string; message: string; action?: string; at?: string } | null;
+  failure: {
+    code: string;
+    message: string;
+    action?: string;
+    at?: string;
+    retryAvailable?: boolean;
+  } | null;
 
   /** Rodadas já PAGAS (0..3). */
   @Column({ type: 'int', default: 0 })

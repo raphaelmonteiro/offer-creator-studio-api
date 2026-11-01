@@ -19,7 +19,7 @@ import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { McSpotExecution } from '../entities/mc-spot-execution.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { ClipContext, SpotClipCandidateService } from './spot-clip-candidate.service';
-import { isIdempotentProvider, submitRefusedForSure } from './spot-clip-asset';
+import { isIdempotentProvider, setSubmitted, submitRefusedForSure } from './spot-clip-asset';
 import { scheduleNextClipPoll } from './spot-clip-poll';
 import { SpotClipInputsService } from './spot-clip-inputs.service';
 import {
@@ -251,18 +251,13 @@ export class SpotClipService {
         await this.finisher.abortCandidate(ctx, lost);
         return null;
       }
-      await this.markNotSubmitted(ctx);
+      await setSubmitted(this.executions, ctx, false);
       throw err;
     }
     if (!(err instanceof TerminalProviderError)) throw err;
-    if (submitRefusedForSure(err)) await this.markNotSubmitted(ctx);
+    if (submitRefusedForSure(err)) await setSubmitted(this.executions, ctx, false);
     await this.candidates.failCandidate(ctx, err);
     return ALERTING.has(err.code) ? err : null;
-  }
-
-  private async markNotSubmitted(ctx: ClipContext): Promise<void> {
-    ctx.execution.meta = { ...ctx.execution.meta, submitted: false };
-    await this.executions.patch(ctx.execution.id, { meta: ctx.execution.meta });
   }
 
   /** Poll de quem está gerando; sobrando em andamento, re-enfileira com atraso; senão fecha a rodada. */
