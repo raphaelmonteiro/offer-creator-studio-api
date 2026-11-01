@@ -155,13 +155,14 @@ export function suggestCharacterWindow(
  * do personagem com folga de 4 % por lado (degrada até o mínimo); proporção da região inicial (D10, ±8 %),
  * escala 0,6–1,6×, lados até 0,65 e livre dos blocos cobertos; `null` quando não couber.
  */
-export function suggestSameAspectWindow(
-  initial: SpotBox,
-  box: SpotBox | null | undefined,
-  coverage: SpotCoverageRegion[],
-  art: { widthPx: number; heightPx: number },
-  min = SPOT_CHARACTER_MIN_MARGIN,
-): SpotBox | null {
+export function suggestSameAspectWindow(args: {
+  initial: SpotBox;
+  box?: SpotBox | null;
+  coverage: SpotCoverageRegion[];
+  art: { widthPx: number; heightPx: number };
+  min?: number;
+}): SpotBox | null {
+  const { initial, box, coverage, art, min = SPOT_CHARACTER_MIN_MARGIN } = args;
   const kFrac = initial.h / initial.w; // h = kFrac·w, em frações da arte (mesma proporção em pixels)
   const req = box ? requiredMargins(box, min) : null;
   const none: Sides = { l: 0, t: 0, r: 0, b: 0 };
@@ -229,13 +230,13 @@ function uncoveredDetails(args: CharacterCoveredArgs, need: SpotBox): Record<str
   const suggested = args.art
     ? {
         suggested: args.keepAspectOf
-          ? suggestSameAspectWindow(
-              args.keepAspectOf,
-              args.suggestBox,
-              args.coverage ?? [],
-              args.art,
-              args.margin,
-            )
+          ? suggestSameAspectWindow({
+              initial: args.keepAspectOf,
+              box: args.suggestBox,
+              coverage: args.coverage ?? [],
+              art: args.art,
+              min: args.margin,
+            })
           : suggestCharacterWindow(need, args.coverage ?? [], args.art, args.margin),
       }
     : {};
@@ -300,7 +301,7 @@ export function assertInitialWindowCoversCharacter(
 
 /**
  * `set_region` em `art_as_is` (D52): a janela nova contém a região inicial. O 422 traz `suggested`
- * (D53), calculado contra a região inicial ∪ a caixa do personagem, quando existir.
+ * (D53), que contém a região inicial exata e, quando existir, a caixa do personagem com folga (D54).
  */
 export function assertWindowCoversInitial(
   document: SpotDocument,
