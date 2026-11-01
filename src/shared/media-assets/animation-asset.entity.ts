@@ -93,7 +93,7 @@ export class AnimationAsset {
   name: string;
 
   @Column({ type: 'varchar', length: 20 })
-  origin: 'ai_generated' | 'imported' | 'export' | 'frozen_frame';
+  origin: 'ai_generated' | 'imported' | 'export' | 'frozen_frame' | 'code_generated';
 
   @Column({ nullable: true })
   sourceTaskId: string | null;

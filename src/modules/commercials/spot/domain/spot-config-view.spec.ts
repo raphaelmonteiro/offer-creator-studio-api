@@ -25,6 +25,23 @@ describe('spotConfigView (GET config)', () => {
     ).toBe(true);
   });
 
+  it('generatedArt: formatos, limites e disponibilidade do renderizador', () => {
+    const expected = {
+      formats: ['4:5', '9:16'],
+      defaultFormat: '4:5',
+      nameMax: 60,
+      unitMax: 20,
+    };
+    expect(spotConfigView({ MC_FORMATS: 'spot' })?.generatedArt).toEqual({
+      available: false,
+      ...expected,
+    });
+    expect(spotConfigView({ MC_FORMATS: 'spot' }, true)?.generatedArt).toEqual({
+      available: true,
+      ...expected,
+    });
+  });
+
   it('não vaza US$', () => {
     expect(JSON.stringify(spotConfigView({ MC_FORMATS: 'spot' }))).not.toMatch(/usd|ceiling/i);
   });

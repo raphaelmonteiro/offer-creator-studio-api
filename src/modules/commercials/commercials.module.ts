@@ -61,6 +61,11 @@ import { FalFlareCharacterImage } from './services/fal-flare-character-image';
 import { GeminiCharacterImage } from './services/gemini-character-image';
 import { ProductsModule } from '../products/products.module';
 import { SpotController } from './spot/spot.controller';
+import { GeneratedArtController } from './spot/generated-art.controller';
+import { SpotGalleryItemsService } from './spot/services/spot-gallery-items.service';
+import { SpotPieceArtService } from './spot/services/spot-piece-art.service';
+import { SpotPieceRenderer } from './spot/services/spot-piece-renderer';
+import { SharpSpotPieceRenderer } from './spot/services/spot-piece-sharp.renderer';
 import { BibleController } from './spot/bible.controller';
 import { SpotBibleService } from './spot/services/spot-bible.service';
 import { SpotBibleMasterViewService } from './spot/services/spot-bible-master-view.service';
@@ -187,6 +192,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     McPieceProjectController,
     // spot-ator-unico (1.6): criação e leitura do spot.
     SpotController,
+    GeneratedArtController,
     // spot-ator-unico (1.19): Bíblia do Personagem v0.
     BibleController,
   ],
@@ -257,6 +263,9 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotAssemblyService,
     SpotService,
     SpotViewService,
+    SpotGalleryItemsService,
+    SpotPieceArtService,
+    { provide: SpotPieceRenderer, useClass: SharpSpotPieceRenderer },
     SpotBibleService,
     SpotBibleMasterViewService,
     SpotBibleViewService,

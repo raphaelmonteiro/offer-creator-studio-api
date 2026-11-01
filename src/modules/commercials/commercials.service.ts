@@ -34,6 +34,7 @@ import {
   McStepStatus,
 } from './domain/mc-state-machines';
 import { SpotConfigView, spotConfigView } from './spot/domain/spot-config-view';
+import { spotPieceFontAvailable } from './spot/services/spot-piece-sharp.renderer';
 import { assertAspectSupportedForFormat } from './domain/mc-composition.config';
 import {
   assertFormatEnabled,
@@ -320,7 +321,7 @@ export class CommercialsService {
       render: heartbeat?.render?.formats ?? null,
       characterCutout: { enabled: isCharacterCutoutEnabled(env) },
       talkContinuous: talkContinuousConfig(env),
-      spot: spotConfigView(env),
+      spot: spotConfigView(env, isSpotFormatEnabled(env) && (await spotPieceFontAvailable())),
     };
   }
 

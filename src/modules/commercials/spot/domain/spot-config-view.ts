@@ -3,6 +3,8 @@ import { parseSpotConfig, spotEngines } from './spot-engine-config';
 import { SPOT_GENERATE_ANOTHER_MAX } from './spot-limits';
 import { SPOT_CANDIDATES_PER_ROUND } from './spot-planner';
 import { SPOT_PRESETS } from './spot-document';
+import { SPOT_PIECE_FORMATS, SpotPieceFormat } from './spot-piece-layout';
+import { SPOT_PIECE_NAME_MAX, SPOT_PIECE_UNIT_MAX } from './spot-piece-descriptor';
 import { SPOT_REGION_LIMITS } from './spot-region';
 
 export interface SpotConfigView {
@@ -19,6 +21,14 @@ export interface SpotConfigView {
   regionLimits: { minSide: number; maxSide: number };
   /** Preparar o roteiro (TTS + conferência) custa até isto, em créditos. */
   prepareEstimateCredits: number;
+  /** "Montar a peça agora" (spot-grade-gerada, design 10): `available` = autoverificação de fonte/`sharp`. */
+  generatedArt: {
+    available: boolean;
+    formats: readonly SpotPieceFormat[];
+    defaultFormat: SpotPieceFormat;
+    nameMax: number;
+    unitMax: number;
+  };
 }
 
 /**
@@ -26,7 +36,10 @@ export interface SpotConfigView {
  * O premium só aparece disponível com `MC_SPOT_PREMIUM_ENABLED`; `full_frame` só onde o motor
  * tem `fundoPreservado`. Nenhum US$ sai daqui.
  */
-export function spotConfigView(env: NodeJS.ProcessEnv = process.env): SpotConfigView | null {
+export function spotConfigView(
+  env: NodeJS.ProcessEnv = process.env,
+  generatedArtAvailable = false,
+): SpotConfigView | null {
   if (!isSpotFormatEnabled(env)) return null;
   const config = parseSpotConfig(env);
   const engines = spotEngines(env);
@@ -50,5 +63,12 @@ export function spotConfigView(env: NodeJS.ProcessEnv = process.env): SpotConfig
     ],
     regionLimits: { ...SPOT_REGION_LIMITS },
     prepareEstimateCredits: 1,
+    generatedArt: {
+      available: generatedArtAvailable,
+      formats: SPOT_PIECE_FORMATS,
+      defaultFormat: '4:5',
+      nameMax: SPOT_PIECE_NAME_MAX,
+      unitMax: SPOT_PIECE_UNIT_MAX,
+    },
   };
 }

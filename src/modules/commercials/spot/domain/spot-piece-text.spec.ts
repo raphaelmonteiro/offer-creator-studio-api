@@ -1,0 +1,78 @@
+import {
+  escapeXml,
+  fitName,
+  inkFor,
+  priceLabel,
+  SPOT_PRICE_MIN_FONT_PX,
+  textWidthEm,
+} from './spot-piece-text';
+
+describe('spot-piece-text', () => {
+  it('escapeXml protege o SVG', () => {
+    expect(escapeXml(`Tom & Jerry <b> "x" 'y'`)).toBe(
+      'Tom &amp; Jerry &lt;b&gt; &quot;x&quot; &apos;y&apos;',
+    );
+  });
+
+  it('inkFor: fundo claro → tinta escura; fundo escuro → tinta clara', () => {
+    expect(inkFor('#FFFFFF').ink).toBe('#111111');
+    expect(inkFor('#1F4E79').ink).toBe('#FFFFFF');
+    expect(inkFor('#FFD400').ink).toBe('#111111');
+  });
+
+  it('textWidthEm é determinístico e cresce com o texto', () => {
+    expect(textWidthEm('Arroz')).toBe(textWidthEm('Arroz'));
+    expect(textWidthEm('Arroz Tio João')).toBeGreaterThan(textWidthEm('Arroz'));
+  });
+
+  describe('fitName', () => {
+    it('nome curto cabe em 1 linha com fonte grande', () => {
+      const fitted = fitName('Arroz', 460, 100);
+      expect(fitted.lines).toEqual(['Arroz']);
+      expect(fitted.fontPx).toBeGreaterThan(30);
+    });
+
+    it('nome longo quebra em até 2 linhas dentro da largura', () => {
+      const fitted = fitName('Arroz Branco Tipo 1 Tio João Pacote 5kg', 300, 90);
+      expect(fitted.lines.length).toBeLessThanOrEqual(2);
+      for (const line of fitted.lines) {
+        expect(textWidthEm(line) * fitted.fontPx).toBeLessThanOrEqual(300 + 1);
+      }
+    });
+
+    it('nome gigante vira reticências no tamanho mínimo, sem estourar a caixa', () => {
+      const name = 'Superlongonomedeprodutoquenuncacabe '.repeat(6).trim();
+      const fitted = fitName(name, 250, 60);
+      expect(fitted.fontPx).toBe(18);
+      expect(fitted.lines.length).toBeLessThanOrEqual(2);
+      expect(fitted.lines.join('')).toContain('…');
+      for (const line of fitted.lines) {
+        expect(textWidthEm(line) * fitted.fontPx).toBeLessThanOrEqual(250 + 1);
+      }
+    });
+
+    it('é determinístico', () => {
+      expect(fitName('Leite Integral 1L', 280, 70)).toEqual(fitName('Leite Integral 1L', 280, 70));
+    });
+  });
+
+  describe('priceLabel', () => {
+    it('preço >= 40 px, com R$ e sem unidade', () => {
+      const label = priceLabel('24,90', null, 460, 120);
+      expect(label.main).toBe('R$ 24,90');
+      expect(label.unit).toBeNull();
+      expect(label.mainPx).toBeGreaterThanOrEqual(SPOT_PRICE_MIN_FONT_PX);
+    });
+
+    it('unidade vira sufixo menor "/ kg" (sem duplicar a barra)', () => {
+      const a = priceLabel('24,90', 'kg', 460, 120);
+      expect(a.unit).toBe('/ kg');
+      expect(a.unitPx).toBeLessThan(a.mainPx);
+      expect(priceLabel('24,90', '/ kg', 460, 120).unit).toBe('/ kg');
+    });
+
+    it('pior caso (4 dígitos, célula estreita) mantém 40 px', () => {
+      expect(priceLabel('1234,90', null, 268, 52).mainPx).toBe(40);
+    });
+  });
+});
