@@ -8,7 +8,6 @@ import {
   GeminiImageProvider,
 } from '../../../../shared/providers/gemini-image.provider';
 import { McStorageService } from '../../services/mc-storage.service';
-import { failureSettle } from '../../services/mc-kit-image-ledger';
 import {
   CoverageRegionSuggestion,
   parseCoverageDetect,
@@ -16,10 +15,10 @@ import {
   SPOT_COVERAGE_DETECT_PROMPT,
 } from '../domain/spot-coverage-detect';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
-import { parseSpotConfig } from '../domain/spot-engine-config';
 import { SPOT_EDITABLE_STATUSES } from '../domain/spot-state-machine';
 import { SpotLedgerService } from './spot-ledger.service';
 import { currentVersionOf, findOwnedSpot } from './spot-lookup';
+import { isSpotVisionMock, trackSpotVisionCall } from './spot-vision-call';
 
 /** Teto da detecção inteira: o operador espera no request (design 15.1). */
 const DETECT_TIMEOUT_MS = 45_000;
@@ -31,7 +30,9 @@ export interface CoverageDetectResult {
   error?: string;
 }
 
-const isMock = () => (process.env.MC_KIT_PROVIDER || 'mock') === 'mock';
+/** Texto de `error` (R55): nunca a mensagem do fornecedor, que fica só no log. */
+const UNAVAILABLE_MESSAGE =
+  'A sugestão automática não está disponível agora. Marque as regiões à mão.';
 
 /** `MC_SPOT_COVERAGE_MOCK=ok|error` (só com provedor falso): `error` simula visão fora do ar. */
 export function coverageMock(env: NodeJS.ProcessEnv = process.env): 'ok' | 'error' {
@@ -69,14 +70,13 @@ export class SpotCoverageDetectService {
         details: { status: version.status, allowed: SPOT_EDITABLE_STATUSES },
       });
     }
-    const model = isMock() ? 'mock' : GEMINI_VISION_MODEL;
+    const model = isSpotVisionMock() ? 'mock' : GEMINI_VISION_MODEL;
     const document = migrateSpotDocument(version.document);
     if (document.art.kind !== 'upload') {
       return { regions: [], model, error: 'A cobertura desta arte já vem do layout.' };
     }
-    if (isMock()) {
-      if (coverageMock() === 'error')
-        return { regions: [], model, error: 'visão indisponível (mock)' };
+    if (isSpotVisionMock()) {
+      if (coverageMock() === 'error') return { regions: [], model, error: UNAVAILABLE_MESSAGE };
       return { regions: SPOT_COVERAGE_DETECT_MOCK.map((r) => ({ ...r })), model };
     }
     return this.detectWithVision({
@@ -93,51 +93,30 @@ export class SpotCoverageDetectService {
     versionId: string;
     assetId: string;
   }): Promise<CoverageDetectResult> {
-    const usd = parseSpotConfig().visionUsdPerCall;
-    let callId: string | null = null;
-    let timer: NodeJS.Timeout | undefined;
     try {
       const image = await this.readArt(args.assetId);
-      callId = await this.ledger.recordPaidCall({
+      const text = await trackSpotVisionCall(this.gemini, this.ledger, {
         userId: args.userId,
-        kind: 'vision',
-        provider: 'gemini',
-        model: GEMINI_VISION_MODEL,
-        estimatedUsd: usd,
-        meta: { purpose: 'coverage_detect' },
+        purpose: 'coverage_detect',
         links: { spotId: args.spotId, versionId: args.versionId },
+        prompt: SPOT_COVERAGE_DETECT_PROMPT,
+        images: [image],
+        deadlineMs: DETECT_TIMEOUT_MS,
       });
-      const deadline = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('a detecção excedeu 45 s')), DETECT_TIMEOUT_MS);
-      });
-      const text = await Promise.race([
-        this.gemini.describeImages({
-          prompt: SPOT_COVERAGE_DETECT_PROMPT,
-          images: [image],
-          mimeType: 'image/png',
-        }),
-        deadline,
-      ]);
       const regions = parseCoverageDetect(text);
-      await this.ledger.settlePaidCall(callId, {
-        result: 'ok',
-        actualUsd: usd,
-        costSource: 'tariff',
-      });
       if (!regions) return this.failed('resposta não interpretável');
       return { regions, model: GEMINI_VISION_MODEL };
     } catch (err) {
-      const message = ((err as Error)?.message ?? 'erro desconhecido').slice(0, 200);
-      this.logger.warn(`Detecção de cobertura indisponível (${message}).`);
-      if (callId) await this.ledger.settlePaidCall(callId, failureSettle(err));
-      return this.failed(message);
-    } finally {
-      if (timer) clearTimeout(timer);
+      this.logger.warn(
+        `Detecção de cobertura indisponível (${((err as Error)?.message ?? 'erro desconhecido').slice(0, 200)}).`,
+      );
+      return this.failed();
     }
   }
 
-  private failed(error: string): CoverageDetectResult {
-    return { regions: [], model: GEMINI_VISION_MODEL, error };
+  private failed(reason?: string): CoverageDetectResult {
+    if (reason) this.logger.warn(`Detecção de cobertura sem regiões (${reason}).`);
+    return { regions: [], model: GEMINI_VISION_MODEL, error: UNAVAILABLE_MESSAGE };
   }
 
   private async readArt(assetId: string): Promise<Buffer> {

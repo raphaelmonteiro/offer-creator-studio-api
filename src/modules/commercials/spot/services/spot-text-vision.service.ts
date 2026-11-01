@@ -1,10 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import {
-  GEMINI_VISION_MODEL,
-  GeminiImageProvider,
-} from '../../../../shared/providers/gemini-image.provider';
-import { failureSettle } from '../../services/mc-kit-image-ledger';
-import { parseSpotConfig } from '../domain/spot-engine-config';
+import { GeminiImageProvider } from '../../../../shared/providers/gemini-image.provider';
 import { SpotRuleError } from '../domain/spot-errors';
 import {
   parseTextVision,
@@ -12,8 +7,7 @@ import {
   TextVisionResult,
 } from '../domain/spot-text-vision';
 import { SpotLedgerService } from './spot-ledger.service';
-
-const isMock = () => (process.env.MC_KIT_PROVIDER || 'mock') === 'mock';
+import { isSpotVisionMock, trackSpotVisionCall } from './spot-vision-call';
 
 /** `MC_SPOT_MODEL_FACING_MOCK=ok|text` (só com provedor falso). */
 export function modelFacingMock(env: NodeJS.ProcessEnv = process.env): 'ok' | 'text' {
@@ -45,35 +39,21 @@ export class SpotTextVisionService {
     userId: string;
     links: { spotId: string; versionId: string };
   }): Promise<true | null> {
-    if (isMock()) return this.fromResult(this.mockResult());
-    const config = parseSpotConfig();
-    const callId = await this.ledger.recordPaidCall({
-      userId: args.userId,
-      kind: 'vision',
-      provider: 'gemini',
-      model: GEMINI_VISION_MODEL,
-      estimatedUsd: config.visionUsdPerCall,
-      meta: { purpose: 'model_facing_text' },
-      links: args.links,
-    });
+    if (isSpotVisionMock()) return this.fromResult(this.mockResult());
     let parsed: TextVisionResult | null;
     try {
-      const text = await this.gemini.describeImages({
+      const text = await trackSpotVisionCall(this.gemini, this.ledger, {
+        userId: args.userId,
+        purpose: 'model_facing_text',
+        links: args.links,
         prompt: SPOT_TEXT_VISION_PROMPT,
         images: [args.image],
-        mimeType: 'image/png',
       });
       parsed = parseTextVision(text);
     } catch (err) {
       this.logger.warn(`Conferência de texto indisponível: ${(err as Error).message}`);
-      await this.ledger.settlePaidCall(callId, failureSettle(err));
       return null;
     }
-    await this.ledger.settlePaidCall(callId, {
-      result: 'ok',
-      actualUsd: config.visionUsdPerCall,
-      costSource: 'tariff',
-    });
     return this.fromResult(parsed);
   }
 

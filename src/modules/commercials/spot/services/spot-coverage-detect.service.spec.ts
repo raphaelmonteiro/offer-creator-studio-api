@@ -135,7 +135,11 @@ describe('SpotCoverageDetectService', () => {
     const { service, gemini, ledger } = await setup();
     gemini.describeImages.mockRejectedValueOnce(new Error('quota'));
     const down = await service.detect('u', 's');
-    expect(down).toMatchObject({ regions: [], error: 'quota' });
+    expect(down).toMatchObject({
+      regions: [],
+      error: expect.stringMatching(/Marque as regiões à mão/),
+    });
+    expect(down.error).not.toMatch(/quota|HTTP/i);
     expect(ledger.settlePaidCall).toHaveBeenCalledWith(
       'call',
       expect.objectContaining({ result: expect.not.stringMatching(/^ok$/) }),
