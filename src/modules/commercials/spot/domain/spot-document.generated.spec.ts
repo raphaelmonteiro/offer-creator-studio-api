@@ -4,6 +4,7 @@ import { applyDraftPatch } from './spot-draft';
 import { layoutOfDescriptor, pieceCoverageBoxes } from './spot-piece-coverage';
 import { SpotPieceDescriptor } from './spot-piece-descriptor';
 import { validateRegion } from './spot-region';
+import { assertInitialWindowCoversCharacter } from './spot-region-guard';
 
 const UUID = '11111111-1111-4111-8111-111111111111';
 const piece = (count: number, format: '4:5' | '9:16' = '4:5'): SpotPieceDescriptor => ({
@@ -125,5 +126,15 @@ describe('applyDraftPatch — peça montada', () => {
     expect(() => applyDraftPatch(doc(), { region: { x: 0.1, y: 0.1, w: 0.4, h: 0.3 } }, 6)).toThrow(
       expect.objectContaining({ code: 'SPOT_REGION_INVALID' }),
     );
+  });
+});
+
+describe('região da peça montada (D52/D53/D54 não se aplicam)', () => {
+  it('sem caixa do personagem e sem CHARACTER_UNCOVERED, qualquer janela livre vale', () => {
+    const doc = buildSpotDocument(input(2));
+    expect(doc.coverage.characterBox).toBeUndefined();
+    const elsewhere = { x: 0.52, y: 0.62, w: 0.4, h: 0.3 };
+    expect(() => assertInitialWindowCoversCharacter(doc, elsewhere)).not.toThrow();
+    expect(validateRegion(elsewhere, doc.coverage.regions, doc.art)).toEqual([]);
   });
 });

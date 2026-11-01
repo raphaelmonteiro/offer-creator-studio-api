@@ -11,6 +11,7 @@ import { SpotDocument } from '../domain/spot-document';
 import { medianBorderColor } from '../domain/spot-model-facing';
 import { describeBackground, sideOppositeRegion } from '../domain/spot-presets';
 import { SpotEngineCapability } from '../domain/spot-engines';
+import { SpotCharacterCutoutService } from './spot-character-cutout.service';
 import { SpotModelFacingService } from './spot-model-facing.service';
 import { SpotTextVisionService } from './spot-text-vision.service';
 
@@ -46,6 +47,7 @@ export class SpotClipInputsService {
     private readonly storage: McStorageService,
     private readonly modelFacing: SpotModelFacingService,
     private readonly vision: SpotTextVisionService,
+    private readonly cutout: SpotCharacterCutoutService,
   ) {}
 
   async build(args: {
@@ -63,6 +65,10 @@ export class SpotClipInputsService {
       art,
       document,
       aspectRatios: args.engine.aspectRatios,
+      characterCutout:
+        document.contextSource === 'composite'
+          ? await this.cutout.build(document.character.masterViewAssetId)
+          : undefined,
     });
     const checkedByVision =
       document.mode === 'full_frame'

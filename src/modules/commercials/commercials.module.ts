@@ -63,6 +63,7 @@ import { ProductsModule } from '../products/products.module';
 import { SpotController } from './spot/spot.controller';
 import { GeneratedArtController } from './spot/generated-art.controller';
 import { SpotGalleryItemsService } from './spot/services/spot-gallery-items.service';
+import { SpotCharacterCutoutService } from './spot/services/spot-character-cutout.service';
 import { SpotCreateSourceService } from './spot/services/spot-create-source.service';
 import { SpotPieceArtService } from './spot/services/spot-piece-art.service';
 import { SpotPieceRenderer } from './spot/services/spot-piece-renderer';
@@ -293,6 +294,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotRefundService,
     SpotInspectionService,
     SpotClipInputsService,
+    SpotCharacterCutoutService,
     SpotTextVisionService,
     SpotCoverageDetectService,
     ElevenLabsSttProvider,
