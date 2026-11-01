@@ -47,12 +47,34 @@ export interface SpotCompiled {
  * cobertura) e a versão do compilador. Mesmo hash = nada a refazer (prepare idempotente).
  */
 export function computeCompileHash(document: SpotDocument): string {
+  return computeContentHash({
+    compilerVersion: SPOT_COMPILER_VERSION,
+    document: hashableDocument(document) as unknown as Record<string, unknown>,
+  });
+}
+
+/**
+ * Compatibilidade v1→v2: documento sem peça montada nem oferta digitada hasheia na forma v1
+ * (`schemaVersion: 1`, beats do catálogo sem `source`), então o `compileHash` gravado antes da
+ * migração continua valendo e o `prepare` de um spot antigo segue idempotente (sem TTS novo).
+ */
+function hashableDocument(document: SpotDocument): Record<string, unknown> {
   // `coverage.characterBox` é metadado de detecção gravado sem subir a revisão (D53), não insumo
   // do roteiro: fora do hash, o `prepare` repetido segue idempotente depois da detecção.
   const coverage = { ...document.coverage };
   delete coverage.characterBox;
-  return computeContentHash({
-    compilerVersion: SPOT_COMPILER_VERSION,
-    document: { ...document, coverage } as unknown as Record<string, unknown>,
-  });
+  const plain = { ...document, coverage } as unknown as Record<string, unknown>;
+  const legacy =
+    document.art.kind !== 'generated' &&
+    document.beats.every((b) => b.kind !== 'offer' || b.source === 'catalog');
+  if (!legacy) return plain;
+  return {
+    ...plain,
+    schemaVersion: 1,
+    beats: document.beats.map((b) => {
+      if (b.kind !== 'offer') return b;
+      const { source: _source, ...rest } = b;
+      return rest;
+    }),
+  };
 }

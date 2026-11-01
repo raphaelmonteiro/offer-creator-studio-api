@@ -4,8 +4,21 @@ type RawDocument = Record<string, unknown> & { schemaVersion?: number };
 /** Passo `vN → vN+1` (função pura). */
 export type SpotDocumentMigration = (doc: RawDocument) => RawDocument;
 
-/** Registro por versão de ORIGEM. Hoje só existe a v1: o próximo schema acrescenta `1: (doc) => ...`. */
-export const SPOT_DOCUMENT_MIGRATIONS: Readonly<Record<number, SpotDocumentMigration>> = {};
+/** v1 → v2: todo beat de oferta ganha o discriminante `source: 'catalog'`; o resto não muda (sem mutar a entrada). */
+const migrateV1ToV2: SpotDocumentMigration = (doc) => {
+  const beats = Array.isArray(doc.beats) ? (doc.beats as Array<Record<string, unknown>>) : [];
+  return {
+    ...doc,
+    beats: beats.map((beat) =>
+      beat.kind === 'offer' && beat.source === undefined ? { ...beat, source: 'catalog' } : beat,
+    ),
+  };
+};
+
+/** Registro por versão de ORIGEM: o próximo schema acrescenta `2: (doc) => ...`. */
+export const SPOT_DOCUMENT_MIGRATIONS: Readonly<Record<number, SpotDocumentMigration>> = {
+  1: migrateV1ToV2,
+};
 
 /**
  * Migração explícita do documento (design 3, decisão 6): chamada em TODA leitura do

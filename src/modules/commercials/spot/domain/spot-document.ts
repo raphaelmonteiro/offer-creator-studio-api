@@ -4,7 +4,7 @@ import type { McVoiceDeliveryOverride } from '../../domain/mc-voice-delivery';
 import { offerSpokenText } from './spot-beats';
 
 /** Versão atual do documento do spot (`mc_spot_versions.schemaVersion`). Migração: `spot-document.migrations.ts`. */
-export const SPOT_DOCUMENT_SCHEMA_VERSION = 1;
+export const SPOT_DOCUMENT_SCHEMA_VERSION = 2;
 
 export const SPOT_PRESETS = ['apresenta', 'aponta', 'comemora'] as const;
 export type SpotPreset = (typeof SPOT_PRESETS)[number];
@@ -46,21 +46,45 @@ export interface SpotOfferSnapshot {
   imageUrl: string | null;
 }
 
-export type SpotBeat =
-  | { id: string; kind: 'opening' | 'closing'; text: string }
-  | {
-      id: string;
-      kind: 'offer';
-      productId: string;
-      snapshot: SpotOfferSnapshot;
-      /** Derivado do catálogo (`nome, preço por extenso`); NÃO editável. */
-      spoken: string;
-    };
+export interface SpotCatalogOfferBeat {
+  id: string;
+  kind: 'offer';
+  source: 'catalog';
+  productId: string;
+  snapshot: SpotOfferSnapshot;
+  /** Derivado do catálogo (`nome, preço por extenso`); NÃO editável. */
+  spoken: string;
+}
+
+/** Item da galeria com nome/preço digitados (peça montada ou arte enviada); `spoken` derivado, unidade nunca falada. */
+export interface SpotTypedOfferBeat {
+  id: string;
+  kind: 'offer';
+  source: 'typed';
+  productId: null;
+  galleryImageId: string;
+  snapshot: SpotOfferSnapshot;
+  spoken: string;
+}
+
+export type SpotOfferBeat = SpotCatalogOfferBeat | SpotTypedOfferBeat;
+
+export type SpotBeat = { id: string; kind: 'opening' | 'closing'; text: string } | SpotOfferBeat;
+
+/** O que é preciso para REGERAR a arte montada (D58); nome/preço/foto vivem nos beats. */
+export interface SpotPieceRef {
+  layoutVersion: 1;
+  background: { type: 'solid'; color: string };
+  format: '4:5' | '9:16';
+  client: { id: string; name: string; logoUrl: string } | null;
+  /** Ids dos beats de oferta, na ordem da grade. */
+  itemBeatIds: string[];
+}
 
 export interface SpotDocument {
-  schemaVersion: 1;
+  schemaVersion: 2;
   art: {
-    kind: 'upload' | 'chroma';
+    kind: 'upload' | 'chroma' | 'generated';
     assetId: string;
     sourceArt: {
       kind: McSourceArtKind;
@@ -72,6 +96,8 @@ export interface SpotDocument {
     heightPx: number;
     aspectRatio: McAspectRatio;
     hash: string;
+    /** Só quando `kind === 'generated'`. */
+    piece?: SpotPieceRef;
   };
   character: {
     kitId: string;
@@ -127,13 +153,17 @@ export function catalogPrice(value: unknown): string | null {
 }
 
 /** Beat de oferta pelo catálogo: o texto falado é derivado e não editável. */
-export function buildOfferBeat(id: string, product: SpotCatalogProduct): SpotBeat | null {
+export function buildOfferBeat(
+  id: string,
+  product: SpotCatalogProduct,
+): SpotCatalogOfferBeat | null {
   const price = catalogPrice(product.price);
   if (!price) return null;
   const original = product.originalPrice == null ? null : catalogPrice(product.originalPrice);
   return {
     id,
     kind: 'offer',
+    source: 'catalog',
     productId: product.id,
     snapshot: {
       name: product.name,

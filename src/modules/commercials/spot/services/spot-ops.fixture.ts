@@ -3,7 +3,7 @@
 export const OFFER_ID = '11111111-1111-4111-8111-111111111111';
 
 export const spotDocFixture = (over: Record<string, unknown> = {}) => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   art: {
     kind: 'upload',
     assetId: 'art-1',
@@ -34,6 +34,7 @@ export const spotDocFixture = (over: Record<string, unknown> = {}) => ({
     {
       id: OFFER_ID,
       kind: 'offer',
+      source: 'catalog',
       productId: 'p1',
       snapshot: { name: 'Arroz', price: '24,90', originalPrice: null, unit: null, imageUrl: null },
       spoken: 'x',

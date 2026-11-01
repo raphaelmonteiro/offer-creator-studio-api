@@ -37,7 +37,7 @@ const base = (over: Partial<BuildSpotDocumentInput> = {}): BuildSpotDocumentInpu
 describe('buildSpotDocument', () => {
   it('beat de oferta vem do catálogo (preço 24,90 por extenso) e abertura/fechamento ficam nas pontas', () => {
     const doc = buildSpotDocument(base({ opening: 'Olá, vizinho!', closing: 'Até domingo!' }));
-    expect(doc.schemaVersion).toBe(1);
+    expect(doc.schemaVersion).toBe(2);
     expect(doc.beats.map((b) => b.kind)).toEqual(['opening', 'offer', 'offer', 'closing']);
     const offer = doc.beats[1];
     expect(offer).toMatchObject({

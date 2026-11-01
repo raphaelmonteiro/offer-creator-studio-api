@@ -18,6 +18,7 @@ const card = {
 const next = (price: string): SpotBeat => ({
   id: OFFER_ID,
   kind: 'offer',
+  source: 'catalog',
   productId: 'p1',
   snapshot: { name: 'Arroz', price, originalPrice: null, unit: null, imageUrl: null },
   spoken: 'x',

@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { EntityManager } from 'typeorm';
-import { SpotDocument } from '../domain/spot-document';
+import { SPOT_DOCUMENT_SCHEMA_VERSION, SpotDocument } from '../domain/spot-document';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion, SpotVersionOrigin } from '../entities/mc-spot-version.entity';
 
@@ -47,7 +47,7 @@ export async function spawnNextVersion(
       parentVersionId: args.base.id,
       origin: args.origin,
       status: args.status,
-      schemaVersion: args.base.schemaVersion,
+      schemaVersion: SPOT_DOCUMENT_SCHEMA_VERSION,
       document: args.document as unknown as Record<string, unknown>,
       compiled: args.inherit?.compiled ?? null,
       compileHash: args.inherit?.compileHash ?? null,

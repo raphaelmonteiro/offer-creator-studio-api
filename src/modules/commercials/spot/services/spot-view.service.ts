@@ -17,12 +17,14 @@ import { McSpotVersion } from '../entities/mc-spot-version.entity';
 
 export type SpotDocumentView = Omit<SpotDocument, 'art' | 'character' | 'coverage'> & {
   art: {
-    kind: 'upload' | 'chroma';
+    kind: SpotDocument['art']['kind'];
     url: string;
     sourceArt: { kind: string; id: string; pageIndex: number } | null;
     widthPx: number;
     heightPx: number;
     aspectRatio: string;
+    /** Só em `kind: 'generated'`: o que a tela precisa para rotular a peça (sem ids internos). */
+    piece?: Omit<NonNullable<SpotDocument['art']['piece']>, 'itemBeatIds'>;
   };
   character: {
     kitId: string;
@@ -42,6 +44,11 @@ export type SpotDocumentView = Omit<SpotDocument, 'art' | 'character' | 'coverag
     >;
   };
 };
+
+function pieceView(piece: NonNullable<SpotDocument['art']['piece']>) {
+  const { itemBeatIds: _ids, ...rest } = piece;
+  return rest;
+}
 
 /**
  * `retryAvailable` (D49) é gravado no fechamento da rodada de clipes; sem ele (registro antigo, fala,
@@ -92,6 +99,7 @@ export class SpotViewService {
         widthPx: art.widthPx,
         heightPx: art.heightPx,
         aspectRatio: art.aspectRatio,
+        ...(art.piece ? { piece: pieceView(art.piece) } : {}),
       },
       character: {
         ...character,
