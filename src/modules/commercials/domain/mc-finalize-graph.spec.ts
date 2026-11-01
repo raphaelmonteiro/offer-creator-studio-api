@@ -67,6 +67,26 @@ describe('mc-finalize-graph — legendas, ducking, loudnorm em duas passagens e 
     expect(args).toMatchSnapshot();
   });
 
+  it('spot (stillArtQuality): Instagram em crf 10 + preset slow, resto do perfil igual; WhatsApp e demais formatos inalterados', () => {
+    const spot = buildFinalizeGraph({ ...input(), stillArtQuality: true }).render(
+      planLoudnorm(measured),
+    );
+    const joined = spot.args.join(' ');
+    expect(joined).toContain(
+      '-preset slow -pix_fmt yuv420p -crf 10 -maxrate 20000k -bufsize 30000k',
+    );
+    expect(joined).toContain('-g 30 -keyint_min 30 -sc_threshold 0 -flags +cgop');
+    expect(joined).toContain('-movflags +faststart');
+    const other = buildFinalizeGraph(input()).render(planLoudnorm(measured)).args.join(' ');
+    expect(other).toContain('-preset veryfast -pix_fmt yuv420p -crf 18');
+    const wa = buildFinalizeGraph({ ...input({ channel: 'whatsapp' }), stillArtQuality: true })
+      .render(planLoudnorm(measured))
+      .args.join(' ');
+    expect(wa).toContain('-preset veryfast');
+    expect(wa).toContain('-b:v 5000k');
+    expect(wa).not.toContain('-crf');
+  });
+
   it('perfil WhatsApp: Main 4.0 sem B-frames, bitrate pela duração (≤ 16 MB), maxrate = bufsize = bitrate', () => {
     const plan = buildFinalizeGraph(input({ channel: 'whatsapp' }));
     const { args, profile } = plan.render(planLoudnorm(measured));

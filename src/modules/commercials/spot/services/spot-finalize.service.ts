@@ -59,6 +59,7 @@ export class SpotFinalizeService {
       windowPx: null,
       loudness: { ...MC_FINALIZE_LOUDNESS },
       durationMs: request.durationMs,
+      stillArtQuality: true,
     };
     const plan = buildFinalizeGraph(input);
     const resolved = await resolveLoudnormPlan(

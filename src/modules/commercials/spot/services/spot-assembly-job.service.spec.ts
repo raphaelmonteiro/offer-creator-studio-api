@@ -90,7 +90,7 @@ describe('SpotAssemblyJobService', () => {
     const { service, moves } = setup({ assemble: jest.fn().mockRejectedValue(new Error('boom')) });
     await service.run(job);
     expect(moves[0]).toMatchObject({ from: 'assembling', to: 'needs_attention' });
-    expect(moves[0].patch.failure).toMatchObject({ code: 'compile_failed' });
+    expect(moves[0].patch.failure).toMatchObject({ code: 'compile_failed', stage: 'assemble' });
     expect(moves[0].patch.failure.message).not.toMatch(/boom/);
   });
 

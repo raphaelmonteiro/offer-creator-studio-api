@@ -81,6 +81,11 @@ export interface FinalizeGraphInput {
   loudness: { I: number; TP: number };
   /** Duração do composto (ms) — base do progresso e do bitrate do WhatsApp. */
   durationMs: number;
+  /**
+   * `spot` (D9/§10.7b, QA-r2 B4): arte intocada com janela em movimento; o Instagram sai com
+   * crf 10 + preset slow para o entregue ficar ≥ 50 dB fora da região. Demais formatos: omitido.
+   */
+  stillArtQuality?: boolean;
 }
 
 // ───────────────────────────── perfis (D13) ─────────────────────────────
@@ -94,6 +99,8 @@ export const MC_WHATSAPP_MAX_VIDEO_KBPS = 5000;
 /** Piso de bitrate de vídeo. */
 export const MC_WHATSAPP_MIN_VIDEO_KBPS = 200;
 export const MC_FINALIZE_AUDIO_KBPS = 128;
+/** CRF do Instagram no spot (medido: crf 18 deixava 48,78 dB nos quadros iniciais). */
+export const MC_SPOT_INSTAGRAM_CRF = 10;
 
 /**
  * Degraus de resolução do WhatsApp: o bitrate cai primeiro; a resolução só
@@ -116,6 +123,8 @@ export interface EncodeProfile {
   gop: number;
   /** CRF (Instagram); null = bitrate alvo (WhatsApp). */
   crf: number | null;
+  /** Preset do x264 (`veryfast` padrão; `slow` no spot, só Instagram). */
+  preset: 'veryfast' | 'slow';
   /** Bitrate de vídeo alvo (WhatsApp); null no Instagram. */
   videoBitrateKbps: number | null;
   maxrateKbps: number;
@@ -171,7 +180,7 @@ export function encodeProfileFor(
     width: 1080,
     height: 1920,
   },
-  opts: { bitrateFactor?: number } = {},
+  opts: { bitrateFactor?: number; stillArtQuality?: boolean } = {},
 ): EncodeProfile {
   if (channel === 'whatsapp') {
     const wa = planWhatsappEncode(frame.durationS, frame.width, frame.height, opts.bitrateFactor);
@@ -183,6 +192,7 @@ export function encodeProfileFor(
       fps: 30,
       gop: 30,
       crf: null,
+      preset: 'veryfast',
       videoBitrateKbps: wa.videoKbps,
       maxrateKbps: wa.videoKbps,
       bufsizeKbps: wa.videoKbps,
@@ -200,7 +210,8 @@ export function encodeProfileFor(
     bframes: 2,
     fps: 30,
     gop: 30,
-    crf: 18,
+    crf: opts.stillArtQuality ? MC_SPOT_INSTAGRAM_CRF : 18,
+    preset: opts.stillArtQuality ? 'slow' : 'veryfast',
     videoBitrateKbps: null,
     maxrateKbps: 20_000,
     bufsizeKbps: 30_000,
@@ -222,7 +233,7 @@ export function encodeArgsFor(profile: EncodeProfile): string[] {
     '-level:v',
     profile.level,
     '-preset',
-    'veryfast',
+    profile.preset,
     '-pix_fmt',
     'yuv420p',
   ];
@@ -701,7 +712,9 @@ function dirOf(file: string): string {
 export function buildFinalizeGraph(input: FinalizeGraphInput): FinalizeGraphPlan {
   const durationS = Math.max(0.1, input.durationMs / 1000);
   const frame = { durationS, width: input.width, height: input.height };
-  const profile = encodeProfileFor(input.channel, frame);
+  const profile = encodeProfileFor(input.channel, frame, {
+    stillArtQuality: input.stillArtQuality,
+  });
   const { chains, duck } = buildMixChains(input);
   const cues = sanitizeCaptionCues(input.captionCues);
   const layout =
@@ -734,7 +747,10 @@ export function buildFinalizeGraph(input: FinalizeGraphInput): FinalizeGraphPlan
   };
 
   const render = (loudnorm: LoudnormPlan, opts: FinalizeRenderOptions = {}): FinalizeRender => {
-    const p = encodeProfileFor(input.channel, frame, { bitrateFactor: opts.bitrateFactor });
+    const p = encodeProfileFor(input.channel, frame, {
+      bitrateFactor: opts.bitrateFactor,
+      stillArtQuality: input.stillArtQuality,
+    });
     const video = [`fps=${p.fps}`];
     if (layout) for (const cue of cues) video.push(buildTimedDrawtext(cue, layout.style));
     if (p.width !== input.width || p.height !== input.height) {
