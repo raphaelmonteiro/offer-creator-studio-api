@@ -19,6 +19,18 @@ export interface SpotRegionIssue {
   coveredId?: string;
 }
 
+/** `issue` de `region/validate` quando a janela não cobre o personagem (D52/D53). */
+export interface SpotCharacterIssue {
+  code: 'CHARACTER_UNCOVERED';
+  reason: 'CHARACTER_UNCOVERED';
+  message: string;
+  /** Caixa detectada (D53) ou região inicial (D52). */
+  characterBox?: SpotBox;
+  initial?: SpotBox;
+  requested: SpotBox;
+  suggested?: SpotBox | null;
+}
+
 const EPS = 1e-9;
 
 function overlaps(a: SpotBox, b: SpotBox): boolean {

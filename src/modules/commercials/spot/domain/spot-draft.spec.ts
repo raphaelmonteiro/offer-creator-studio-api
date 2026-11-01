@@ -136,3 +136,25 @@ describe('applyDraftPatch — ofertas, textos e tier', () => {
     ).toThrow(expect.objectContaining({ code: 'SPOT_FINISH_INVALID' }));
   });
 });
+
+describe('applyDraftPatch — caixa do personagem (D53)', () => {
+  const characterBox = { x: 0.02, y: 0.02, w: 0.4, h: 0.3 };
+  const withBox = () => {
+    const d = base();
+    return { ...d, coverage: { ...d.coverage, characterBox } } as SpotDocument;
+  };
+
+  it('patch de cobertura preserva a characterBox detectada', () => {
+    const next = applyDraftPatch(
+      withBox(),
+      { coverage: [{ kind: 'logo', box: { x: 0.7, y: 0.05, w: 0.2, h: 0.1 } }] },
+      6,
+    );
+    expect(next.coverage.characterBox).toEqual(characterBox);
+  });
+
+  it('patch sem cobertura preserva a characterBox', () => {
+    const next = applyDraftPatch(withBox(), { region: { x: 0.5, y: 0.7, w: 0.4, h: 0.3 } }, 6);
+    expect(next.coverage.characterBox).toEqual(characterBox);
+  });
+});

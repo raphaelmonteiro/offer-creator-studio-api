@@ -95,13 +95,31 @@ export function suggestCharacterWindow(
   return validateRegion(window, coverage, art).length === 0 ? window : null;
 }
 
-/**
- * Janela contém a região exigida do personagem (D52 e D53). Serve a dois casos, com o mesmo motivo
- * (`CHARACTER_UNCOVERED`): `set_region` (exigida = região inicial, sem tolerância) e janela inicial
- * (exigida = `characterBox` detectada, tolerância de 0,5 % por lado, com `suggested`). Só vale em
- * `art_as_is`; exigida ausente (`null`/`undefined`) não bloqueia.
- */
-export function assertCharacterCovered(args: {
+/** Menor caixa que contém as duas (a segunda é opcional). */
+export function unionBox(a: SpotBox, b?: SpotBox | null): SpotBox {
+  if (!b) return a;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    w: Math.max(a.x + a.w, b.x + b.w) - x,
+    h: Math.max(a.y + a.h, b.y + b.h) - y,
+  };
+}
+
+/** `outer` contém `inner` com folga de `tol` (fração) por lado; `tol` 0 usa a conferência exata. */
+function containsWithTolerance(outer: SpotBox, inner: SpotBox, tol: number): boolean {
+  if (tol === 0) return regionContains(outer, inner);
+  return (
+    outer.x <= inner.x + tol &&
+    outer.y <= inner.y + tol &&
+    outer.x + outer.w >= inner.x + inner.w - tol &&
+    outer.y + outer.h >= inner.y + inner.h - tol
+  );
+}
+
+interface CharacterCoveredArgs {
   /** Região que a janela precisa conter; ausente = regra não se aplica. */
   required: SpotBox | null | undefined;
   next: SpotBox;
@@ -112,30 +130,45 @@ export function assertCharacterCovered(args: {
   /** Presentes → a resposta traz `suggested` (D53). */
   art?: { widthPx: number; heightPx: number };
   coverage?: SpotCoverageRegion[];
-}): void {
-  if (args.contextSource !== 'art_as_is' || !args.required) return;
-  const tol = args.tolerance ?? 0;
-  const need = args.required;
-  const w = args.next;
-  const covered =
-    tol === 0
-      ? regionContains(w, need)
-      : w.x <= need.x + tol &&
-        w.y <= need.y + tol &&
-        w.x + w.w >= need.x + need.w - tol &&
-        w.y + w.h >= need.y + need.h - tol;
-  if (covered) return;
-  const extra = args.art
+  /** Nome do campo da região exigida em `details` (`initial` no `set_region`, `characterBox` na janela inicial). */
+  requiredKey?: 'initial' | 'characterBox';
+  /** Caixa que a janela sugerida deve conter (padrão: a região exigida). */
+  suggestAround?: SpotBox;
+}
+
+/** `details` do 422 `CHARACTER_UNCOVERED`: motivo, região exigida, pedida e (com a arte) a sugerida. */
+function uncoveredDetails(args: CharacterCoveredArgs, need: SpotBox): Record<string, unknown> {
+  const suggested = args.art
     ? {
-        characterBox: need,
-        requested: args.next,
-        suggested: suggestCharacterWindow(need, args.coverage ?? [], args.art),
+        suggested: suggestCharacterWindow(
+          args.suggestAround ?? need,
+          args.coverage ?? [],
+          args.art,
+        ),
       }
-    : { initial: need, requested: args.next };
+    : {};
+  return {
+    reason: 'CHARACTER_UNCOVERED',
+    blocks: [],
+    [args.requiredKey ?? 'initial']: need,
+    requested: args.next,
+    ...suggested,
+  };
+}
+
+/**
+ * Janela contém a região exigida do personagem (D52 e D53). Serve a dois casos, com o mesmo motivo
+ * (`CHARACTER_UNCOVERED`): `set_region` (exigida = região inicial, sem tolerância) e janela inicial
+ * (exigida = `characterBox` detectada, tolerância de 0,5 % por lado, com `suggested`). Só vale em
+ * `art_as_is`; exigida ausente (`null`/`undefined`) não bloqueia.
+ */
+export function assertCharacterCovered(args: CharacterCoveredArgs): void {
+  if (args.contextSource !== 'art_as_is' || !args.required) return;
+  if (containsWithTolerance(args.next, args.required, args.tolerance ?? 0)) return;
   throw new SpotRuleError(
     'SPOT_REGION_INVALID',
     args.message ?? 'A janela precisa cobrir todo o personagem que já está na arte.',
-    { reason: 'CHARACTER_UNCOVERED', blocks: [], ...extra },
+    uncoveredDetails(args, args.required),
   );
 }
 
@@ -155,7 +188,27 @@ export function assertInitialWindowCoversCharacter(
     contextSource: document.contextSource,
     tolerance: SPOT_CHARACTER_TOLERANCE,
     message: CHARACTER_WINDOW_MESSAGE,
+    requiredKey: 'characterBox',
     art: document.art,
     coverage: document.coverage.regions,
+  });
+}
+
+/**
+ * `set_region` em `art_as_is` (D52): a janela nova contém a região inicial. O 422 traz `suggested`
+ * (D53), calculado contra a região inicial ∪ a caixa do personagem, quando existir.
+ */
+export function assertWindowCoversInitial(
+  document: SpotDocument,
+  next: SpotBox,
+  initialRegion: SpotBox = document.region,
+): void {
+  assertCharacterCovered({
+    required: initialRegion,
+    next,
+    contextSource: document.contextSource,
+    art: document.art,
+    coverage: document.coverage.regions,
+    suggestAround: unionBox(initialRegion, document.coverage.characterBox),
   });
 }

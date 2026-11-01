@@ -47,8 +47,12 @@ export interface SpotCompiled {
  * cobertura) e a versão do compilador. Mesmo hash = nada a refazer (prepare idempotente).
  */
 export function computeCompileHash(document: SpotDocument): string {
+  // `coverage.characterBox` é metadado de detecção gravado sem subir a revisão (D53), não insumo
+  // do roteiro: fora do hash, o `prepare` repetido segue idempotente depois da detecção.
+  const coverage = { ...document.coverage };
+  delete coverage.characterBox;
   return computeContentHash({
     compilerVersion: SPOT_COMPILER_VERSION,
-    document: document as unknown as Record<string, unknown>,
+    document: { ...document, coverage } as unknown as Record<string, unknown>,
   });
 }

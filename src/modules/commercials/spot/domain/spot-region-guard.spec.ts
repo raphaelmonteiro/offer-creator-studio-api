@@ -1,8 +1,11 @@
+import { regionContains } from './spot-region';
+import { SpotRuleError } from './spot-errors';
 import { SpotBeat, SpotCoverageRegion, SpotDocument } from './spot-document';
 import {
   assertCharacterCovered,
   assertInitialWindowCoversCharacter,
   assertRegionFree,
+  assertWindowCoversInitial,
   suggestCharacterWindow,
 } from './spot-region-guard';
 
@@ -183,5 +186,31 @@ describe('janela inicial contra a caixa do personagem (B8, D53)', () => {
       const near: SpotCoverageRegion = { ...price2, box: { x: 0.55, y: 0.1, w: 0.2, h: 0.2 } };
       expect(suggestCharacterWindow(characterBox, [near], art)).toBeNull();
     });
+  });
+});
+
+describe('set_region: 422 CHARACTER_UNCOVERED com suggested (D52 + D53)', () => {
+  it('suggested contém a região inicial e a caixa do personagem', () => {
+    const initial = { x: 0, y: 0, w: 0.47, h: 0.34 };
+    const box = { x: 0.3, y: 0.2, w: 0.3, h: 0.3 };
+    const document = {
+      art,
+      mode: 'over_art',
+      contextSource: 'art_as_is',
+      region: initial,
+      coverage: { status: 'confirmed', source: 'operator', regions: [], characterBox: box },
+      beats: [],
+    } as unknown as SpotDocument;
+    const next = { x: 0.1, y: 0.1, w: 0.3, h: 0.2 };
+    let details: Record<string, unknown> | undefined;
+    try {
+      assertWindowCoversInitial(document, next, initial);
+    } catch (err) {
+      details = (err as SpotRuleError).details;
+    }
+    expect(details).toMatchObject({ reason: 'CHARACTER_UNCOVERED', initial, requested: next });
+    const suggested = details?.suggested as { x: number; y: number; w: number; h: number };
+    expect(regionContains(suggested, initial)).toBe(true);
+    expect(regionContains(suggested, box)).toBe(true);
   });
 });

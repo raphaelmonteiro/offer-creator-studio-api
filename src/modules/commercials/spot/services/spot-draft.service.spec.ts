@@ -72,7 +72,12 @@ function setup(status: string, revision = 3, doc: unknown = document) {
   const qb: Record<string, unknown> = {};
   for (const m of ['update', 'set', 'where']) qb[m] = () => qb;
   qb.execute = async () => affected;
-  const manager = { createQueryBuilder: () => qb, update: jest.fn() };
+  const stored = { present: false, box: null as unknown };
+  const manager = {
+    createQueryBuilder: () => qb,
+    update: jest.fn(),
+    query: jest.fn(async () => [stored]),
+  };
   const dataSource = {
     getRepository: (e: unknown) => repos.get(e),
     transaction: (fn: (m: unknown) => unknown) => fn(manager),
@@ -87,7 +92,7 @@ function setup(status: string, revision = 3, doc: unknown = document) {
     commercials as never,
     views as never,
   );
-  return { service, state, manager, affected, commercials };
+  return { service, state, manager, affected, commercials, stored };
 }
 
 beforeAll(() => {
@@ -228,6 +233,45 @@ describe('SpotDraftService', () => {
       await expect(
         service.validate('u1', 's1', { region: { x: 0, y: 0, w: 0.47, h: 0.34 } }),
       ).resolves.toEqual({ valid: true, issues: [], warnings: ['CHARACTER_BOX_UNKNOWN'] });
+    });
+
+    it('PATCH concorrente não apaga a caixa gravada depois da leitura (R79)', async () => {
+      const { service, manager, stored } = setup('draft', 3, document);
+      stored.present = true;
+      stored.box = box;
+      await service.update('u1', 's1', { expectedRevision: 3, region: free });
+      expect(manager.update).toHaveBeenCalledWith(
+        McSpotVersion,
+        { id: 'v1' },
+        expect.objectContaining({
+          document: expect.objectContaining({
+            coverage: expect.objectContaining({ characterBox: box }),
+          }),
+        }),
+      );
+    });
+
+    it('janela com outro problema ainda avisa CHARACTER_BOX_UNKNOWN (R81)', async () => {
+      const { service } = setup('draft', 3, document);
+      const out = await service.validate('u1', 's1', {
+        region: { x: 0.45, y: 0.45, w: 0.3, h: 0.3 },
+      });
+      expect(out.valid).toBe(false);
+      expect(out.warnings).toEqual(['CHARACTER_BOX_UNKNOWN']);
+    });
+
+    it('vídeo entregue: aplica a caixa (D53) e conter a região inicial (D52), sem campos fora do contrato', async () => {
+      const finalized = { ...withBox(box), region: { x: 0, y: 0, w: 0.56, h: 0.46 } };
+      const { service } = setup('finalized', 3, finalized);
+      const out = await service.validate('u1', 's1', {
+        region: { x: 0.1, y: 0.1, w: 0.4, h: 0.3 },
+      });
+      expect(out.valid).toBe(false);
+      expect(out.issues).toHaveLength(2);
+      expect(
+        out.issues.map((i) => ('characterBox' in i ? 'box' : 'initial' in i ? 'init' : '?')),
+      ).toEqual(['box', 'init']);
+      for (const issue of out.issues) expect(issue).not.toHaveProperty('blocks');
     });
 
     it('rascunho (PATCH draft) continua isento', async () => {

@@ -117,6 +117,18 @@ describe('SpotPrepareService', () => {
     expect(queue.publish).not.toHaveBeenCalled();
   });
 
+  it('repetição depois da detecção da caixa do personagem: 200 idempotente (R78)', async () => {
+    const document = doc();
+    const compileHash = computeCompileHash(document as never);
+    const detected = {
+      ...document,
+      coverage: { ...document.coverage, characterBox: { x: 0, y: 0, w: 0.3, h: 0.3 } },
+    };
+    const { service, queue } = setup({ status: 'compiled', document: detected, compileHash });
+    expect((await service.prepare('u1', 's1', 1)).replayed).toBe(true);
+    expect(queue.publish).not.toHaveBeenCalled();
+  });
+
   it('arte enviada sem cobertura confirmada: 422 SPOT_COVERAGE_REQUIRED, nada enfileirado', async () => {
     const { service, queue } = setup({
       status: 'draft',

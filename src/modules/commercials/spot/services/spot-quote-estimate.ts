@@ -17,7 +17,7 @@ import {
   roundCost,
 } from '../domain/spot-quote';
 import { isRegionScaleCompatible } from '../domain/spot-region';
-import { assertCharacterCovered, assertRegionFree } from '../domain/spot-region-guard';
+import { assertRegionFree, assertWindowCoversInitial } from '../domain/spot-region-guard';
 import { freeTextBeat } from '../domain/spot-document.builder';
 import { updateOfferInDocument } from '../domain/spot-operations';
 
@@ -119,11 +119,7 @@ export function checkNewRegion(
     art: document.art,
     beats: document.beats,
   });
-  assertCharacterCovered({
-    required: initialRegion,
-    next: params.region,
-    contextSource: document.contextSource,
-  });
+  assertWindowCoversInitial(document, params.region, initialRegion);
   if (!isRegionScaleCompatible(document.region, params.region, document.art)) {
     throw new SpotRuleError(
       'SPOT_REGION_ASPECT_CHANGED',

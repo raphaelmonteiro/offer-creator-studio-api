@@ -1,21 +1,25 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { ProductsService } from '../../../products/products.service';
 import { CommercialsService } from '../../commercials.service';
 import { assertSpotFormatEnabled } from '../../domain/mc-pipeline.config';
 import { applyDraftPatch, SpotDraftPatch } from '../domain/spot-draft';
-import { SpotDocument } from '../domain/spot-document';
+import { SpotBox, SpotDocument } from '../domain/spot-document';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
 import { parseSpotConfig } from '../domain/spot-engine-config';
+import { collectCharacterIssues } from '../domain/spot-character-issues';
 import { SpotRuleError, spotErrorToHttp } from '../domain/spot-errors';
-import { assertInitialWindowCoversCharacter } from '../domain/spot-region-guard';
-import { validateRegion, SpotRegionIssue } from '../domain/spot-region';
+import {
+  assertInitialWindowCoversCharacter,
+  assertWindowCoversInitial,
+} from '../domain/spot-region-guard';
+import { validateRegion, SpotCharacterIssue, SpotRegionIssue } from '../domain/spot-region';
 import { SPOT_EDITABLE_STATUSES } from '../domain/spot-state-machine';
 import { UpdateSpotDraftDto, ValidateRegionDto } from '../dto/update-spot-draft.dto';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
-import { currentVersionOf, findOwnedSpot } from './spot-lookup';
+import { currentVersionOf, findOwnedSpot, initialRegionOf } from './spot-lookup';
 import { SpotStateService } from './spot-state.service';
 import { SpotViewService } from './spot-view.service';
 
@@ -25,6 +29,13 @@ const conflict = (currentRevision: number) =>
     message: 'O vídeo foi alterado em outra aba. Recarregue e tente de novo.',
     details: { currentRevision },
   });
+
+/** Colunas do spot que acompanham o documento. */
+const spotColumns = (document: SpotDocument, dto: UpdateSpotDraftDto) => ({
+  ...(dto.title ? { title: dto.title.trim() } : {}),
+  tier: document.tier,
+  mode: document.mode,
+});
 
 /**
  * `PATCH spots/:id/draft` e `POST spots/:id/region/validate` (design 7.3, rotas 5 e 7). Edição
@@ -70,7 +81,8 @@ export class SpotDraftService {
   /** Sem custo e sem gravar: o que o arraste do frontend chama a cada solta. */
   async validate(userId: string, spotId: string, dto: ValidateRegionDto) {
     const spot = await findOwnedSpot(this.dataSource, userId, spotId);
-    const document = migrateSpotDocument((await currentVersionOf(this.dataSource, spot)).document);
+    const version = await currentVersionOf(this.dataSource, spot);
+    const document = migrateSpotDocument(version.document);
     // em `full_frame` a região é o quadro inteiro: não há área livre a validar (O1)
     if (document.mode === 'full_frame') return { valid: true, issues: [], warnings: [] };
     const regions = dto.coverage
@@ -82,24 +94,35 @@ export class SpotDraftService {
           layer: { source: 'art_pixels' as const },
         }))
       : document.coverage.regions;
-    const issues: SpotRegionIssue[] = validateRegion(dto.region, regions, document.art);
-    const warnings: string[] = [];
-    if (issues.length === 0 && document.contextSource === 'art_as_is') {
-      // a janela inicial tem de cobrir o personagem da arte (B8, D53): vira `issue`, não 422
-      try {
-        assertInitialWindowCoversCharacter(document, dto.region);
-      } catch (err) {
-        if (!(err instanceof SpotRuleError)) throw spotErrorToHttp(err);
-        issues.push({
-          code: 'CHARACTER_UNCOVERED',
-          reason: 'CHARACTER_UNCOVERED',
-          message: err.message,
-          ...(err.details as object),
-        } as never);
-      }
-      if (!document.coverage.characterBox) warnings.push('CHARACTER_BOX_UNKNOWN');
+    const issues: Array<SpotRegionIssue | SpotCharacterIssue> = validateRegion(
+      dto.region,
+      regions,
+      document.art,
+    );
+    const art = document.contextSource === 'art_as_is';
+    if (issues.length === 0 && art) {
+      issues.push(...(await this.characterIssues(version, document, dto.region)));
     }
+    // sem caixa o D53 não pôde ser aplicado: avisa mesmo com outros problemas na janela
+    const warnings = art && !document.coverage.characterBox ? ['CHARACTER_BOX_UNKNOWN'] : [];
     return { valid: issues.length === 0, issues, warnings };
+  }
+
+  /**
+   * As duas regras do personagem viram `issue` (nunca 422), para a tela e o `set_region` não
+   * discordarem: a caixa detectada (D53) e, no vídeo entregue, conter a região inicial (D52).
+   */
+  private async characterIssues(
+    version: McSpotVersion,
+    document: SpotDocument,
+    region: SpotBox,
+  ): Promise<SpotCharacterIssue[]> {
+    const checks: Array<() => void> = [() => assertInitialWindowCoversCharacter(document, region)];
+    if (!(SPOT_EDITABLE_STATUSES as readonly string[]).includes(version.status)) {
+      const initial = await initialRegionOf(this.dataSource, version, document.region);
+      checks.push(() => assertWindowCoversInitial(document, region, initial));
+    }
+    return collectCharacterIssues(checks, region);
   }
 
   private async toPatch(dto: UpdateSpotDraftDto): Promise<SpotDraftPatch> {
@@ -138,6 +161,26 @@ export class SpotDraftService {
     return found;
   }
 
+  /**
+   * A detecção grava `coverage.characterBox` sem subir a revisão; um PATCH que leu antes e grava
+   * depois apagaria a caixa. Relê (com trava da linha) e mantém a mais nova (R79).
+   */
+  private async withLatestCharacterBox(
+    manager: EntityManager,
+    versionId: string,
+    document: SpotDocument,
+  ): Promise<Record<string, unknown>> {
+    const rows: Array<{ present: boolean; box: SpotBox | null }> = await manager.query(
+      `SELECT jsonb_exists(document -> 'coverage', 'characterBox') AS present,
+              document #> '{coverage,characterBox}' AS box
+         FROM mc_spot_versions WHERE id = $1 FOR UPDATE`,
+      [versionId],
+    );
+    const raw = document as unknown as Record<string, unknown>;
+    if (!rows[0]?.present) return raw;
+    return { ...raw, coverage: { ...document.coverage, characterBox: rows[0].box } };
+  }
+
   /** Grava documento (+ título/tier/modo do spot) e sobe a revisão; `compiled` volta a `draft`. */
   private async save(
     spot: McSpot,
@@ -145,13 +188,13 @@ export class SpotDraftService {
     document: SpotDocument,
     dto: UpdateSpotDraftDto,
   ): Promise<void> {
-    const spotPatch = {
-      ...(dto.title ? { title: dto.title.trim() } : {}),
-      tier: document.tier,
-      mode: document.mode,
-    };
+    const spotPatch = spotColumns(document, dto);
     await this.dataSource.transaction(async (manager) => {
-      const raw = document as unknown as Record<string, unknown>;
+      const raw = (await this.withLatestCharacterBox(
+        manager,
+        version.id,
+        document,
+      )) as unknown as Record<string, unknown>;
       if (version.status === 'compiled') {
         const won = await this.state.move(manager, {
           spotId: spot.id,
