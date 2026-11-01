@@ -44,7 +44,16 @@ export class SpotRoundWatchdog {
         LIMIT 20`,
       [cutoff],
     )) as OrphanVersion[];
-    for (const orphan of orphans) await this.recoverOne(orphan);
+    for (const orphan of orphans) {
+      // R59: uma versão que não se recupera não derruba o ciclo das demais
+      try {
+        await this.recoverOne(orphan);
+      } catch (err) {
+        this.logger.warn(
+          `watchdog: versão ${orphan.id} não recuperada (${(err as Error).message})`,
+        );
+      }
+    }
     return orphans.length;
   }
 

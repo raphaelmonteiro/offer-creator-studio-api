@@ -40,4 +40,13 @@ describe('SpotRoundWatchdog (B2)', () => {
       expect.objectContaining({ singletonKey: expect.stringContaining('spot-clip:v1:1:wd') }),
     );
   });
+
+  it('R59: versão órfã que falha não derruba as demais do ciclo', async () => {
+    const { watchdog, clips } = setup({
+      orphans: [orphan, { id: 'v2', spotId: 's2', rounds: 1 }],
+    });
+    clips.abortRound.mockRejectedValueOnce(new Error('state.move recusado'));
+    await expect(watchdog.recover()).resolves.toBe(2);
+    expect(clips.abortRound).toHaveBeenCalledTimes(2);
+  });
 });
