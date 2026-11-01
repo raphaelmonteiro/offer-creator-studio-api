@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { TransientProviderError } from '../../../../shared/providers/provider-errors';
 import { reviewStatusFor } from '../domain/spot-review';
 import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { McSpotExecution } from '../entities/mc-spot-execution.entity';
@@ -68,12 +69,22 @@ export class SpotRoundFinisher {
 
   /**
    * Tomada que o job desistiu de enviar/acompanhar: a linha do ledger fecha (`refused`, custo 0,
-   * quando o estúdio nunca aceitou o envio; `failed`, custo desconhecido, quando pode ter saído) e
+   * quando o estúdio nunca aceitou o envio; `failed`, custo desconhecido, quando pode ter saído, inclusive 5xx/timeout ambíguo esgotado, que marca `submitted=true`) e
    * a tomada falha com o motivo do catálogo.
    */
+  private async markSubmitted(ctx: ClipContext): Promise<void> {
+    ctx.execution.meta = { ...ctx.execution.meta, submitted: true };
+    await this.dataSource
+      .getRepository(McSpotExecution)
+      .update({ id: ctx.execution.id }, { meta: ctx.execution.meta });
+  }
+
   async abortCandidate(ctx: ClipContext, err: unknown): Promise<void> {
     const callId = await this.ledger.callIdFor(ctx.execution.id, 'clip', ctx.execution.attempt);
     if (callId) {
+      const ambiguous = err instanceof TransientProviderError;
+      // D48: 5xx/timeout ambíguo esgotado = sem prova de que nada foi cobrado (failed, sem estorno nem retry)
+      if (ambiguous) await this.markSubmitted(ctx);
       const submitted = (ctx.execution.meta as { submitted?: boolean } | null)?.submitted;
       const neverAccepted = !ctx.candidate.providerRequestId && !submitted;
       await this.ledger.settlePaidCall(callId, {

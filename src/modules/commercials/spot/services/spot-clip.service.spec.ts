@@ -112,7 +112,7 @@ describe('SpotClipService — rodada de clipes', () => {
     expect(cand.failCandidate).not.toHaveBeenCalled();
   });
 
-  it('B2: na 4ª execução as duas tomadas falham com provider_transient, a versão vai a needs_attention e os créditos voltam', async () => {
+  it('B2: na 4ª execução as duas tomadas falham com provider_transient, a versão vai a needs_attention (a linha fica failed: o D46 não estorna sem prova de recusa)', async () => {
     const { service, cand, moves, queue, refunds, ledger } = setup();
     cand.submit.mockRejectedValue(new TransientProviderError('HTTP 503'));
     await service.runRound({ ...job, attempt: 4 });
@@ -122,9 +122,27 @@ describe('SpotClipService — rodada de clipes', () => {
     expect(moves[0].patch.failure).toMatchObject({ code: 'provider_transient' });
     expect(ledger.settlePaidCall).toHaveBeenCalledWith(
       'call',
-      expect.objectContaining({ result: 'refused', failureCode: 'provider_transient' }),
+      expect.objectContaining({ result: 'failed', failureCode: 'provider_transient' }),
     );
     expect(refunds.refundUnstartedRound).toHaveBeenCalledTimes(1);
+  });
+
+  it('D48 Hedra: 4 execuções só com 5xx ambíguo fecham `failed` com submitted=true (sem refused, sem retry)', async () => {
+    const { service, cand, ledger, executions } = setup({ uploads: true });
+    cand.submit.mockImplementation(async (ctx: any) => {
+      ctx.execution.meta = { ...ctx.execution.meta, submitted: true };
+      throw new TransientProviderError('HTTP 503');
+    });
+    await service.runRound({ ...job, attempt: 4 });
+    expect(ledger.settlePaidCall).toHaveBeenCalledWith(
+      'call',
+      expect.objectContaining({ result: 'failed', failureCode: 'provider_transient' }),
+    );
+    expect(ledger.settlePaidCall).not.toHaveBeenCalledWith(
+      'call',
+      expect.objectContaining({ result: 'refused' }),
+    );
+    expect((executions.get('e0')!.meta as Record<string, unknown>).submitted).toBe(true);
   });
 
   it('B2: A no estúdio e B fora do ar na 4ª execução: só B falha; A segue sendo acompanhada', async () => {

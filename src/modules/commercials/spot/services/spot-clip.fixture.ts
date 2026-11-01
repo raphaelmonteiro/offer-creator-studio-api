@@ -66,7 +66,15 @@ export function setup(
           candidates.filter((c) => !w.status || c.status === w.status),
       },
     ],
-    ['McSpotExecution', { findOneBy: async ({ id }: { id: string }) => executions.get(id) }],
+    [
+      'McSpotExecution',
+      {
+        findOneBy: async ({ id }: { id: string }) => executions.get(id),
+        update: jest.fn(async ({ id }: { id: string }, patch: Record<string, any>) => {
+          Object.assign(executions.get(id) ?? {}, patch);
+        }),
+      },
+    ],
   ]);
   const moves: Array<Record<string, any>> = [];
   const dataSource = {
