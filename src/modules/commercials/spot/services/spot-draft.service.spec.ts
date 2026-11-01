@@ -197,20 +197,22 @@ describe('SpotDraftService', () => {
     });
     const box = { x: 0.02, y: 0.02, w: 0.5, h: 0.4 };
 
-    it('janela que deixa parte do personagem de fora: 422 CHARACTER_UNCOVERED com suggested', async () => {
+    it('janela que deixa parte do personagem de fora: 200 valid:false com issue e suggested', async () => {
       const { service } = setup('draft', 3, withBox(box));
-      await expect(
-        service.validate('u1', 's1', { region: { x: 0, y: 0, w: 0.47, h: 0.34 } }),
-      ).rejects.toMatchObject({
-        response: {
-          code: 'SPOT_REGION_INVALID',
-          message: expect.stringMatching(/cobrir todo o personagem da arte/),
-          details: {
+      const out = await service.validate('u1', 's1', { region: { x: 0, y: 0, w: 0.47, h: 0.34 } });
+      expect(out).toMatchObject({
+        valid: false,
+        warnings: [],
+        issues: [
+          {
             reason: 'CHARACTER_UNCOVERED',
+            message:
+              'A janela precisa cobrir todo o personagem da arte (inclusive o que ele segura).',
             characterBox: box,
+            requested: { x: 0, y: 0, w: 0.47, h: 0.34 },
             suggested: { x: 0, y: 0, w: 0.56, h: 0.46 },
           },
-        },
+        ],
       });
     });
 

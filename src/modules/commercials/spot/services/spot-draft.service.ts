@@ -85,11 +85,17 @@ export class SpotDraftService {
     const issues: SpotRegionIssue[] = validateRegion(dto.region, regions, document.art);
     const warnings: string[] = [];
     if (issues.length === 0 && document.contextSource === 'art_as_is') {
-      // a janela inicial tem de cobrir o personagem da arte (B8, D53): 422 com `suggested`
+      // a janela inicial tem de cobrir o personagem da arte (B8, D53): vira `issue`, não 422
       try {
         assertInitialWindowCoversCharacter(document, dto.region);
       } catch (err) {
-        throw spotErrorToHttp(err);
+        if (!(err instanceof SpotRuleError)) throw spotErrorToHttp(err);
+        issues.push({
+          code: 'CHARACTER_UNCOVERED',
+          reason: 'CHARACTER_UNCOVERED',
+          message: err.message,
+          ...(err.details as object),
+        } as never);
       }
       if (!document.coverage.characterBox) warnings.push('CHARACTER_BOX_UNKNOWN');
     }
