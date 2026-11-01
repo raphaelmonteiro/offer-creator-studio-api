@@ -43,13 +43,15 @@ describe('SpotController', () => {
     await controller.quote(user, 'sid', { operation: 'produce' });
     expect(quote.quote).toHaveBeenCalledWith('u1', 'sid', { operation: 'produce' });
     const res = { status: jest.fn() };
-    confirm.confirm.mockResolvedValueOnce({ view: 'novo', replayed: false });
+    confirm.confirm.mockResolvedValueOnce({ view: { id: 'novo' }, replayed: false });
     await expect(
       controller.confirm(user, 'sid', { quoteId: 'q', expectedRevision: 2 }, res as never),
-    ).resolves.toBe('novo');
+    ).resolves.toEqual({ id: 'novo' });
     expect(res.status).not.toHaveBeenCalled();
-    confirm.confirm.mockResolvedValueOnce({ view: 'igual', replayed: true });
-    await controller.confirm(user, 'sid', { quoteId: 'q', expectedRevision: 2 }, res as never);
+    confirm.confirm.mockResolvedValueOnce({ view: { id: 'igual' }, replayed: true });
+    await expect(
+      controller.confirm(user, 'sid', { quoteId: 'q', expectedRevision: 2 }, res as never),
+    ).resolves.toEqual({ id: 'igual', replayed: true });
     expect(res.status).toHaveBeenCalledWith(200);
   });
 

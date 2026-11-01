@@ -163,7 +163,10 @@ export class SpotController {
     @Body() dto: SpotConfirmDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.reply(res, await this.confirmService.confirm(user.id, id, dto));
+    const result = await this.confirmService.confirm(user.id, id, dto);
+    const view = this.reply(res, result);
+    // design 7.3 rota 11: a repetição da mesma cotação avisa no corpo (O15 da QA-r3)
+    return result.replayed ? { ...view, replayed: true } : view;
   }
 
   @Put(':id/versions/:n/candidates/:cid/vetoes')
