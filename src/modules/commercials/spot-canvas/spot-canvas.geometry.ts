@@ -157,3 +157,38 @@ export function clipPlacement(
     h,
   };
 }
+
+/** Margem interna (fração da largura) que o texto desenhado por código deixa na caixa (O22). */
+export const TEXT_FIT_MARGIN = 0.12;
+
+/**
+ * Largura estimada do texto em "em" na DejaVu Sans (fonte do contêiner), por classe de caractere:
+ * maiúsculas e dígitos largos, vírgula/ponto/espaço estreitos. O negrito 900 ganha 6 % de folga
+ * (a variante mais pesada ocupa mais). Estimativa conservadora: erra para MENOS fonte, nunca mais.
+ */
+export function estimateTextEm(value: string, weight: number): number {
+  let em = 0;
+  for (const ch of value) {
+    if (ch === ' ') em += 0.35;
+    else if (ch === ',' || ch === '.') em += 0.38;
+    else if (/[0-9$%]/.test(ch)) em += 0.7;
+    else if (/[A-ZÀ-Þ]/.test(ch)) em += 0.8;
+    else em += 0.66;
+  }
+  const bold = weight >= 700 ? 1 : 0.92;
+  return em * bold * (weight >= 900 ? 1.06 : 1);
+}
+
+/**
+ * Corpo (px) do texto de uma linha só dentro da caixa: o menor entre a altura útil (70 %) e a
+ * largura que sobra depois da margem. A caixa não muda; a fonte é que encolhe até caber (O22).
+ */
+export function fitTextFontSize(
+  box: { w: number; h: number },
+  value: string,
+  weight: number,
+): number {
+  const em = Math.max(1, estimateTextEm(value, weight));
+  const byWidth = (box.w * (1 - TEXT_FIT_MARGIN)) / em;
+  return Math.max(8, Math.floor(Math.min(box.h * 0.7, byWidth)));
+}

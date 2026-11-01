@@ -1,6 +1,9 @@
 import {
   clipPlacement,
   durationFrames,
+  estimateTextEm,
+  fitTextFontSize,
+  TEXT_FIT_MARGIN,
   featherAlpha,
   featherEdges,
   featherPx,
@@ -80,5 +83,29 @@ describe('geometria do SpotCanvas', () => {
     expect(highlightOpacity(50, 20, 80)).toBe(1);
     expect(highlightOpacity(79, 20, 80)).toBeCloseTo(0.25);
     expect(highlightOpacity(80, 20, 80)).toBe(0);
+  });
+});
+
+describe('fit do texto desenhado por código (O22, QA-r3)', () => {
+  it('"R$ 1,79" em caixa estreita (QA: ~130 x 58 px): cabe na largura com a margem', () => {
+    const box = { w: 130, h: 58 };
+    const fs = fitTextFontSize(box, 'R$ 1,79', 900);
+    expect(estimateTextEm('R$ 1,79', 900) * fs).toBeLessThanOrEqual(box.w * (1 - TEXT_FIT_MARGIN));
+    // a fórmula antiga (largura / (caracteres x 0,62)) dava 30 px e estourava a caixa
+    expect(fs).toBeLessThan(Math.floor(box.w / (7 * 0.62)));
+  });
+
+  it('caixa larga e baixa: a altura manda (70 %); texto maior encolhe; mínimo 8 px', () => {
+    expect(fitTextFontSize({ w: 600, h: 40 }, 'R$ 9,99', 700)).toBe(28);
+    const short = fitTextFontSize({ w: 200, h: 100 }, 'R$ 9', 700);
+    const long = fitTextFontSize({ w: 200, h: 100 }, 'R$ 1.299,90', 700);
+    expect(long).toBeLessThan(short);
+    expect(fitTextFontSize({ w: 10, h: 10 }, 'R$ 1.299,90', 900)).toBe(8);
+  });
+
+  it('peso mais pesado ocupa mais: 900 > 700 > 400 em "em"', () => {
+    const [a, b, c] = [900, 700, 400].map((w) => estimateTextEm('R$ 24,90', w));
+    expect(a).toBeGreaterThan(b);
+    expect(b).toBeGreaterThan(c);
   });
 });

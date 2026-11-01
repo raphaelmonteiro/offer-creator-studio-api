@@ -7,7 +7,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
-import { highlightOpacity, PxRect } from './spot-canvas.geometry';
+import { fitTextFontSize, highlightOpacity, PxRect } from './spot-canvas.geometry';
 import type { SpotCanvasHighlight, SpotCanvasLayer, SpotCanvasProps } from './spot-canvas.props';
 
 /** Fonte provisória do texto desenhado por código: a DejaVu Sans do contêiner (design D3). */
@@ -85,10 +85,7 @@ const ArtPixels: React.FC<{ layer: SpotCanvasLayer; artSrc: string; size: PxRect
 const TextLayer: React.FC<{ layer: SpotCanvasLayer }> = ({ layer }) => {
   const style = layer.text?.style;
   const value = layer.text?.value ?? '';
-  const fontSize = Math.max(
-    8,
-    Math.min(layer.box.h * 0.7, layer.box.w / Math.max(1, value.length * 0.62)),
-  );
+  const fontSize = fitTextFontSize(layer.box, value, style?.weight ?? 700);
   return (
     <div
       style={{
