@@ -92,13 +92,93 @@ describe('SpotClipService — rodada de clipes', () => {
     expect(moves[0].patch.failure.message).toMatch(/duas gravações/);
   });
 
-  it('fornecedor fora do ar no submit: propaga para o job repetir, até 4 vezes; depois falha com provider_transient', async () => {
-    const { service, cand, executionsSvc } = setup();
-    cand.submit.mockRejectedValue(new TransientProviderError('503'));
-    await expect(service.runRound(job)).rejects.toBeInstanceOf(TransientProviderError);
-    expect(executionsSvc.patch).toHaveBeenCalledWith('e0', {
-      meta: expect.objectContaining({ submitFailures: 1 }),
+  it('fornecedor fora do ar no submit: nunca propaga ao pg-boss; repete o job com atraso 15/30/60 s', async () => {
+    const { service, cand, queue, moves } = setup();
+    cand.submit.mockRejectedValue(new TransientProviderError('HTTP 503'));
+    for (const [run, delay] of [
+      [1, 15],
+      [2, 30],
+      [3, 60],
+    ]) {
+      queue.publish.mockClear();
+      await service.runRound({ ...job, attempt: run === 1 ? undefined : run });
+      expect(queue.publish).toHaveBeenCalledWith(
+        'mc.spot',
+        { ...job, kind: 'clip', attempt: run + 1 },
+        expect.objectContaining({ startAfterSeconds: delay }),
+      );
+    }
+    expect(moves).toEqual([]);
+    expect(cand.failCandidate).not.toHaveBeenCalled();
+  });
+
+  it('B2: na 4ª execução as duas tomadas falham com provider_transient, a versão vai a needs_attention e os créditos voltam', async () => {
+    const { service, cand, moves, queue, refunds, ledger } = setup();
+    cand.submit.mockRejectedValue(new TransientProviderError('HTTP 503'));
+    await service.runRound({ ...job, attempt: 4 });
+    expect(queue.publish).not.toHaveBeenCalled();
+    expect(cand.failCandidate).toHaveBeenCalledTimes(2);
+    expect(moves).toEqual([expect.objectContaining({ from: 'generating', to: 'needs_attention' })]);
+    expect(moves[0].patch.failure).toMatchObject({ code: 'provider_transient' });
+    expect(ledger.settlePaidCall).toHaveBeenCalledWith(
+      'call',
+      expect.objectContaining({ result: 'refused', failureCode: 'provider_transient' }),
+    );
+    expect(refunds.refundUnstartedRound).toHaveBeenCalledTimes(1);
+  });
+
+  it('B2: A no estúdio e B fora do ar na 4ª execução: só B falha; A segue sendo acompanhada', async () => {
+    const { service, cand, moves, queue } = setup();
+    cand.submit.mockImplementationOnce(async (ctx: any) => {
+      ctx.candidate.status = 'generating';
+      ctx.candidate.providerRequestId = 'job-0';
     });
+    cand.submit.mockRejectedValueOnce(new TransientProviderError('HTTP 503'));
+    cand.poll.mockResolvedValue('in_progress');
+    await service.runRound({ ...job, attempt: 4 });
+    expect(cand.failCandidate).toHaveBeenCalledTimes(1);
+    expect(cand.failCandidate.mock.calls[0][0].candidate.idx).toBe(1);
+    expect(moves).toEqual([]);
+    expect(queue.publish).toHaveBeenCalledWith(
+      'mc.spot',
+      expect.objectContaining({ kind: 'clip', poll: 1 }),
+      expect.anything(),
+    );
+  });
+
+  it('B2: poll que falha 4 vezes fecha também a tomada que estava no estúdio (nenhuma running sem job)', async () => {
+    const candidates = [0, 1].map((idx) => ({
+      id: `c${idx}`,
+      versionId: 'v1',
+      round: 0,
+      idx,
+      status: 'generating',
+      providerRequestId: `job-${idx}`,
+      engineKey: 'hedra_c3',
+      executionId: `e${idx}`,
+    }));
+    const { service, cand, moves, ledger } = setup({ candidates, uploads: true });
+    cand.poll.mockRejectedValue(new TransientProviderError('HTTP 503'));
+    await service.runRound({ ...job, poll: 3, attempt: 4 });
+    expect(cand.failCandidate).toHaveBeenCalledTimes(2);
+    expect(ledger.settlePaidCall).toHaveBeenCalledWith(
+      'call',
+      expect.objectContaining({ result: 'failed' }),
+    );
+    expect(moves[0]).toMatchObject({ from: 'generating', to: 'needs_attention' });
+  });
+
+  it('D46: rodada sem tomada pronta pede o estorno (quota do fornecedor incluída)', async () => {
+    const { service, cand, refunds } = setup();
+    cand.submit.mockRejectedValueOnce(new TerminalProviderError('402', 'quota'));
+    await service.runRound(job);
+    expect(refunds.refundUnstartedRound).toHaveBeenCalledTimes(1);
+  });
+
+  it('rodada com tomada pronta não pede estorno', async () => {
+    const { service, refunds } = setup();
+    await service.runRound(job);
+    expect(refunds.refundUnstartedRound).not.toHaveBeenCalled();
   });
 
   it('enquanto há tomada em andamento: re-enfileira o poll com atraso e NÃO fecha a rodada', async () => {

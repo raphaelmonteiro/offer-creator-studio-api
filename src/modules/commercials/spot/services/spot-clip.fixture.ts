@@ -1,5 +1,7 @@
+import { TransientProviderError } from '../../../../shared/providers/provider-errors';
 import { compiledFixture, spotDocFixture } from './spot-ops.fixture';
 import { SpotClipService } from './spot-clip.service';
+import { SpotRoundFinisher } from './spot-round-finisher';
 
 process.env.MC_FORMATS = 'spot';
 
@@ -84,7 +86,10 @@ export function setup(
     failCandidate: jest.fn(async (ctx: { candidate: Cand }, err: { code?: string }) => {
       ctx.candidate.status = 'failed';
       ctx.candidate.failure = {
-        code: err.code ?? 'compile_failed',
+        code:
+          err instanceof TransientProviderError
+            ? 'provider_transient'
+            : (err.code ?? 'compile_failed'),
         message: 'm',
         action: 'refazer',
       };
@@ -110,18 +115,30 @@ export function setup(
   const refunds = { refundUnstartedRound: jest.fn(async () => 0) };
   const executionsSvc = { resume: jest.fn(), patch: jest.fn(), finish: jest.fn() };
   const resolver = { resolve: jest.fn(() => provider) };
+  const ledger = {
+    callIdFor: jest.fn(async (): Promise<string | null> => 'call'),
+    settlePaidCall: jest.fn(async () => true),
+  };
+  const finisher = new SpotRoundFinisher(
+    dataSource as never,
+    state as never,
+    refunds as never,
+    ledger as never,
+    cand as never,
+  );
   const service = new SpotClipService(
     dataSource as never,
     resolver as never,
     inputs as never,
     cand as never,
     executionsSvc as never,
-    state as never,
     queue as never,
-    refunds as never,
+    finisher,
   );
   return {
     service,
+    ledger,
+    executions,
     refunds,
     candidates,
     cand,

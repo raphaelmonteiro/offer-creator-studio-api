@@ -12,6 +12,7 @@ function setup(
     candidates?: Row[];
     executionMeta?: Row;
     clipCalls?: number;
+    refunded?: number;
   } = {},
 ) {
   const spot = { id: 's1', userId: 'u1', revision: 9, currentVersionId: 'v1' };
@@ -51,6 +52,10 @@ function setup(
   ]);
   const updates: Array<[string, unknown, Row]> = [];
   const manager = {
+    find: jest.fn(async () =>
+      opts.refunded ? [{ id: 'e0', meta: { refundedCredits: opts.refunded, quoteId: 'q' } }] : [],
+    ),
+    findOneByOrFail: jest.fn(async () => ({ id: 'v1', ownCredits: 0, accumulatedCredits: 4 })),
     update: jest.fn(async (e: { name: string }, w: unknown, p: Row) => {
       updates.push([e.name, w, p]);
     }),
@@ -128,6 +133,17 @@ describe('SpotLifecycleService.retry', () => {
       { kind: 'clip', spotId: 's1', versionId: 'v1', round: 0 },
       expect.anything(),
     );
+  });
+
+  it('D46: retry de rodada estornada devolve o crédito à versão (a cobrança volta com o gasto)', async () => {
+    const { service, updates } = setup({ refunded: 19 });
+    await service.retry('u1', 's1', 9);
+    expect(updates).toContainEqual([
+      'McSpotVersion',
+      { id: 'v1' },
+      { ownCredits: 19, accumulatedCredits: 23 },
+    ]);
+    expect(updates).toContainEqual(['McSpotExecution', { id: 'e0' }, { meta: { quoteId: 'q' } }]);
   });
 
   it('tomada paga e reprovada (tem id de job) NÃO é regravada: sem alvo, 422', async () => {

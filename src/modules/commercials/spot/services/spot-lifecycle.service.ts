@@ -9,6 +9,7 @@ import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { McSpotExecution } from '../entities/mc-spot-execution.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { reapplyRefund } from './spot-refund.service';
 import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
 import { currentVersionOf, findOwnedSpot } from './spot-lookup';
 import { SpotCommandResult } from './spot-prepare.service';
@@ -155,6 +156,7 @@ export class SpotLifecycleService {
     token: string,
   ): Promise<void> {
     const round = Math.max(0, args.version.rounds - 1);
+    await reapplyRefund(manager, { versionId: args.version.id, round });
     for (const [candidate] of args.resettable) {
       await manager.update(
         McSpotCandidate,

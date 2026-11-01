@@ -4,18 +4,29 @@ import { job, setup } from './spot-clip.fixture';
 process.env.MC_FORMATS = 'spot';
 
 describe('SpotClipService — submit, transitórios e reentrega', () => {
-  it('R30 transitório do submit grava submitFailures SEM apagar a marca `submitted` do banco', async () => {
+  it('R30/B2 resposta HTTP de erro do estúdio: o envio não foi aceito, a repetição reenvia (submitted=false)', async () => {
     const { service, cand, executionsSvc } = setup({ uploads: true });
     cand.submit.mockImplementationOnce(async (ctx: any) => {
       ctx.execution.meta = { ...ctx.execution.meta, submitted: true };
-      throw new TransientProviderError('503');
+      throw new TransientProviderError('HTTP 503');
     });
-    await expect(service.runRound(job)).rejects.toBeInstanceOf(TransientProviderError);
+    await service.runRound(job);
     expect(executionsSvc.patch).toHaveBeenCalledWith(
       'e0',
-      expect.objectContaining({
-        meta: expect.objectContaining({ submitted: true, submitFailures: 1 }),
-      }),
+      expect.objectContaining({ meta: expect.objectContaining({ submitted: false }) }),
+    );
+  });
+
+  it('falha de rede (envio ambíguo): a marca `submitted` fica, para o fal nunca reenviar', async () => {
+    const { service, cand, executionsSvc } = setup({ uploads: true });
+    cand.submit.mockImplementationOnce(async (ctx: any) => {
+      ctx.execution.meta = { ...ctx.execution.meta, submitted: true };
+      throw new TransientProviderError('Falha de rede: reset');
+    });
+    await service.runRound(job);
+    expect(executionsSvc.patch).not.toHaveBeenCalledWith(
+      'e0',
+      expect.objectContaining({ meta: expect.objectContaining({ submitted: false }) }),
     );
   });
 
@@ -48,13 +59,5 @@ describe('SpotClipService — submit, transitórios e reentrega', () => {
         }),
       }),
     );
-  });
-
-  it('4ª falha transitória seguida: o candidato falha com provider_transient (sem mais tentativas)', async () => {
-    const { service, cand, queue } = setup({ uploads: true, executionMeta: { submitFailures: 3 } });
-    cand.submit.mockRejectedValue(new TransientProviderError('503'));
-    await service.runRound(job);
-    expect(cand.failCandidate.mock.calls[0][1]).toBeInstanceOf(TransientProviderError);
-    expect(queue.publish).not.toHaveBeenCalled();
   });
 });

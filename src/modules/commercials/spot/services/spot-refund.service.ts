@@ -1,15 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { McSpotExecution } from '../entities/mc-spot-execution.entity';
 import { McSpotQuote } from '../entities/mc-spot-quote.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 
 /**
- * Estorno dos créditos de uma rodada recusada pelo worker ANTES de qualquer chamada paga (D41:
- * texto na entrada, recorte do personagem, arquivo ausente). O `confirm` cobra a cotação na hora;
- * se não existe linha de clipe no ledger, nada foi gasto e a cobrança volta inteira. Idempotente:
- * a marca `refundedCredits` na 1ª execução da rodada impede devolver duas vezes na reentrega do job.
+ * Estorno dos créditos de uma rodada sem custo real (D41 estendida por D46): entrada recusada
+ * pelo worker (texto, recorte, arquivo ausente), estúdio fora do ar, sem saldo ou chave inválida.
+ * O `confirm` cobra a cotação na hora; se nenhuma linha de clipe teve custo real (> 0 ou
+ * desconhecido), a cobrança volta inteira. Idempotente: a marca `refundedCredits` na 1ª execução
+ * da rodada impede devolver duas vezes na reentrega do job.
  */
 @Injectable()
 export class SpotRefundService {
@@ -26,7 +27,7 @@ export class SpotRefundService {
     const first = args.executions[0];
     const quoteId = (first?.meta as { quoteId?: string } | null)?.quoteId;
     if (!first || !quoteId) return 0;
-    if (await this.hasClipCalls(args.candidateIds)) return 0;
+    if (await this.hasSpentClipCalls(args.candidateIds)) return 0;
     const credits = await this.dataSource.transaction(async (manager) => {
       const execution = await manager.findOneOrFail(McSpotExecution, {
         where: { id: first.id },
@@ -60,12 +61,50 @@ export class SpotRefundService {
     return credits;
   }
 
-  private async hasClipCalls(candidateIds: string[]): Promise<boolean> {
+  /** Custo real = linha não recusada com `actualUsd` > 0 ou ainda desconhecido (`null`). */
+  private async hasSpentClipCalls(candidateIds: string[]): Promise<boolean> {
     if (candidateIds.length === 0) return false;
     const rows = (await this.dataSource.query(
-      `SELECT 1 FROM "mc_provider_calls" WHERE "kind" = 'clip' AND "candidateId" = ANY($1::uuid[]) LIMIT 1`,
+      `SELECT 1 FROM "mc_provider_calls"
+        WHERE "kind" = 'clip' AND "candidateId" = ANY($1::uuid[])
+          AND "result" <> 'refused' AND COALESCE("actualUsd", 1) > 0 LIMIT 1`,
       [candidateIds],
     )) as unknown[];
     return rows.length > 0;
   }
+}
+
+/**
+ * `retry` de tomada estornada: a rodada volta a gastar, então o crédito devolvido volta à versão
+ * (a mesma cotação já confirmada; nunca cotação nova). Sem marca `refundedCredits`, não faz nada.
+ */
+export async function reapplyRefund(
+  manager: EntityManager,
+  args: { versionId: string; round: number },
+): Promise<number> {
+  const rows = await manager.find(McSpotExecution, {
+    where: { versionId: args.versionId, round: args.round },
+  });
+  let credits = 0;
+  for (const row of rows) {
+    const meta = (row.meta ?? {}) as Record<string, unknown>;
+    const refunded = Number(meta.refundedCredits ?? 0);
+    if (refunded <= 0) continue;
+    credits += refunded;
+    const rest = { ...meta };
+    delete rest.refundedCredits;
+    await manager.update(McSpotExecution, { id: row.id }, { meta: rest });
+  }
+  if (credits > 0) {
+    const version = await manager.findOneByOrFail(McSpotVersion, { id: args.versionId });
+    await manager.update(
+      McSpotVersion,
+      { id: version.id },
+      {
+        ownCredits: version.ownCredits + credits,
+        accumulatedCredits: version.accumulatedCredits + credits,
+      },
+    );
+  }
+  return credits;
 }

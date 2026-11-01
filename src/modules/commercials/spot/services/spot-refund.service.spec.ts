@@ -26,7 +26,7 @@ const args = {
   candidateIds: ['c0', 'c1'],
 };
 
-describe('SpotRefundService (D41)', () => {
+describe('SpotRefundService (D41, D46)', () => {
   it('sem linha de clipe no ledger: devolve os créditos COTADOS e marca a execução', async () => {
     const { service, updates } = setup();
     await expect(service.refundUnstartedRound(args)).resolves.toBe(19);
@@ -41,6 +41,14 @@ describe('SpotRefundService (D41)', () => {
     const { service, updates } = setup({ calls: 1 });
     await expect(service.refundUnstartedRound(args)).resolves.toBe(0);
     expect(updates).toHaveLength(0);
+  });
+
+  it('D46: o critério ignora linhas recusadas e de custo confirmado zero (quota, estúdio fora do ar)', async () => {
+    const { service, dataSource } = setup();
+    await service.refundUnstartedRound(args);
+    const sql = (dataSource.query.mock.calls[0] as unknown as string[])[0];
+    expect(sql).toContain(`"result" <> 'refused'`);
+    expect(sql).toContain(`COALESCE("actualUsd", 1) > 0`);
   });
 
   it('reentrega do job não devolve duas vezes', async () => {

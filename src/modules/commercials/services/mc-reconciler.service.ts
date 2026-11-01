@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { AnimationQueueService } from '../../../shared/queue/animation-queue.service';
 import { MC_WATCHDOG_MIN_AGE_MS, McOrphanStep, mcWatchdogTarget } from '../domain/mc-watchdog';
 import { McStepStatus } from '../domain/mc-state-machines';
+import { SpotRoundWatchdog } from '../spot/services/spot-round-watchdog';
 
 /**
  * Reconciliador (watchdog) de steps órfãos — ver domain/mc-watchdog.ts para a
@@ -20,6 +21,7 @@ export class McReconcilerService implements OnModuleDestroy {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly queue: AnimationQueueService,
+    private readonly spotRounds: SpotRoundWatchdog,
   ) {}
 
   /** Chamado pelo CommercialsModule apenas no processo worker (WORKER_ONLY). */
@@ -63,6 +65,7 @@ export class McReconcilerService implements OnModuleDestroy {
         `watchdog: step órfão ${step.id} (${step.type}/${step.status}) reposto em ${target.queue}`,
       );
     }
-    return requeued;
+    // spot-ator-unico: rodada de clipes sem job vivo nunca fica `generating` para sempre
+    return requeued + (await this.spotRounds.recover());
   }
 }

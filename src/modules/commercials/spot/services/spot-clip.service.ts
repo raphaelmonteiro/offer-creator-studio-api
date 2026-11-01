@@ -14,7 +14,6 @@ import {
   mcPollBackoffS,
 } from '../../domain/mc-pipeline.config';
 import { SpotCompiled } from '../domain/spot-compiled';
-import { reviewStatusFor } from '../domain/spot-review';
 import { SpotDocument } from '../domain/spot-document';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
 import { spotEngines } from '../domain/spot-engine-config';
@@ -27,7 +26,6 @@ import { ClipContext, SpotClipCandidateService } from './spot-clip-candidate.ser
 import { SpotClipInputsService } from './spot-clip-inputs.service';
 import {
   candidatePrompt,
-  roundFailure,
   roundMetaOf,
   savedInputsOf,
   SubmitRound,
@@ -35,8 +33,7 @@ import {
 } from './spot-clip-round-meta';
 import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
 import { SpotExecutionService } from './spot-execution.service';
-import { SpotRefundService } from './spot-refund.service';
-import { SpotStateService } from './spot-state.service';
+import { SpotRoundFinisher } from './spot-round-finisher';
 
 export interface SpotClipJob {
   spotId: string;
@@ -44,10 +41,13 @@ export interface SpotClipJob {
   round: number;
   /** Nº do poll (re-enfileirado com atraso); ausente = 1º passo (submit). */
   poll?: number;
+  /** Execução do job com falha transitória (1ª = ausente); a 4ª fecha a rodada (design 12.2, D47). */
+  attempt?: number;
 }
 
-/** Tentativas do submit com fornecedor fora do ar (15/30/60 s, design 12.2). */
-const SUBMIT_TRANSIENT_MAX = 4;
+/** Execuções do job com fornecedor fora do ar (15/30/60 s entre elas, design 12.2). */
+const TRANSIENT_MAX_RUNS = 4;
+const TRANSIENT_BACKOFF_S = [15, 30, 60];
 const ALERTING = new Set([PROVIDER_QUOTA_CODE, PROVIDER_AUTH_CODE]);
 
 /**
@@ -67,12 +67,24 @@ export class SpotClipService {
     private readonly inputs: SpotClipInputsService,
     private readonly candidates: SpotClipCandidateService,
     private readonly executions: SpotExecutionService,
-    private readonly state: SpotStateService,
     private readonly queue: AnimationQueueService,
-    private readonly refunds: SpotRefundService,
+    private readonly finisher: SpotRoundFinisher,
   ) {}
 
+  /**
+   * Falha do fornecedor (ou qualquer erro) NUNCA sobe ao pg-boss: repete com atraso próprio até
+   * `TRANSIENT_MAX_RUNS` e depois fecha a rodada (tomadas não enviadas `failed`, versão em
+   * `needs_attention`). Assim nenhuma execução fica `running` sem job vivo (QA B2, D47).
+   */
   async runRound(job: SpotClipJob): Promise<void> {
+    try {
+      await this.runOnce(job);
+    } catch (err) {
+      await this.onRoundError(job, err);
+    }
+  }
+
+  private async runOnce(job: SpotClipJob): Promise<void> {
     const spot = await this.dataSource.getRepository(McSpot).findOneBy({ id: job.spotId });
     const version = await this.dataSource
       .getRepository(McSpotVersion)
@@ -83,6 +95,41 @@ export class SpotClipService {
     const document = migrateSpotDocument(version.document);
     await this.submitPending(contexts, document);
     await this.pollOrFinish(job, version, contexts);
+  }
+
+  private async onRoundError(job: SpotClipJob, err: unknown): Promise<void> {
+    const run = job.attempt ?? 1;
+    if (run >= TRANSIENT_MAX_RUNS) {
+      this.logger.warn(
+        `Spot ${job.spotId}: rodada ${job.round} encerrada (${(err as Error).message})`,
+      );
+      return this.abortRound(job, err);
+    }
+    await this.queue.publish(
+      QUEUES.MC_SPOT,
+      { ...job, kind: 'clip', attempt: run + 1 },
+      {
+        startAfterSeconds: TRANSIENT_BACKOFF_S[run - 1],
+        singletonKey: `spot-clip:${job.versionId}:${job.round}:p${job.poll ?? 0}:t${run + 1}`,
+        expireInSeconds: mcExpireForQueue(QUEUES.MC_SPOT),
+      },
+    );
+  }
+
+  /** Esgotou as repetições: o que ainda não saiu do estúdio falha com o motivo; a rodada fecha. */
+  async abortRound(job: SpotClipJob, err: unknown): Promise<void> {
+    const spot = await this.dataSource.getRepository(McSpot).findOneBy({ id: job.spotId });
+    const version = await this.dataSource
+      .getRepository(McSpotVersion)
+      .findOneBy({ id: job.versionId, spotId: job.spotId });
+    if (!spot || !version || version.status !== 'generating') return;
+    const contexts = await this.contexts(spot, version, job.round);
+    const doomed = job.poll ? ['pending', 'generating'] : ['pending'];
+    for (const ctx of contexts) {
+      if (doomed.includes(ctx.candidate.status)) await this.finisher.abortCandidate(ctx, err);
+    }
+    if (job.poll) return this.finisher.finish(version, job.round);
+    await this.pollOrFinish({ ...job, attempt: undefined }, version, contexts);
   }
 
   /** Um contexto por candidato da rodada ainda não terminado, com motor, execução e provedor. */
@@ -133,7 +180,6 @@ export class SpotClipService {
     } catch (err) {
       if (err instanceof TransientProviderError) throw err;
       for (const ctx of todo) await this.candidates.failCandidate(ctx, err);
-      await this.refundRefused(todo);
       return;
     }
     if (!round) return;
@@ -144,15 +190,6 @@ export class SpotClipService {
         return;
       }
     }
-  }
-
-  /** D41: entrada recusada antes de qualquer chamada paga devolve os créditos cobrados no `confirm`. */
-  private refundRefused(todo: ClipContext[]): Promise<number> {
-    return this.refunds.refundUnstartedRound({
-      versionId: todo[0].version.id,
-      executions: todo.map((c) => c.execution),
-      candidateIds: todo.map((c) => c.candidate.id),
-    });
   }
 
   /** Imagem/áudio montados e enviados uma vez; as URLs ficam na execução (reentrega = mesmo corpo). */
@@ -201,22 +238,17 @@ export class SpotClipService {
     ctx: ClipContext,
     err: unknown,
   ): Promise<TerminalProviderError | null> {
-    if (err instanceof TerminalProviderError) {
-      await this.candidates.failCandidate(ctx, err);
-      return ALERTING.has(err.code) ? err : null;
-    }
-    if (err instanceof TransientProviderError) {
-      const failures =
-        Number((ctx.execution.meta as { submitFailures?: number })?.submitFailures ?? 0) + 1;
-      if (failures >= SUBMIT_TRANSIENT_MAX) {
-        await this.candidates.failCandidate(ctx, err);
-        return null;
+    if (!(err instanceof TerminalProviderError)) {
+      // resposta HTTP de erro = o estúdio não aceitou o envio: a repetição pode reenviar (mesma chave)
+      if (err instanceof TransientProviderError && /^HTTP \d{3}/.test(err.message)) {
+        await this.executions.patch(ctx.execution.id, {
+          meta: { ...ctx.execution.meta, submitted: false },
+        });
       }
-      await this.executions.patch(ctx.execution.id, {
-        meta: { ...ctx.execution.meta, submitFailures: failures },
-      });
+      throw err;
     }
-    throw err;
+    await this.candidates.failCandidate(ctx, err);
+    return ALERTING.has(err.code) ? err : null;
   }
 
   /** Poll de quem está gerando; sobrando em andamento, re-enfileira com atraso; senão fecha a rodada. */
@@ -236,7 +268,7 @@ export class SpotClipService {
       if ((await this.candidates.poll(ctx)) === 'in_progress') waiting = true;
     }
     if (waiting) return this.scheduleNextPoll(job);
-    await this.finishRound(version, job.round);
+    await this.finisher.finish(version, job.round);
   }
 
   private async scheduleNextPoll(job: SpotClipJob): Promise<void> {
@@ -250,34 +282,5 @@ export class SpotClipService {
         expireInSeconds: mcExpireForQueue(QUEUES.MC_SPOT),
       },
     );
-  }
-
-  /**
-   * ≥ 1 tomada pronta → `in_review`; nenhuma → `needs_attention` com o texto do catálogo. Pronta
-   * mas nenhuma escolhível (todas com enquadramento reprovado, em nenhuma rodada) → `rejected`:
-   * a única saída é "gerar outro".
-   */
-  private async finishRound(version: McSpotVersion, round: number): Promise<void> {
-    const all = await this.dataSource
-      .getRepository(McSpotCandidate)
-      .findBy({ versionId: version.id });
-    const rows = all.filter((r) => r.round === round);
-    if (rows.some((r) => r.status === 'pending' || r.status === 'generating')) return;
-    const ready = rows.some((r) => r.status === 'ready');
-    const failure = ready ? null : roundFailure(rows);
-    const base = { spotId: version.spotId, versionId: version.id };
-    await this.dataSource.transaction(async (manager) => {
-      await this.state.move(manager, {
-        ...base,
-        from: 'generating',
-        to: ready ? 'in_review' : 'needs_attention',
-        ...(failure ? { patch: { failure } } : {}),
-      });
-      if (ready && reviewStatusFor(all) === 'rejected') {
-        await this.state.move(manager, { ...base, from: 'in_review', to: 'rejected' });
-      }
-    });
-    if (failure)
-      this.logger.warn(`Spot ${version.spotId}: rodada ${round} sem tomada (${failure.code})`);
   }
 }
