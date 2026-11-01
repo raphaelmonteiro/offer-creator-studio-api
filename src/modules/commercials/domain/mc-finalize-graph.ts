@@ -83,7 +83,7 @@ export interface FinalizeGraphInput {
   durationMs: number;
   /**
    * `spot` (D9/§10.7b, QA-r2 B4): arte intocada com janela em movimento; o Instagram sai com
-   * crf 10 + preset slow para o entregue ficar ≥ 50 dB fora da região. Demais formatos: omitido.
+   * crf 6 + preset slow, sem VBV, para o entregue ficar ≥ 50 dB fora da região. Demais formatos: omitido.
    */
   stillArtQuality?: boolean;
 }
@@ -99,8 +99,11 @@ export const MC_WHATSAPP_MAX_VIDEO_KBPS = 5000;
 /** Piso de bitrate de vídeo. */
 export const MC_WHATSAPP_MIN_VIDEO_KBPS = 200;
 export const MC_FINALIZE_AUDIO_KBPS = 128;
-/** CRF do Instagram no spot (medido: crf 18 deixava 48,78 dB nos quadros iniciais). */
-export const MC_SPOT_INSTAGRAM_CRF = 10;
+/**
+ * CRF do Instagram no spot (D51, medido sobre o composto real da 3.4: crf 10 com VBV 20M/30M dava
+ * 49,46 dB nos quadros 0/5/15; sem VBV, crf 6 dá mín. 53,05 dB, 24,7 MB para 19,6 s).
+ */
+export const MC_SPOT_INSTAGRAM_CRF = 6;
 
 /**
  * Degraus de resolução do WhatsApp: o bitrate cai primeiro; a resolução só
@@ -127,8 +130,9 @@ export interface EncodeProfile {
   preset: 'veryfast' | 'slow';
   /** Bitrate de vídeo alvo (WhatsApp); null no Instagram. */
   videoBitrateKbps: number | null;
-  maxrateKbps: number;
-  bufsizeKbps: number;
+  /** Teto de bitrate (VBV); null = sem VBV (spot: o VBV limita o 1º quadro, ver D51). */
+  maxrateKbps: number | null;
+  bufsizeKbps: number | null;
   audioBitrate: string;
   audioRate: number;
   /** Resolução de saída (WhatsApp pode reduzir). */
@@ -213,8 +217,10 @@ export function encodeProfileFor(
     crf: opts.stillArtQuality ? MC_SPOT_INSTAGRAM_CRF : 18,
     preset: opts.stillArtQuality ? 'slow' : 'veryfast',
     videoBitrateKbps: null,
-    maxrateKbps: 20_000,
-    bufsizeKbps: 30_000,
+    // O VBV (qualquer valor) limita o 1º I-frame do x264 em ~3,4 Mbit e prende os primeiros quadros
+    // em ~49,5 dB; no spot o pico medido sem VBV é 11 Mbit/s, abaixo dos 20 do Instagram.
+    maxrateKbps: opts.stillArtQuality ? null : 20_000,
+    bufsizeKbps: opts.stillArtQuality ? null : 30_000,
     audioBitrate: `${MC_FINALIZE_AUDIO_KBPS}k`,
     audioRate: 48000,
     width: frame.width,
@@ -239,11 +245,10 @@ export function encodeArgsFor(profile: EncodeProfile): string[] {
   ];
   if (profile.crf != null) video.push('-crf', String(profile.crf));
   else video.push('-b:v', `${profile.videoBitrateKbps}k`);
+  if (profile.maxrateKbps != null && profile.bufsizeKbps != null) {
+    video.push('-maxrate', `${profile.maxrateKbps}k`, '-bufsize', `${profile.bufsizeKbps}k`);
+  }
   video.push(
-    '-maxrate',
-    `${profile.maxrateKbps}k`,
-    '-bufsize',
-    `${profile.bufsizeKbps}k`,
     '-bf',
     String(profile.bframes),
     '-g',
