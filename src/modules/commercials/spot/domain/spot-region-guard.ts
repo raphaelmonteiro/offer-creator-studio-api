@@ -1,5 +1,5 @@
 import { SpotRuleError } from './spot-errors';
-import { SpotBeat, SpotBox, SpotCoverageRegion } from './spot-document';
+import { SpotBeat, SpotBox, SpotCoverageRegion, SpotDocument } from './spot-document';
 import { SpotRegionIssue, validateRegion } from './spot-region';
 
 const KIND_LABEL: Record<SpotCoverageRegion['kind'], string> = {
@@ -26,6 +26,9 @@ function overlapMessage(region: SpotCoverageRegion, beats: SpotBeat[]): string {
 }
 
 /**
+ * Em `full_frame` a região é o quadro inteiro (o clipe cobre tudo e os blocos voltam por código):
+ * não há "área livre" a validar (O1 da QA, D46b).
+ *
  * Região do personagem ∩ regiões cobertas = ∅, antes de qualquer chamada paga (design 10.5):
  * recusa 422 `SPOT_REGION_INVALID` com `details { reason, blocks[] }`; o texto nomeia o bloco
  * atingido. Usada no `prepare`, na cotação, no `confirm` e no `PATCH draft`.
@@ -35,7 +38,10 @@ export function assertRegionFree(args: {
   coverage: SpotCoverageRegion[];
   art: { widthPx: number; heightPx: number };
   beats: SpotBeat[];
+  /** `full_frame` dispensa a validação de área livre. */
+  mode?: SpotDocument['mode'];
 }): void {
+  if (args.mode === 'full_frame') return;
   const issues = validateRegion(args.region, args.coverage, args.art);
   if (issues.length === 0) return;
   const first = issues[0];

@@ -70,6 +70,8 @@ export class SpotDraftService {
   async validate(userId: string, spotId: string, dto: ValidateRegionDto) {
     const spot = await findOwnedSpot(this.dataSource, userId, spotId);
     const document = migrateSpotDocument((await currentVersionOf(this.dataSource, spot)).document);
+    // em `full_frame` a região é o quadro inteiro: não há área livre a validar (O1)
+    if (document.mode === 'full_frame') return { valid: true, issues: [] };
     const regions = dto.coverage
       ? dto.coverage.map((c, i) => ({
           id: `tmp-${i}`,

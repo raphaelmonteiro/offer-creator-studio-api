@@ -31,6 +31,16 @@ describe('assertRegionFree — região ∩ cobertas = ∅ antes do submit (desig
     );
   });
 
+  it('O1: em full_frame a região é o quadro inteiro e a área livre não é exigida', () => {
+    const full = { x: 0, y: 0, w: 1, h: 1 };
+    expect(() =>
+      assertRegionFree({ region: full, coverage: [price2], art, beats, mode: 'full_frame' }),
+    ).not.toThrow();
+    expect(() =>
+      assertRegionFree({ region: full, coverage: [price2], art, beats, mode: 'over_art' }),
+    ).toThrow(expect.objectContaining({ code: 'SPOT_REGION_INVALID' }));
+  });
+
   it('a folga de 4 px conta: a 2 px do bloco é recusado, a ~5 px passa', () => {
     expect(attempt({ x: 0.298, y: 0.5, w: 0.2, h: 0.2 })).toThrow(
       expect.objectContaining({ code: 'SPOT_REGION_INVALID' }),

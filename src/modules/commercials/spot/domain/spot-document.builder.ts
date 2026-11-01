@@ -143,7 +143,14 @@ export function buildCoverage(
   };
 }
 
+/** Quadro inteiro: a região do personagem em `full_frame` quando não há canto livre (O1). */
+const FULL_FRAME_REGION: SpotBox = { x: 0, y: 0, w: 1, h: 1 };
+
 function resolveRegion(input: BuildSpotDocumentInput, coverage: SpotDocument['coverage']): SpotBox {
+  if (input.mode === 'full_frame') {
+    // o clipe cobre o quadro e os blocos voltam por código: não há "área livre" a exigir
+    return input.region ?? suggestRegion(coverage.regions, input.art) ?? FULL_FRAME_REGION;
+  }
   if (!input.region) {
     const suggested = suggestRegion(coverage.regions, input.art);
     if (!suggested) {

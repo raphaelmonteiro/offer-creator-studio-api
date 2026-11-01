@@ -147,6 +147,7 @@ export async function estimateOperation(ctx: EstimateContext): Promise<QuoteEsti
     coverage: document.coverage.regions,
     art: document.art,
     beats: document.beats,
+    mode: document.mode,
   });
   let audioMs = compiled.totalMs;
   let speechChars = 0;

@@ -91,6 +91,15 @@ describe('buildSpotDocument', () => {
     );
   });
 
+  it('O1: full_frame com todos os cantos cobertos não recusa: a região é o quadro inteiro', () => {
+    const everywhere = [{ kind: 'text' as const, box: { x: 0, y: 0, w: 1, h: 1 } }];
+    const doc = buildSpotDocument(base({ mode: 'full_frame', coverage: everywhere }));
+    expect(doc.region).toEqual({ x: 0, y: 0, w: 1, h: 1 });
+    // com canto livre, a região continua sendo o canto sugerido (mantém o documento coerente se voltar a over_art)
+    const free = buildSpotDocument(base({ mode: 'full_frame' }));
+    expect(free.region.w).toBeLessThan(1);
+  });
+
   it('região sobre bloco coberto, sem canto livre e índice de oferta inexistente', () => {
     const covered = [{ kind: 'price' as const, box: { x: 0.5, y: 0.6, w: 0.5, h: 0.4 } }];
     expect(() =>

@@ -147,6 +147,7 @@ export class SpotConfirmService {
       coverage: document.coverage.regions,
       art: document.art,
       beats: document.beats,
+      mode: document.mode,
     });
     const round = roundCost({ document, audioMs: compiled.totalMs });
     this.providers.resolve(round.plan.engine.key);

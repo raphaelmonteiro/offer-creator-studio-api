@@ -28,6 +28,7 @@ export function assertDocumentPreparable(document: SpotDocument, offersMax: numb
     coverage: document.coverage.regions,
     art: document.art,
     beats: document.beats,
+    mode: document.mode,
   });
   assertOfferCount(document.beats.filter((b) => b.kind === 'offer').length, offersMax);
   assertBeatsSpeakable(document.beats);

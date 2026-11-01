@@ -126,6 +126,7 @@ export function applyDraftPatch(
     coverage: next.coverage.regions,
     art: next.art,
     beats: next.beats,
+    mode: next.mode,
   });
   return next;
 }
