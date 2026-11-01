@@ -237,6 +237,8 @@ export class McKitProcessor {
       return;
     }
 
+    // R58: sem jobId, o id da rodada de alerta é um só por execução (não um por slot)
+    const alertRoundId = generationKey ?? `refs:${kit.id}:${Date.now()}`;
     let mascotImage: Buffer;
     try {
       mascotImage = await this.loadIdentityImage(kit);
@@ -286,7 +288,7 @@ export class McKitProcessor {
             detail: { slot: refSlot, error: message.slice(0, 300), ...providerErrorDetail(err) },
           }),
         );
-        await this.alertImageRound(kit, generationKey, err);
+        await this.alertImageRound(kit, alertRoundId, err);
         if (err instanceof TerminalProviderError && err.code === 'quota') {
           quota = message;
           break;
@@ -429,14 +431,9 @@ export class McKitProcessor {
   }
 
   /** Falta de saldo/chave na imagem: `admin_alert` do kit, uma vez por rodada (design 13). */
-  private async alertImageRound(
-    kit: McCharacterKit,
-    generationKey: string | null,
-    err: unknown,
-  ): Promise<void> {
+  private async alertImageRound(kit: McCharacterKit, roundId: string, err: unknown): Promise<void> {
     const errorCode = kitImageAlertCode(err);
     if (!errorCode) return;
-    const roundId = generationKey ?? `refs:${Date.now()}`;
     const line = await recordKitImageAlertOnce(
       { dataSource: this.dataSource, commercials: this.commercials },
       kit,

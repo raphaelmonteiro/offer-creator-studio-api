@@ -185,19 +185,7 @@ export class McKitCandidatesProcessor {
             detail: { roundId, idx: row.idx, candidateKind: kind, error: message.slice(0, 300) },
           }),
         );
-        const errorCode = kitImageAlertCode(err);
-        if (errorCode) {
-          const line = await recordKitImageAlertOnce(
-            { dataSource: this.dataSource, commercials: this.commercials },
-            kit,
-            {
-              roundId,
-              errorCode,
-              scope: 'candidates',
-            },
-          );
-          if (line) this.logger.error(line);
-        }
+        await this.alertCandidateRound(kit, roundId, err);
       }
     }
 
@@ -549,5 +537,17 @@ export class McKitCandidatesProcessor {
       { kind: 'mc_kit', kitId: kit.id, status, event },
       MC_EVENTS_CHANNEL,
     );
+  }
+
+  /** Falta de saldo/chave na imagem do candidato: `admin_alert` do kit, uma vez por rodada (design 13). */
+  private async alertCandidateRound(kit: McCharacterKit, roundId: string, err: unknown) {
+    const errorCode = kitImageAlertCode(err);
+    if (!errorCode) return;
+    const line = await recordKitImageAlertOnce(
+      { dataSource: this.dataSource, commercials: this.commercials },
+      kit,
+      { roundId, errorCode, scope: 'candidates' },
+    );
+    if (line) this.logger.error(line);
   }
 }
