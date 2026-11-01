@@ -59,6 +59,7 @@ describe('SpotCoverageDetectService', () => {
   const kit = process.env.MC_KIT_PROVIDER;
   beforeEach(() => {
     process.env.MC_KIT_PROVIDER = 'mock';
+    delete process.env.MC_SPOT_COVERAGE_MOCK;
   });
   afterAll(() => {
     if (kit === undefined) delete process.env.MC_KIT_PROVIDER;
@@ -73,6 +74,19 @@ describe('SpotCoverageDetectService', () => {
     expect(out.regions[0]).toMatchObject({ origin: 'detected' });
     expect(gemini.describeImages).not.toHaveBeenCalled();
     expect(ledger.recordPaidCall).not.toHaveBeenCalled();
+  });
+
+  it('mock error: devolve regions [] com error (200), sem exceção', async () => {
+    process.env.MC_SPOT_COVERAGE_MOCK = 'error';
+    try {
+      const { service } = await setup();
+      await expect(service.detect('u', 's')).resolves.toMatchObject({
+        regions: [],
+        error: expect.any(String),
+      });
+    } finally {
+      delete process.env.MC_SPOT_COVERAGE_MOCK;
+    }
   });
 
   it('spot de outro usuário é 404; fora de draft/compiled é 409 SPOT_INVALID_STATE', async () => {

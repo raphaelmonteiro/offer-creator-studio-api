@@ -33,6 +33,15 @@ export interface CoverageDetectResult {
 
 const isMock = () => (process.env.MC_KIT_PROVIDER || 'mock') === 'mock';
 
+/** `MC_SPOT_COVERAGE_MOCK=ok|error` (só com provedor falso): `error` simula visão fora do ar. */
+export function coverageMock(env: NodeJS.ProcessEnv = process.env): 'ok' | 'error' {
+  const raw = env.MC_SPOT_COVERAGE_MOCK?.trim().toLowerCase() || 'ok';
+  if (raw !== 'ok' && raw !== 'error') {
+    throw new Error(`MC_SPOT_COVERAGE_MOCK: valor inválido "${raw}" (aceitos: ok, error)`);
+  }
+  return raw;
+}
+
 /**
  * `POST spots/:id/coverage/detect` (design 7.3, rota 6): sugestão de regiões de texto, preço, foto e
  * logo da arte por visão (Gemini). Não grava o documento; falha da visão NUNCA vira erro HTTP
@@ -65,7 +74,11 @@ export class SpotCoverageDetectService {
     if (document.art.kind !== 'upload') {
       return { regions: [], model, error: 'A cobertura desta arte já vem do layout.' };
     }
-    if (isMock()) return { regions: SPOT_COVERAGE_DETECT_MOCK.map((r) => ({ ...r })), model };
+    if (isMock()) {
+      if (coverageMock() === 'error')
+        return { regions: [], model, error: 'visão indisponível (mock)' };
+      return { regions: SPOT_COVERAGE_DETECT_MOCK.map((r) => ({ ...r })), model };
+    }
     return this.detectWithVision({
       userId,
       spotId,
