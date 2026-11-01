@@ -64,6 +64,7 @@ describe('McKitProcessor — geração do kit na fila mc.image (plano §4)', () 
     softDelete: jest.Mock;
     save: jest.Mock;
     increment: jest.Mock;
+    query: jest.Mock;
   };
   let dataSource: { getRepository: jest.Mock; transaction: jest.Mock };
   let transitions: { casTransition: jest.Mock; notify: jest.Mock };
@@ -138,6 +139,7 @@ describe('McKitProcessor — geração do kit na fila mc.image (plano §4)', () 
       // a referência nasce na transação do registro de custo (2.6)
       save: jest.fn((_entity: unknown, obj: Record<string, unknown>) => testAssetRepo.save(obj)),
       increment: jest.fn().mockResolvedValue(undefined),
+      query: jest.fn().mockResolvedValue([]),
     };
     // Repositórios e manager DESTE teste presos na closure: uma execução que
     // sobre de um teste anterior nunca escreve nos mocks do teste seguinte.
@@ -1030,6 +1032,20 @@ describe('McKitProcessor — geração do kit na fila mc.image (plano §4)', () 
       await processor.process({ kitId: 'kit-1' }, 'job-1');
 
       expect(gemini.generateImageWithModel).toHaveBeenCalledTimes(1);
+      // B3: quota na imagem do personagem grava UM admin_alert da geração (refKind kit)
+      expect(commercials.appendEvent).toHaveBeenCalledWith(
+        manager,
+        expect.objectContaining({
+          kind: 'admin_alert',
+          refKind: 'kit',
+          refId: 'kit-1',
+          detail: expect.objectContaining({
+            roundId: 'job-1',
+            errorCode: 'quota',
+            scope: 'references',
+          }),
+        }),
+      );
       expect(commercials.appendEvent).toHaveBeenCalledWith(
         manager,
         expect.objectContaining({

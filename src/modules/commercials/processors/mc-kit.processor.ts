@@ -58,6 +58,7 @@ import { McCharacterKit } from '../entities/mc-character-kit.entity';
 import { McEvent } from '../entities/mc-event.entity';
 import { McKitCandidate } from '../entities/mc-kit-candidate.entity';
 import { McKitReferencesJob } from '../services/mc-kit-candidates.service';
+import { kitImageAlertCode, recordKitImageAlertOnce } from '../services/mc-kit-image-alert';
 import { costMetadata, MC_KIT_COST_EVENT, recordKitProviderCost } from '../services/mc-kit-costs';
 import { FAL_FLARE_EDIT_MODEL } from '../services/fal-flare-character-image';
 import { CharacterImageService } from '../services/character-image.provider';
@@ -285,6 +286,7 @@ export class McKitProcessor {
             detail: { slot: refSlot, error: message.slice(0, 300), ...providerErrorDetail(err) },
           }),
         );
+        await this.alertImageRound(kit, generationKey, err);
         if (err instanceof TerminalProviderError && err.code === 'quota') {
           quota = message;
           break;
@@ -424,6 +426,23 @@ export class McKitProcessor {
         await this.notifyKit(manager, kit, McKitStatus.REVIEW);
       });
     }
+  }
+
+  /** Falta de saldo/chave na imagem: `admin_alert` do kit, uma vez por rodada (design 13). */
+  private async alertImageRound(
+    kit: McCharacterKit,
+    generationKey: string | null,
+    err: unknown,
+  ): Promise<void> {
+    const errorCode = kitImageAlertCode(err);
+    if (!errorCode) return;
+    const roundId = generationKey ?? `refs:${Date.now()}`;
+    const line = await recordKitImageAlertOnce(
+      { dataSource: this.dataSource, commercials: this.commercials },
+      kit,
+      { roundId, errorCode, scope: 'references' },
+    );
+    if (line) this.logger.error(line);
   }
 
   // ─────────────────────────────── geração ───────────────────────────────

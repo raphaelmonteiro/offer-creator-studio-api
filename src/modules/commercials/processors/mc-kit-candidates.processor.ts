@@ -35,6 +35,7 @@ import { McCharacterKit } from '../entities/mc-character-kit.entity';
 import { McKitCandidate } from '../entities/mc-kit-candidate.entity';
 import { CharacterImageService } from '../services/character-image.provider';
 import { listStyleReferences } from '../services/mc-kit-candidates.service';
+import { kitImageAlertCode, recordKitImageAlertOnce } from '../services/mc-kit-image-alert';
 import { costMetadata, recordKitProviderCost } from '../services/mc-kit-costs';
 import { McKitViewService } from '../services/mc-kit-view.service';
 import { McStorageService } from '../services/mc-storage.service';
@@ -184,6 +185,19 @@ export class McKitCandidatesProcessor {
             detail: { roundId, idx: row.idx, candidateKind: kind, error: message.slice(0, 300) },
           }),
         );
+        const errorCode = kitImageAlertCode(err);
+        if (errorCode) {
+          const line = await recordKitImageAlertOnce(
+            { dataSource: this.dataSource, commercials: this.commercials },
+            kit,
+            {
+              roundId,
+              errorCode,
+              scope: 'candidates',
+            },
+          );
+          if (line) this.logger.error(line);
+        }
       }
     }
 
