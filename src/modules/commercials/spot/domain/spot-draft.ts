@@ -81,7 +81,12 @@ function nextCoverage(
   patch: SpotDraftPatch,
   beats: SpotBeat[],
 ): SpotDocument['coverage'] {
-  if (patch.coverage) return buildCoverage(patch.coverage, beats, document.art.kind === 'chroma');
+  if (patch.coverage) {
+    const built = buildCoverage(patch.coverage, beats, document.art.kind === 'chroma');
+    return document.coverage.characterBox === undefined
+      ? built
+      : { ...built, characterBox: document.coverage.characterBox };
+  }
   return { ...document.coverage, regions: remapCoverage(document, beats) };
 }
 

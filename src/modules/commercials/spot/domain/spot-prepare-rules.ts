@@ -3,7 +3,7 @@ import { assertBeatsSpeakable } from './spot-beats';
 import { assertOfferCount } from './spot-document.builder';
 import { SpotDocument } from './spot-document';
 import { assertTierAndMode } from './spot-planner';
-import { assertRegionFree } from './spot-region-guard';
+import { assertInitialWindowCoversCharacter, assertRegionFree } from './spot-region-guard';
 
 /**
  * Regras do `prepare` que NÃO precisam do áudio medido, na ordem do design 10 e ANTES de
@@ -30,6 +30,8 @@ export function assertDocumentPreparable(document: SpotDocument, offersMax: numb
     beats: document.beats,
     mode: document.mode,
   });
+  // a janela inicial precisa cobrir o personagem da arte (B8, D53); sem caixa detectada não bloqueia
+  assertInitialWindowCoversCharacter(document);
   assertOfferCount(document.beats.filter((b) => b.kind === 'offer').length, offersMax);
   assertBeatsSpeakable(document.beats);
   assertTierAndMode({

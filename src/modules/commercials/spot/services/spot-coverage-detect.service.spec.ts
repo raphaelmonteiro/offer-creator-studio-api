@@ -2,7 +2,11 @@ import * as sharp from 'sharp';
 import { AnimationAsset } from '../../../../shared/media-assets/animation-asset.entity';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
-import { parseCoverageDetect } from '../domain/spot-coverage-detect';
+import {
+  parseCharacterBox,
+  parseCoverageDetect,
+  SPOT_COVERAGE_DETECT_PROMPT,
+} from '../domain/spot-coverage-detect';
 import { SpotCoverageDetectService } from './spot-coverage-detect.service';
 
 const document = (kind: 'upload' | 'chroma') => ({
@@ -39,7 +43,8 @@ async function setup(
     ],
     [AnimationAsset, { findOneBy: jest.fn(async () => ({ fileUrl: '/uploads/a.png' })) }],
   ]);
-  const dataSource = { getRepository: (e: unknown) => repos.get(e) };
+  const query = jest.fn(async () => []);
+  const dataSource = { getRepository: (e: unknown) => repos.get(e), query };
   const storage = { readUploadsFile: jest.fn(async () => png) };
   const gemini = { describeImages: jest.fn() };
   const ledger = {
@@ -52,7 +57,7 @@ async function setup(
     gemini as never,
     ledger as never,
   );
-  return { service, gemini, ledger };
+  return { service, gemini, ledger, query };
 }
 
 describe('SpotCoverageDetectService', () => {
@@ -149,6 +154,65 @@ describe('SpotCoverageDetectService', () => {
       regions: [],
       error: expect.any(String),
     });
+  });
+});
+
+describe('caixa do personagem (B8, D53)', () => {
+  const kit = process.env.MC_KIT_PROVIDER;
+  beforeEach(() => {
+    process.env.MC_KIT_PROVIDER = 'gemini';
+  });
+  afterAll(() => {
+    if (kit === undefined) delete process.env.MC_KIT_PROVIDER;
+    else process.env.MC_KIT_PROVIDER = kit;
+  });
+
+  it('a mesma chamada de visão pede o personagem; a caixa volta e é gravada ao lado da cobertura', async () => {
+    const { service, gemini, query } = await setup();
+    gemini.describeImages.mockResolvedValue(
+      '{"regions":[],"character":{"x":0.02,"y":0.03,"w":0.5,"h":0.4}}',
+    );
+    const out = await service.detect('u', 's');
+    expect(gemini.describeImages).toHaveBeenCalledTimes(1);
+    expect(gemini.describeImages.mock.calls[0][0].prompt).toBe(SPOT_COVERAGE_DETECT_PROMPT);
+    expect(SPOT_COVERAGE_DETECT_PROMPT).toMatch(/CHARACTER/);
+    expect(out.characterBox).toEqual({ x: 0.02, y: 0.03, w: 0.5, h: 0.4 });
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("'{coverage,characterBox}'"), [
+      'v',
+      '{"x":0.02,"y":0.03,"w":0.5,"h":0.4}',
+    ]);
+  });
+
+  it('sem personagem visível: characterBox null é gravado; resposta sem o campo não grava', async () => {
+    const { service, gemini, query } = await setup();
+    gemini.describeImages.mockResolvedValueOnce('{"regions":[],"character":null}');
+    expect((await service.detect('u', 's')).characterBox).toBeNull();
+    expect(query).toHaveBeenCalledWith(expect.any(String), ['v', 'null']);
+    query.mockClear();
+    gemini.describeImages.mockResolvedValueOnce('{"regions":[]}');
+    const out = await service.detect('u', 's');
+    expect(out).not.toHaveProperty('characterBox');
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('falha ao gravar não derruba a sugestão', async () => {
+    const { service, gemini, query } = await setup();
+    query.mockRejectedValueOnce(new Error('db'));
+    gemini.describeImages.mockResolvedValue('{"regions":[],"character":null}');
+    await expect(service.detect('u', 's')).resolves.toMatchObject({ characterBox: null });
+  });
+
+  it('parseCharacterBox: limita ao quadro, null para inválida, undefined sem o campo', () => {
+    expect(parseCharacterBox('{"character":{"x":0.8,"y":0,"w":0.5,"h":0.3}}')).toEqual({
+      x: 0.8,
+      y: 0,
+      w: expect.closeTo(0.2),
+      h: 0.3,
+    });
+    expect(parseCharacterBox('{"character":{"x":"a","y":0,"w":1,"h":1}}')).toBeNull();
+    expect(parseCharacterBox('{"character":null}')).toBeNull();
+    expect(parseCharacterBox('{"regions":[]}')).toBeUndefined();
+    expect(parseCharacterBox('lixo')).toBeUndefined();
   });
 });
 

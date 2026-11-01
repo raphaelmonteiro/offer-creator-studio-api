@@ -120,7 +120,7 @@ export function checkNewRegion(
     beats: document.beats,
   });
   assertCharacterCovered({
-    initial: initialRegion,
+    required: initialRegion,
     next: params.region,
     contextSource: document.contextSource,
   });

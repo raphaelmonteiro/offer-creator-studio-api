@@ -61,9 +61,9 @@ const document = {
   },
 };
 
-function setup(status: string, revision = 3) {
+function setup(status: string, revision = 3, doc: unknown = document) {
   const spot = { id: 's1', userId: 'u1', currentVersionId: 'v1', revision };
-  const version = { id: 'v1', spotId: 's1', version: 1, status, document };
+  const version = { id: 'v1', spotId: 's1', version: 1, status, document: doc };
   const repos = new Map<unknown, unknown>([
     [McSpot, { findOneBy: jest.fn().mockResolvedValue(spot) }],
     [McSpotVersion, { findOneBy: jest.fn().mockResolvedValue(version) }],
@@ -182,7 +182,59 @@ describe('SpotDraftService', () => {
       region: { x: 0.45, y: 0.45, w: 0.3, h: 0.3 },
       coverage: [],
     });
-    expect(ok).toEqual({ valid: true, issues: [] });
+    expect(ok).toEqual({
+      valid: true,
+      issues: [],
+      warnings: ['CHARACTER_BOX_UNKNOWN'],
+    });
     expect(manager.update).not.toHaveBeenCalled();
+  });
+
+  describe('region/validate com a caixa do personagem (B8, D53)', () => {
+    const withBox = (characterBox: unknown) => ({
+      ...document,
+      coverage: { ...document.coverage, characterBox },
+    });
+    const box = { x: 0.02, y: 0.02, w: 0.5, h: 0.4 };
+
+    it('janela que deixa parte do personagem de fora: 422 CHARACTER_UNCOVERED com suggested', async () => {
+      const { service } = setup('draft', 3, withBox(box));
+      await expect(
+        service.validate('u1', 's1', { region: { x: 0, y: 0, w: 0.47, h: 0.34 } }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'SPOT_REGION_INVALID',
+          message: expect.stringMatching(/cobrir todo o personagem da arte/),
+          details: {
+            reason: 'CHARACTER_UNCOVERED',
+            characterBox: box,
+            suggested: { x: 0, y: 0, w: 0.56, h: 0.46 },
+          },
+        },
+      });
+    });
+
+    it('janela que cobre a caixa: válida, sem aviso', async () => {
+      const { service } = setup('draft', 3, withBox(box));
+      await expect(
+        service.validate('u1', 's1', { region: { x: 0, y: 0, w: 0.56, h: 0.46 } }),
+      ).resolves.toEqual({ valid: true, issues: [], warnings: [] });
+    });
+
+    it('detecção sem personagem (null): não bloqueia e avisa CHARACTER_BOX_UNKNOWN', async () => {
+      const { service } = setup('draft', 3, withBox(null));
+      await expect(
+        service.validate('u1', 's1', { region: { x: 0, y: 0, w: 0.47, h: 0.34 } }),
+      ).resolves.toEqual({ valid: true, issues: [], warnings: ['CHARACTER_BOX_UNKNOWN'] });
+    });
+
+    it('rascunho (PATCH draft) continua isento', async () => {
+      const { service, manager } = setup('draft', 3, withBox(box));
+      await service.update('u1', 's1', {
+        expectedRevision: 3,
+        region: { x: 0.5, y: 0.7, w: 0.4, h: 0.3 },
+      });
+      expect(manager.update).toHaveBeenCalled();
+    });
   });
 });

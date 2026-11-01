@@ -92,6 +92,11 @@ export interface SpotDocument {
     status: 'confirmed' | 'pending';
     source: 'layout' | 'operator' | 'detected';
     regions: SpotCoverageRegion[];
+    /**
+     * Caixa do personagem já desenhado na arte (`art_as_is`), gravada por `coverage/detect` (D53).
+     * `undefined` = a detecção não rodou; `null` = rodou e não viu personagem.
+     */
+    characterBox?: SpotBox | null;
   };
   beats: SpotBeat[];
   plan: { preset: SpotPreset; candidatesPerRound: 2 };

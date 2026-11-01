@@ -9,6 +9,7 @@ import { SpotDocument } from '../domain/spot-document';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
 import { parseSpotConfig } from '../domain/spot-engine-config';
 import { SpotRuleError, spotErrorToHttp } from '../domain/spot-errors';
+import { assertInitialWindowCoversCharacter } from '../domain/spot-region-guard';
 import { validateRegion, SpotRegionIssue } from '../domain/spot-region';
 import { SPOT_EDITABLE_STATUSES } from '../domain/spot-state-machine';
 import { UpdateSpotDraftDto, ValidateRegionDto } from '../dto/update-spot-draft.dto';
@@ -71,7 +72,7 @@ export class SpotDraftService {
     const spot = await findOwnedSpot(this.dataSource, userId, spotId);
     const document = migrateSpotDocument((await currentVersionOf(this.dataSource, spot)).document);
     // em `full_frame` a região é o quadro inteiro: não há área livre a validar (O1)
-    if (document.mode === 'full_frame') return { valid: true, issues: [] };
+    if (document.mode === 'full_frame') return { valid: true, issues: [], warnings: [] };
     const regions = dto.coverage
       ? dto.coverage.map((c, i) => ({
           id: `tmp-${i}`,
@@ -82,7 +83,17 @@ export class SpotDraftService {
         }))
       : document.coverage.regions;
     const issues: SpotRegionIssue[] = validateRegion(dto.region, regions, document.art);
-    return { valid: issues.length === 0, issues };
+    const warnings: string[] = [];
+    if (issues.length === 0 && document.contextSource === 'art_as_is') {
+      // a janela inicial tem de cobrir o personagem da arte (B8, D53): 422 com `suggested`
+      try {
+        assertInitialWindowCoversCharacter(document, dto.region);
+      } catch (err) {
+        throw spotErrorToHttp(err);
+      }
+      if (!document.coverage.characterBox) warnings.push('CHARACTER_BOX_UNKNOWN');
+    }
+    return { valid: issues.length === 0, issues, warnings };
   }
 
   private async toPatch(dto: UpdateSpotDraftDto): Promise<SpotDraftPatch> {

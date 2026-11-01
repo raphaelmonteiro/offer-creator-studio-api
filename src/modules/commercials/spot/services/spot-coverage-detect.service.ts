@@ -10,10 +10,12 @@ import {
 import { McStorageService } from '../../services/mc-storage.service';
 import {
   CoverageRegionSuggestion,
+  parseCharacterBox,
   parseCoverageDetect,
   SPOT_COVERAGE_DETECT_MOCK,
   SPOT_COVERAGE_DETECT_PROMPT,
 } from '../domain/spot-coverage-detect';
+import { SpotBox } from '../domain/spot-document';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
 import { SPOT_EDITABLE_STATUSES } from '../domain/spot-state-machine';
 import { SpotLedgerService } from './spot-ledger.service';
@@ -26,6 +28,8 @@ const ART_MAX_SIDE = 1536;
 
 export interface CoverageDetectResult {
   regions: CoverageRegionSuggestion[];
+  /** Caixa do personagem na arte (D53): `null` = sem personagem visível; ausente = não detectada. */
+  characterBox?: SpotBox | null;
   model: string;
   error?: string;
 }
@@ -77,7 +81,11 @@ export class SpotCoverageDetectService {
     }
     if (isSpotVisionMock()) {
       if (coverageMock() === 'error') return { regions: [], model, error: UNAVAILABLE_MESSAGE };
-      return { regions: SPOT_COVERAGE_DETECT_MOCK.map((r) => ({ ...r })), model };
+      return {
+        regions: SPOT_COVERAGE_DETECT_MOCK.map((r) => ({ ...r })),
+        characterBox: null,
+        model,
+      };
     }
     return this.detectWithVision({
       userId,
@@ -105,12 +113,38 @@ export class SpotCoverageDetectService {
       });
       const regions = parseCoverageDetect(text);
       if (!regions) return this.failed('resposta não interpretável');
-      return { regions, model: GEMINI_VISION_MODEL };
+      const characterBox = parseCharacterBox(text);
+      if (characterBox !== undefined) await this.saveCharacterBox(args.versionId, characterBox);
+      return {
+        regions,
+        ...(characterBox === undefined ? {} : { characterBox }),
+        model: GEMINI_VISION_MODEL,
+      };
     } catch (err) {
       this.logger.warn(
         `Detecção de cobertura indisponível (${((err as Error)?.message ?? 'erro desconhecido').slice(0, 200)}).`,
       );
       return this.failed();
+    }
+  }
+
+  /**
+   * Grava a caixa ao lado das coberturas, só na versão editável (D53). Sem subir a revisão: não
+   * muda o que o operador editou. Falha ao gravar nunca derruba a sugestão (a regra só não vale).
+   */
+  private async saveCharacterBox(versionId: string, box: SpotBox | null): Promise<void> {
+    try {
+      await this.dataSource.query(
+        `UPDATE mc_spot_versions
+            SET document = jsonb_set(document, '{coverage,characterBox}', $2::jsonb, true)
+          WHERE id = $1 AND status IN ('draft', 'compiled')
+            AND document -> 'coverage' IS NOT NULL`,
+        [versionId, JSON.stringify(box)],
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Caixa do personagem não gravada (${((err as Error)?.message ?? 'erro').slice(0, 200)}).`,
+      );
     }
   }
 
