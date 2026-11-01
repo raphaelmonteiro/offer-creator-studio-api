@@ -1,5 +1,6 @@
 import { SpotDocument } from './spot-document';
 import { applyDraftPatch } from './spot-draft';
+import { isolateEnv } from '../../../../common/testing/isolate-env';
 
 const offer = (id: string, productId: string, price = '5,89') => ({
   id,
@@ -92,6 +93,7 @@ describe('applyDraftPatch — região ∩ cobertas = ∅ antes do submit', () =>
 });
 
 describe('applyDraftPatch — ofertas, textos e tier', () => {
+  isolateEnv({ clear: ['MC_SPOT_'] });
   it('trocar ofertas mantém o id de quem continua, relê o catálogo e religa a cobertura', () => {
     const next = applyDraftPatch(base(), { products: [product('p2', 9.9), product('p1', 1.5)] }, 6);
     const offers = next.beats.filter((b) => b.kind === 'offer');

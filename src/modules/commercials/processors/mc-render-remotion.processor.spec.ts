@@ -20,9 +20,11 @@ import { McCarouselRenderer, McCarouselRendererService } from '../services/mc-ca
 import { McPipelineService } from '../services/mc-pipeline.service';
 import { McStorageService } from '../services/mc-storage.service';
 import { McRenderRemotionProcessor } from './mc-render-remotion.processor';
+import { isolateEnv } from '../../../common/testing/isolate-env';
 
 /** Tarefa 6.5 — consumer do step de projeto `render_remotion` (fila mc.render). */
 describe('McRenderRemotionProcessor — render da composição do F2 (tarefa 6.5)', () => {
+  isolateEnv({ clear: ['MC_'] });
   let tempRoot: string;
   let uploadsDir: string;
   let script: McScript;

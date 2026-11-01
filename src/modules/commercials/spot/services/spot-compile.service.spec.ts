@@ -3,6 +3,7 @@ import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { SpotCompileService } from './spot-compile.service';
 import { SpotSpokenCheckService } from './spot-spoken-check.service';
+import { isolateEnv } from '../../../../common/testing/isolate-env';
 
 jest.mock('./spot-audio-tools', () => ({
   spliceBeatAudio: jest.fn(async (_f: unknown, beats: Array<{ durationMs: number }>) => ({
@@ -137,6 +138,7 @@ function setup(
 const job = { spotId: 's1', versionId: 'v1' };
 
 describe('SpotCompileService — compilação do roteiro', () => {
+  isolateEnv({ clear: ['MC_SPOT_', 'MC_KIT_', 'MC_PIPELINE_'] });
   it('5 beats × 3 s: timeline = soma + 200 ms entre beats, léxico só no TTS, compiling → compiled', async () => {
     const beats = [
       { id: 'a', kind: 'opening', text: 'Olha as ofertas do Piccin!' },

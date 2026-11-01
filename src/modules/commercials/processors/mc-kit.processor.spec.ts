@@ -24,6 +24,7 @@ import { CharacterImageService } from '../services/character-image.provider';
 import { McKitViewService } from '../services/mc-kit-view.service';
 import * as sharp from 'sharp';
 import { McKitProcessor, MOCK_REFERENCE_SIZE, mockReferenceFromIdentity } from './mc-kit.processor';
+import { isolateEnv } from '../../../common/testing/isolate-env';
 
 /** `JsonContains` do TypeORM (`@>` no Postgres) avaliado em memória: subconjunto raso. */
 function jsonContains(value: unknown, operator: unknown): boolean {
@@ -34,6 +35,7 @@ function jsonContains(value: unknown, operator: unknown): boolean {
 }
 
 describe('McKitProcessor — geração do kit na fila mc.image (plano §4)', () => {
+  isolateEnv({ clear: ['MC_KIT_', 'MC_CHARACTER_', 'MC_PIPELINE_', 'MC_MOCK_', 'GEMINI_'] });
   // sharp real nos PNGs mock: sob a suíte inteira em paralelo, um teste pode
   // passar dos 5 s padrão do jest (e a execução abandonada vazaria para o
   // teste seguinte) — mesmo teto do spec dos candidatos.

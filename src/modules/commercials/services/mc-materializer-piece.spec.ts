@@ -13,6 +13,7 @@ import { McScene } from '../entities/mc-scene.entity';
 import { McStep } from '../entities/mc-step.entity';
 import { Font } from '../../fonts/entities/font.entity';
 import { McMaterializerService } from './mc-materializer.service';
+import { isolateEnv } from '../../../common/testing/isolate-env';
 
 /** Manager fake em memória (mesmo desenho dos specs F1/F2): find/findOne por igualdade rasa, In() suportado. */
 function fakeManager() {
@@ -120,6 +121,7 @@ function readyScenes(script: McScript): McScene[] {
 
 /** Tarefas 6.1/6.3/6.5 — cadeia de projeto da peça de ofertas no materializer. */
 describe('McMaterializerService — cadeia da peça de ofertas (render_still → compose → finalize)', () => {
+  isolateEnv({ clear: ['MC_'] });
   const env = { ...process.env };
   let service: McMaterializerService;
   beforeEach(() => {

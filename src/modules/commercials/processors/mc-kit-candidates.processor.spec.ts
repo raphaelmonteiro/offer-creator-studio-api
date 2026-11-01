@@ -20,6 +20,7 @@ import { CharacterImageService } from '../services/character-image.provider';
 import { McKitViewService } from '../services/mc-kit-view.service';
 import { McStorageService } from '../services/mc-storage.service';
 import { McKitCandidatesProcessor } from './mc-kit-candidates.processor';
+import { isolateEnv } from '../../../common/testing/isolate-env';
 
 const passed: McMouthVerdict = {
   hasMouth: true,
@@ -31,6 +32,7 @@ const passed: McMouthVerdict = {
 };
 
 describe('McKitCandidatesProcessor — rodada de candidatos na fila mc.image (D4)', () => {
+  isolateEnv({ clear: ['MC_KIT_', 'MC_CHARACTER_', 'MC_PIPELINE_', 'MC_MOCK_'] });
   // sharp real (candidatos mock 768×960 com texto): sob a suíte inteira em
   // paralelo, um teste pode passar dos 5 s padrão do jest — e o processor
   // abandonado pelo timeout continuaria rodando durante o teste seguinte.
