@@ -36,7 +36,8 @@ export const invalidState = (status: string, allowed: readonly string[]) =>
 const candidateChosen = () =>
   new ConflictException({
     code: 'SPOT_CANDIDATE_CHOSEN',
-    message: 'Esta gravação já foi escolhida e não pode mais ser vetada.',
+    message:
+      'Esta gravação já foi escolhida para o vídeo e não pode mais ser vetada. Para usar outra, escolha a outra gravação.',
   });
 const notFound = (code: string, message: string) => new NotFoundException({ code, message });
 
@@ -64,11 +65,11 @@ export class SpotReviewService {
     assertSpotFormatEnabled();
     const spot = await findOwnedSpot(this.dataSource, userId, target.spotId);
     const { version, candidate } = await this.locate(spot, target.version, target.candidateId);
+    // tomada escolhida vem primeiro: com a versão já em montagem/entregue (`assembling`, `finalized`)
+    // a resposta útil é "já foi escolhida", não o estado genérico (O5, D47)
+    if (candidate.chosen) throw candidateChosen();
     if (!VETO_STATUSES.includes(version.status as SpotStatus)) {
       throw invalidState(version.status, VETO_STATUSES);
-    }
-    if (candidate.chosen) {
-      throw candidateChosen();
     }
     await this.dataSource.transaction((manager) =>
       this.applyVetoes(manager, {

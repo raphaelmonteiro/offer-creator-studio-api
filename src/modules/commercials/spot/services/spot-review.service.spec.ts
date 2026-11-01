@@ -154,6 +154,20 @@ describe('SpotReviewService.setVetoes', () => {
       status: 409,
       code: 'SPOT_CANDIDATE_CHOSEN',
     });
+    // O5: escolhida com a versão já em montagem/entregue devolve SPOT_CANDIDATE_CHOSEN (não o estado genérico)
+    for (const status of ['assembling', 'finalized']) {
+      const late = setup({ status });
+      late.candidates[0].chosen = true;
+      expect(
+        await fail(
+          late.service.setVetoes(
+            'u1',
+            { spotId: 's1', version: 1, candidateId: 'c0' },
+            { vetoes: ['invented_text'] },
+          ),
+        ),
+      ).toEqual({ status: 409, code: 'SPOT_CANDIDATE_CHOSEN' });
+    }
     const wrongState = setup({ status: 'finalized' });
     expect(
       await fail(
