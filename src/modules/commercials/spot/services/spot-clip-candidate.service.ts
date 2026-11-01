@@ -30,7 +30,7 @@ import { McSpotExecution } from '../entities/mc-spot-execution.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { recordSpotAdminAlertOnce } from './spot-admin-alert';
 import { downloadClip } from './spot-clip-download';
-import { clipAssetRow, idempotencyKeyFor } from './spot-clip-asset';
+import { clipAssetRow, idempotencyKeyFor, submitFailureSettle } from './spot-clip-asset';
 import { mockClipBuffer } from './spot-clip-mock';
 import { SpotIngestService } from './spot-ingest.service';
 import { spotFailureFrom } from './spot-failure';
@@ -157,7 +157,7 @@ export class SpotClipCandidateService {
       candidate.providerRequestId = handle.requestId;
     } catch (err) {
       if (err instanceof TerminalProviderError) {
-        await this.ledger.settlePaidCall(callId, failureSettle(err));
+        await this.ledger.settlePaidCall(callId, submitFailureSettle(err));
       }
       throw err;
     }

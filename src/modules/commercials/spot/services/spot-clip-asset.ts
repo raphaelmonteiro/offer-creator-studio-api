@@ -1,3 +1,10 @@
+import {
+  PROVIDER_AUTH_CODE,
+  PROVIDER_QUOTA_CODE,
+  TerminalProviderError,
+} from '../../../../shared/providers/provider-errors';
+import { failureSettle } from '../../services/mc-kit-image-ledger';
+import { SettleInput } from '../domain/spot-ledger-rules';
 import { AnimationAsset } from '../../../../shared/media-assets/animation-asset.entity';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
@@ -9,6 +16,31 @@ import { McSpotVersion } from '../entities/mc-spot-version.entity';
  */
 export function idempotencyKeyFor(execution: { id: string }): string {
   return `spot-${execution.id}`.slice(0, 255);
+}
+
+/** Só a Hedra aceita o reenvio idempotente (mesma `Idempotency-Key`); o fal não deduplica (D48). */
+export function isIdempotentProvider(provider: string): boolean {
+  return provider === 'hedra';
+}
+
+const DEFINITIVE_REJECTION = /^HTTP (400|401|402|403|404|422)\b/;
+
+/**
+ * D48: o status prova que o estúdio NÃO enfileirou o envio (4xx definitivos 400/401/402/403/404/422,
+ * ou saldo/chave). Só então a tomada volta a ser reenviável e a linha do ledger fecha `refused`.
+ * 5xx, 429 sem marcador, timeout e rede são ambíguos: nunca provam recusa.
+ */
+export function submitRefusedForSure(err: unknown): boolean {
+  if (!(err instanceof TerminalProviderError)) return false;
+  if (err.code === PROVIDER_QUOTA_CODE || err.code === PROVIDER_AUTH_CODE) return true;
+  return DEFINITIVE_REJECTION.test(err.message);
+}
+
+/** Fecha a linha do ledger de um submit recusado: `refused` (custo 0) quando provado, senão o padrão. */
+export function submitFailureSettle(err: TerminalProviderError): SettleInput {
+  return submitRefusedForSure(err)
+    ? { result: 'refused', failureCode: err.code }
+    : failureSettle(err);
 }
 
 /** Linha do asset `spot_clip` (fora do GC): o clipe conformado ao áudio, com a medida REAL da saída. */

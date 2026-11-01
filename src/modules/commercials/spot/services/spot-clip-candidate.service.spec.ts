@@ -169,6 +169,15 @@ describe('SpotClipCandidateService', () => {
     expect(settles[0].settle).toMatchObject({ result: 'refused' });
   });
 
+  it('R52 recusa 4xx definitiva (422) fecha a linha como refused; 5xx ambíguo não passa por aqui', async () => {
+    const { service, ctx, mock, settles } = setup();
+    jest
+      .spyOn(mock, 'submit')
+      .mockRejectedValue(new TerminalProviderError('HTTP 422: conteúdo', 'content_policy'));
+    await expect(service.submit(ctx, input)).rejects.toMatchObject({ code: 'content_policy' });
+    expect(settles[0].settle).toMatchObject({ result: 'refused', failureCode: 'content_policy' });
+  });
+
   it('fal: submit que pode ter saído e não gravou o id NÃO é reenviado (provider_response_lost)', async () => {
     const { service, ctx, mock } = setup({ provider: 'fal', meta: { submitted: true } });
     await expect(service.submit(ctx, input)).rejects.toMatchObject({

@@ -8,11 +8,7 @@ import {
   TerminalProviderError,
   TransientProviderError,
 } from '../../../../shared/providers/provider-errors';
-import {
-  mcExpireForQueue,
-  MC_FIRST_POLL_DELAY_S,
-  mcPollBackoffS,
-} from '../../domain/mc-pipeline.config';
+import { mcExpireForQueue } from '../../domain/mc-pipeline.config';
 import { SpotCompiled } from '../domain/spot-compiled';
 import { SpotDocument } from '../domain/spot-document';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
@@ -23,6 +19,8 @@ import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { McSpotExecution } from '../entities/mc-spot-execution.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { ClipContext, SpotClipCandidateService } from './spot-clip-candidate.service';
+import { isIdempotentProvider, submitRefusedForSure } from './spot-clip-asset';
+import { scheduleNextClipPoll } from './spot-clip-poll';
 import { SpotClipInputsService } from './spot-clip-inputs.service';
 import {
   candidatePrompt,
@@ -234,21 +232,37 @@ export class SpotClipService {
     }
   }
 
+  /**
+   * D48. Recusa que o status prova (4xx definitivo, saldo, chave): `submitted=false`, a tomada pode
+   * sair de novo. Falha transitória: na Hedra o reenvio é idempotente (`submitted=false`, o job
+   * repete); no fal é ambígua, então fecha `failed` com `submitted=true` (`provider_response_lost`,
+   * custo estimado, sem estorno) e nunca reenvia.
+   */
   private async onSubmitError(
     ctx: ClipContext,
     err: unknown,
   ): Promise<TerminalProviderError | null> {
-    if (!(err instanceof TerminalProviderError)) {
-      // resposta HTTP de erro = o estúdio não aceitou o envio: a repetição pode reenviar (mesma chave)
-      if (err instanceof TransientProviderError && /^HTTP \d{3}/.test(err.message)) {
-        await this.executions.patch(ctx.execution.id, {
-          meta: { ...ctx.execution.meta, submitted: false },
-        });
+    if (err instanceof TransientProviderError) {
+      if (!isIdempotentProvider(ctx.engine.provider)) {
+        const lost = new TerminalProviderError(
+          'Submit sem resposta confirmada: pode ter sido cobrado; sem reenvio',
+          'provider_response_lost',
+        );
+        await this.finisher.abortCandidate(ctx, lost);
+        return null;
       }
+      await this.markNotSubmitted(ctx);
       throw err;
     }
+    if (!(err instanceof TerminalProviderError)) throw err;
+    if (submitRefusedForSure(err)) await this.markNotSubmitted(ctx);
     await this.candidates.failCandidate(ctx, err);
     return ALERTING.has(err.code) ? err : null;
+  }
+
+  private async markNotSubmitted(ctx: ClipContext): Promise<void> {
+    ctx.execution.meta = { ...ctx.execution.meta, submitted: false };
+    await this.executions.patch(ctx.execution.id, { meta: ctx.execution.meta });
   }
 
   /** Poll de quem está gerando; sobrando em andamento, re-enfileira com atraso; senão fecha a rodada. */
@@ -267,20 +281,7 @@ export class SpotClipService {
       ctx.candidate = row;
       if ((await this.candidates.poll(ctx)) === 'in_progress') waiting = true;
     }
-    if (waiting) return this.scheduleNextPoll(job);
+    if (waiting) return scheduleNextClipPoll(this.queue, job);
     await this.finisher.finish(version, job.round);
-  }
-
-  private async scheduleNextPoll(job: SpotClipJob): Promise<void> {
-    const next = (job.poll ?? 0) + 1;
-    await this.queue.publish(
-      QUEUES.MC_SPOT,
-      { kind: 'clip', spotId: job.spotId, versionId: job.versionId, round: job.round, poll: next },
-      {
-        startAfterSeconds: next === 1 ? MC_FIRST_POLL_DELAY_S : mcPollBackoffS(next - 1),
-        singletonKey: `spot-clip:${job.versionId}:${job.round}:p${next}`,
-        expireInSeconds: mcExpireForQueue(QUEUES.MC_SPOT),
-      },
-    );
   }
 }
