@@ -20,11 +20,20 @@ export class SpotGalleryItemsService {
 
   async resolve(items: SpotTypedItemInput[], offersMax: number): Promise<SpotPieceItem[]> {
     assertOfferCount(items.length, offersMax);
-    const typed = normalizeTypedItems(items);
+    return this.resolveItems(items);
+  }
+
+  /** Sem a checagem de contagem; `indexes` = posição original de cada item (ofertas mistas com o catálogo). */
+  async resolveItems(
+    items: SpotTypedItemInput[],
+    indexes: number[] = items.map((_, i) => i),
+  ): Promise<SpotPieceItem[]> {
+    const typed = normalizeTypedItems(items, indexes);
     const ids = [...new Set(typed.map((item) => item.galleryImageId))];
     const rows = await this.dataSource.getRepository(GalleryImage).findBy({ id: In(ids) });
     const urls = new Map(rows.map((row) => [row.id, row.url]));
-    return typed.map((item, itemIndex) => {
+    return typed.map((item, position) => {
+      const itemIndex = indexes[position];
       const imageUrl = urls.get(item.galleryImageId);
       if (!imageUrl) {
         throw new NotFoundException({

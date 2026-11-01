@@ -9,6 +9,8 @@ import {
   SpotCoverageKind,
   SpotCoverageRegion,
   SpotDocument,
+  SpotOfferBeat,
+  SpotPieceRef,
   SpotPreset,
   SpotTextStyle,
 } from './spot-document';
@@ -25,6 +27,8 @@ export interface BuildSpotDocumentInput {
     aspectRatio: McAspectRatio;
     hash: string;
     source: { kind: McSourceArtKind; id: string; pageIndex: number; snapshotHash: string } | null;
+    /** Peça montada (`art.kind = 'generated'`): `itemBeatIds` é preenchido aqui, na ordem dos beats. */
+    piece?: Omit<SpotPieceRef, 'itemBeatIds'>;
   };
   character: {
     kitId: string;
@@ -41,6 +45,8 @@ export interface BuildSpotDocumentInput {
   mode: SpotDocument['mode'];
   contextSource: SpotDocument['contextSource'];
   products: SpotCatalogProduct[];
+  /** Beats de oferta já montados (catálogo e/ou digitados); quando presentes, valem no lugar de `products`. */
+  offerBeats?: SpotOfferBeat[];
   opening?: string;
   closing?: string;
   preset: SpotPreset;
@@ -105,7 +111,7 @@ export function buildOfferBeats(
 }
 
 function buildBeats(input: BuildSpotDocumentInput): SpotBeat[] {
-  const offers = buildOfferBeats(input.products, () => randomUUID());
+  const offers = input.offerBeats ?? buildOfferBeats(input.products, () => randomUUID());
   const opening = freeTextBeat('opening', input.opening);
   const closing = freeTextBeat('closing', input.closing);
   return [...(opening ? [opening] : []), ...offers, ...(closing ? [closing] : [])];
@@ -141,6 +147,11 @@ export function buildCoverage(
     source: fromChromaArt ? 'layout' : 'operator',
     regions,
   };
+}
+
+function artKind(art: BuildSpotDocumentInput['art']): SpotDocument['art']['kind'] {
+  if (art.piece) return 'generated';
+  return art.source ? 'chroma' : 'upload';
 }
 
 /** Quadro inteiro: a região do personagem em `full_frame` quando não há canto livre (O1). */
@@ -186,18 +197,30 @@ export function buildSpotDocument(input: BuildSpotDocumentInput): SpotDocument {
     );
   }
   const beats = buildBeats(input);
-  const coverage = buildCoverage(input.coverage, beats, Boolean(input.art.source));
+  const coverage = buildCoverage(
+    input.coverage,
+    beats,
+    Boolean(input.art.source || input.art.piece),
+  );
   const region = resolveRegion(input, coverage);
   return {
     schemaVersion: SPOT_DOCUMENT_SCHEMA_VERSION,
     art: {
-      kind: input.art.source ? 'chroma' : 'upload',
+      kind: artKind(input.art),
       assetId: input.art.assetId,
       sourceArt: input.art.source,
       widthPx: input.art.widthPx,
       heightPx: input.art.heightPx,
       aspectRatio: input.art.aspectRatio,
       hash: input.art.hash,
+      ...(input.art.piece
+        ? {
+            piece: {
+              ...input.art.piece,
+              itemBeatIds: beats.filter((b) => b.kind === 'offer').map((b) => b.id),
+            },
+          }
+        : {}),
     },
     character: input.character,
     tier: input.tier,

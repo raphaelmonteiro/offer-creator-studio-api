@@ -63,6 +63,7 @@ import { ProductsModule } from '../products/products.module';
 import { SpotController } from './spot/spot.controller';
 import { GeneratedArtController } from './spot/generated-art.controller';
 import { SpotGalleryItemsService } from './spot/services/spot-gallery-items.service';
+import { SpotCreateSourceService } from './spot/services/spot-create-source.service';
 import { SpotPieceArtService } from './spot/services/spot-piece-art.service';
 import { SpotPieceRenderer } from './spot/services/spot-piece-renderer';
 import { SharpSpotPieceRenderer } from './spot/services/spot-piece-sharp.renderer';
@@ -264,6 +265,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotService,
     SpotViewService,
     SpotGalleryItemsService,
+    SpotCreateSourceService,
     SpotPieceArtService,
     { provide: SpotPieceRenderer, useClass: SharpSpotPieceRenderer },
     SpotBibleService,

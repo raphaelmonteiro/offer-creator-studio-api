@@ -7,9 +7,9 @@ import {
   SPOT_TYPED_PRICE_PATTERN,
 } from '../domain/spot-piece-descriptor';
 
-const trimmed = ({ value }: { value: unknown }) =>
+export const trimmed = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
-const emptyToUndefined = ({ value }: { value: unknown }) => {
+export const emptyToUndefined = ({ value }: { value: unknown }) => {
   const text = typeof value === 'string' ? value.trim() : value;
   return text === '' ? undefined : text;
 };

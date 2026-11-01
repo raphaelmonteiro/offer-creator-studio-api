@@ -80,6 +80,49 @@ describe('SpotViewService', () => {
     }
   });
 
+  it('peça montada: art.kind generated com a peça sem itemBeatIds; beat digitado com galleryImageId', async () => {
+    const generated = {
+      ...doc,
+      art: {
+        ...doc.art,
+        kind: 'generated',
+        piece: {
+          layoutVersion: 1,
+          background: { type: 'solid', color: '#1F4E79' },
+          format: '4:5',
+          client: null,
+          itemBeatIds: ['b1'],
+        },
+      },
+      beats: [
+        {
+          id: 'b1',
+          kind: 'offer',
+          source: 'typed',
+          productId: null,
+          galleryImageId: 'g1',
+          snapshot: {
+            name: 'Arroz',
+            price: '5,00',
+            originalPrice: null,
+            unit: 'kg',
+            imageUrl: '/u/a.png',
+          },
+          spoken: 'x',
+        },
+      ],
+    };
+    const view = await service().documentView(generated);
+    expect(view.art.kind).toBe('generated');
+    expect(view.art.piece).toEqual({
+      layoutVersion: 1,
+      background: { type: 'solid', color: '#1F4E79' },
+      format: '4:5',
+      client: null,
+    });
+    expect(view.beats[0]).toMatchObject({ source: 'typed', galleryImageId: 'g1', productId: null });
+  });
+
   it('versão: créditos (sem US$), generateAnotherLeft 2 antes e depois da rodada 0, falha em pt-BR', async () => {
     const s = service();
     expect((await s.versionView(version())).generateAnotherLeft).toBe(2);

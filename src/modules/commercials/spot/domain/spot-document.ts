@@ -175,3 +175,31 @@ export function buildOfferBeat(
     spoken: offerSpokenText({ name: product.name, price }),
   };
 }
+
+/** Item digitado (foto da galeria + nome/preço) → beat de oferta; `spoken` derivado, unidade nunca falada. */
+export function buildTypedOfferBeat(
+  id: string,
+  item: {
+    galleryImageId: string;
+    name: string;
+    price: string;
+    unit: string | null;
+    imageUrl: string;
+  },
+): SpotTypedOfferBeat {
+  return {
+    id,
+    kind: 'offer',
+    source: 'typed',
+    productId: null,
+    galleryImageId: item.galleryImageId,
+    snapshot: {
+      name: item.name,
+      price: item.price,
+      originalPrice: null,
+      unit: item.unit,
+      imageUrl: item.imageUrl,
+    },
+    spoken: offerSpokenText({ name: item.name, price: item.price }),
+  };
+}

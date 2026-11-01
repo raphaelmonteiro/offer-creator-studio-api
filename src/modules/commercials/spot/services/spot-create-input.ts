@@ -3,21 +3,21 @@ import { BuildSpotDocumentInput } from '../domain/spot-document.builder';
 import { CreateSpotDto } from '../dto/create-spot.dto';
 import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 import { SpotMode, SpotTier } from '../entities/mc-spot.entity';
+import type { ResolvedSpotSource } from './spot-create-source.service';
 
 /** Entrada do construtor do documento: personagem congelado da Bíblia + o que veio no corpo. */
 export function spotDocumentInput(args: {
   dto: CreateSpotDto;
   kit: McCharacterKit;
   bible: McCharacterBibleVersion;
-  art: BuildSpotDocumentInput['art'];
-  products: BuildSpotDocumentInput['products'];
+  source: ResolvedSpotSource;
   tier: SpotTier;
   mode: SpotMode;
   origin: 'mascot' | 'logo';
 }): BuildSpotDocumentInput {
-  const { dto, kit, bible } = args;
+  const { dto, kit, bible, source } = args;
   return {
-    art: args.art,
+    art: source.art,
     character: {
       kitId: kit.id,
       bibleVersion: bible.version,
@@ -31,13 +31,14 @@ export function spotDocumentInput(args: {
     },
     tier: args.tier,
     mode: args.mode,
-    contextSource: dto.contextSource ?? 'art_as_is',
-    products: args.products,
+    contextSource: source.contextSource,
+    products: source.products,
+    offerBeats: source.offerBeats,
     opening: dto.opening,
     closing: dto.closing,
     preset: dto.preset ?? 'apresenta',
-    region: dto.region,
-    coverage: dto.coverage?.regions,
+    region: source.region,
+    coverage: source.coverage,
     finish: dto.finish,
   };
 }

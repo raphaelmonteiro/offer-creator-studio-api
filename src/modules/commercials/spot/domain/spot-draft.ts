@@ -103,6 +103,35 @@ function nextFinish(document: SpotDocument, patch: SpotDraftPatch): SpotDocument
 }
 
 /**
+ * Peça montada: ofertas e cobertura nascem do layout e o contexto é sempre `composite` com o
+ * personagem sobre a arte; o `PATCH` não pode desfazer isso (a arte já foi desenhada com eles).
+ */
+function assertPatchFitsGeneratedArt(document: SpotDocument, patch: SpotDraftPatch): void {
+  if (document.art.kind !== 'generated') return;
+  if (patch.products || patch.coverage) {
+    throw new SpotRuleError(
+      'SPOT_GENERATED_ART_LOCKED',
+      'As ofertas e a cobertura da peça montada não mudam aqui: monte a peça de novo.',
+      { field: patch.products ? 'offers' : 'coverage' },
+    );
+  }
+  if (patch.mode === 'full_frame') {
+    throw new SpotRuleError(
+      'SPOT_GENERATED_ART_MODE_UNSUPPORTED',
+      'A peça montada só aceita o personagem sobre a arte.',
+      { mode: patch.mode },
+    );
+  }
+  if (patch.contextSource === 'art_as_is') {
+    throw new SpotRuleError(
+      'SPOT_GENERATED_ART_CONTEXT_INVALID',
+      'A peça montada usa sempre o contexto composto.',
+      { contextSource: patch.contextSource },
+    );
+  }
+}
+
+/**
  * Aplica o `PATCH draft` ao documento (puro). Revalida TUDO o que a mudança pode afetar, antes
  * de qualquer gasto: contagem de ofertas, texto sem preço, tier/modo contra o motor e a região do
  * personagem contra os blocos cobertos (região ∩ cobertas = ∅, folga de 4 px).
@@ -112,6 +141,7 @@ export function applyDraftPatch(
   patch: SpotDraftPatch,
   offersMax: number,
 ): SpotDocument {
+  assertPatchFitsGeneratedArt(document, patch);
   const beats = nextBeats(document, patch);
   assertOfferCount(beats.filter((b) => b.kind === 'offer').length, offersMax);
   const next: SpotDocument = {

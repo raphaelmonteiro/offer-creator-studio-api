@@ -1,14 +1,10 @@
 import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { createHash } from 'crypto';
 import { DataSource, In } from 'typeorm';
-import { ProductsService } from '../../../products/products.service';
 import { CommercialsService } from '../../commercials.service';
 import { parseSpotConfig } from '../domain/spot-engine-config';
 import { assertSpotFormatEnabled } from '../../domain/mc-pipeline.config';
 import { McCharacterKit } from '../../entities/mc-character-kit.entity';
-import { McArtService } from '../../services/mc-art.service';
-import { McFromArtService } from '../../services/mc-from-art.service';
 import { CreateSpotDto, ListSpotsQueryDto } from '../dto/create-spot.dto';
 import { assertOfferCount, buildSpotDocument } from '../domain/spot-document.builder';
 import { SPOT_DOCUMENT_SCHEMA_VERSION, SpotDocument } from '../domain/spot-document';
@@ -20,6 +16,7 @@ import { McSpot, SpotMode, SpotTier } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { findOwnedSpot } from './spot-lookup';
 import { spotDocumentInput } from './spot-create-input';
+import { SpotCreateSourceService } from './spot-create-source.service';
 import { SpotViewService } from './spot-view.service';
 
 const notFound = (code: string, message: string) => new NotFoundException({ code, message });
@@ -35,9 +32,7 @@ export class SpotService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly commercials: CommercialsService,
-    private readonly art: McArtService,
-    private readonly fromArt: McFromArtService,
-    private readonly products: ProductsService,
+    private readonly source: SpotCreateSourceService,
     private readonly views: SpotViewService,
   ) {}
 
@@ -53,7 +48,7 @@ export class SpotService {
     assertSpotFormatEnabled();
     // preflight do render ANTES de gastar (design 10.8): falta comprovada = 422 RENDER_UNAVAILABLE
     await this.commercials.assertRenderAvailable('spot');
-    assertOfferCount(dto.offers.length, parseSpotConfig().offersMax);
+    if (dto.offers) assertOfferCount(dto.offers.length, parseSpotConfig().offersMax);
     const kit = await this.dataSource.getRepository(McCharacterKit).findOneBy({ id: dto.kitId });
     if (!kit || kit.userId !== userId)
       throw notFound('BIBLE_NOT_FOUND', 'Personagem não encontrado.');
@@ -63,10 +58,10 @@ export class SpotService {
     const mode = dto.mode ?? 'over_art';
     assertTierAndMode({ tier, origin, mode });
 
-    const art = await this.resolveArt(userId, dto);
-    const products = await this.resolveProducts(dto.offers.map((o) => o.productId));
+    const source = await this.source.resolve(userId, dto);
+    assertOfferCount(source.offerBeats.length, parseSpotConfig().offersMax);
     const document = buildSpotDocument(
-      spotDocumentInput({ dto, kit, bible, art, products, tier, mode, origin }),
+      spotDocumentInput({ dto, kit, bible, source, tier, mode: source.mode, origin }),
     );
     const { spot, version } = await this.persistNewSpot({
       userId,
@@ -142,52 +137,6 @@ export class SpotService {
       );
     }
     return bible;
-  }
-
-  private async resolveArt(userId: string, dto: CreateSpotDto) {
-    const missing = () =>
-      new SpotRuleError('SPOT_ART_NOT_FOUND', 'A arte escolhida não foi encontrada.');
-    const asset = await this.art.findOwned(userId, dto.artAssetId).catch(() => {
-      throw missing();
-    });
-    let source = null;
-    if (dto.sourceArt) {
-      const loaded = await this.fromArt
-        .loadSource(dto.sourceArt.kind, dto.sourceArt.id)
-        .catch(() => {
-          throw missing();
-        });
-      source = {
-        kind: dto.sourceArt.kind,
-        id: loaded.id,
-        pageIndex: dto.sourceArt.pageIndex ?? 0,
-        snapshotHash: createHash('sha256').update(JSON.stringify(loaded.payload)).digest('hex'),
-      };
-    }
-    return {
-      assetId: asset.id,
-      widthPx: asset.width as number,
-      heightPx: asset.height as number,
-      aspectRatio: (asset.metadata as { aspectRatio: never }).aspectRatio,
-      hash: asset.contentHash as string,
-      source,
-    };
-  }
-
-  private async resolveProducts(ids: string[]) {
-    const found = [];
-    for (const productId of ids) {
-      try {
-        found.push(await this.products.findOne(productId));
-      } catch {
-        throw new SpotRuleError(
-          'SPOT_OFFER_PRODUCT_NOT_FOUND',
-          'Um dos produtos escolhidos não existe mais no catálogo.',
-          { productId },
-        );
-      }
-    }
-    return found;
   }
 
   async list(userId: string, query: ListSpotsQueryDto) {

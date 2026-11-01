@@ -8,6 +8,8 @@ import { McFromArtService } from '../../services/mc-from-art.service';
 import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { SpotCreateSourceService } from './spot-create-source.service';
+import { SpotGalleryItemsService } from './spot-gallery-items.service';
 import { SpotService } from './spot.service';
 import { SpotViewService } from './spot-view.service';
 
@@ -79,15 +81,30 @@ function build(opts: { kit?: unknown; bible?: unknown } = {}) {
     findOne: jest.fn().mockResolvedValue({ id: P1, name: 'Arroz', price: 24.9 }),
   } as unknown as ProductsService;
   const views = { spotView: jest.fn(async (spot, versions) => ({ spot, versions })) };
-  const service = new SpotService(
-    dataSource,
-    commercials,
+  const gallery = {
+    resolveItems: jest.fn(async (items: Array<Record<string, string>>, indexes: number[]) =>
+      items.map((i, p) => ({
+        galleryImageId: i.galleryImageId,
+        name: i.name,
+        price: i.price.replace('.', ','),
+        unit: i.unit ?? null,
+        imageUrl: `/uploads/gallery/${indexes[p]}.png`,
+      })),
+    ),
+  };
+  const source = new SpotCreateSourceService(
     art,
     fromArt,
     products,
+    gallery as unknown as SpotGalleryItemsService,
+  );
+  const service = new SpotService(
+    dataSource,
+    commercials,
+    source,
     views as unknown as SpotViewService,
   );
-  return { service, saved, art, products, repos, commercials, views };
+  return { service, saved, art, products, repos, commercials, views, gallery };
 }
 
 const codeOf = async (promise: Promise<unknown>) =>
@@ -239,14 +256,7 @@ describe('SpotService leitura', () => {
       versionView: jest.fn(),
       summaries: jest.fn().mockResolvedValue([]),
     };
-    const service = new SpotService(
-      dataSource,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      views as never,
-    );
+    const service = new SpotService(dataSource, {} as never, {} as never, views as never);
     return { service, spots, versions, views };
   }
 

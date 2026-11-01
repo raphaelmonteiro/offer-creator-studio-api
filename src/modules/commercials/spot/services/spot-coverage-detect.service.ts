@@ -76,6 +76,10 @@ export class SpotCoverageDetectService {
     }
     const model = isSpotVisionMock() ? 'mock' : GEMINI_VISION_MODEL;
     const document = migrateSpotDocument(version.document);
+    if (document.art.kind === 'generated') {
+      // peça montada: a cobertura nasce do layout, sem visão e sem custo (design 8)
+      return { regions: [], model: '', error: 'ART_GENERATED' };
+    }
     if (document.art.kind !== 'upload') {
       return { regions: [], model, error: 'A cobertura desta arte já vem do layout.' };
     }

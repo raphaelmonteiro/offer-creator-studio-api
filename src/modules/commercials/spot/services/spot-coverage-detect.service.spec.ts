@@ -9,13 +9,13 @@ import {
 } from '../domain/spot-coverage-detect';
 import { SpotCoverageDetectService } from './spot-coverage-detect.service';
 
-const document = (kind: 'upload' | 'chroma') => ({
+const document = (kind: 'upload' | 'chroma' | 'generated') => ({
   schemaVersion: 1,
   art: { kind, assetId: 'a', widthPx: 100, heightPx: 100 },
 });
 
 async function setup(
-  opts: { status?: string; artKind?: 'upload' | 'chroma'; owned?: boolean } = {},
+  opts: { status?: string; artKind?: 'upload' | 'chroma' | 'generated'; owned?: boolean } = {},
 ) {
   const png = await sharp({
     create: { width: 40, height: 40, channels: 3, background: '#fff' },
@@ -110,6 +110,18 @@ describe('SpotCoverageDetectService', () => {
     expect(out.regions).toEqual([]);
     expect(out.error).toBeDefined();
     expect(gemini.describeImages).not.toHaveBeenCalled();
+  });
+
+  it('peça montada: ART_GENERATED, sem visão e sem linha no ledger', async () => {
+    process.env.MC_KIT_PROVIDER = 'gemini';
+    const { service, gemini, ledger } = await setup({ artKind: 'generated' });
+    await expect(service.detect('u', 's')).resolves.toEqual({
+      regions: [],
+      model: '',
+      error: 'ART_GENERATED',
+    });
+    expect(gemini.describeImages).not.toHaveBeenCalled();
+    expect(ledger.recordPaidCall).not.toHaveBeenCalled();
   });
 
   it('real: interpreta a resposta e fecha a linha de visão com custo', async () => {

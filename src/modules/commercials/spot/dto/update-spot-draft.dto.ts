@@ -15,7 +15,7 @@ import {
   SpotCoverageDto,
   SpotCoverageRegionDto,
   SpotFinishDto,
-  SpotOfferDto,
+  SpotCatalogOfferDto,
 } from './create-spot.dto';
 
 /** `PATCH /commercials/spots/:id/draft` (design 7.4): tudo opcional, exceto a revisão lida pelo cliente. */
@@ -30,8 +30,8 @@ export class UpdateSpotDraftDto {
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => SpotOfferDto)
-  offers?: SpotOfferDto[];
+  @Type(() => SpotCatalogOfferDto)
+  offers?: SpotCatalogOfferDto[];
 
   /** Texto vazio remove a abertura/fechamento. */
   @IsOptional() @IsString() @Length(0, 140) opening?: string;

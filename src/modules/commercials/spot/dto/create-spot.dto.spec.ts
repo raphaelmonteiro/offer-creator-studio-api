@@ -21,3 +21,58 @@ describe('CreateSpotDto (forma, 400)', () => {
     expect(await errors({ ...ok, opening: 'a'.repeat(141) })).toContain('opening');
   });
 });
+
+describe('CreateSpotDto — origem de arte exclusiva e oferta digitada (400)', () => {
+  const G = '22222222-2222-4222-8222-222222222222';
+  const generated = { title: 'x', kitId: UUID, generatedArt: { assetId: G } };
+  const typed = { galleryImageId: G, name: 'Arroz', price: '24,90' };
+
+  it('peça montada sozinha, ou arte enviada sozinha, é válido', async () => {
+    expect(await errors(generated)).toEqual([]);
+    expect(await errors({ ...ok, offers: [typed, { productId: UUID }] })).toEqual([]);
+  });
+
+  it('nenhuma origem ou as duas → 400', async () => {
+    expect(await errors({ title: 'x', kitId: UUID })).toEqual(
+      expect.arrayContaining(['artAssetId', 'offers']),
+    );
+    expect(await errors({ ...ok, generatedArt: { assetId: G } })).toContain('generatedArt');
+  });
+
+  it('peça montada junto de offers, coverage ou sourceArt → 400', async () => {
+    expect(await errors({ ...generated, offers: [typed] })).toContain('generatedArt');
+    expect(await errors({ ...generated, coverage: { regions: [] } })).toContain('generatedArt');
+    expect(await errors({ ...generated, sourceArt: { kind: 'social', id: 'x' } })).toContain(
+      'generatedArt',
+    );
+  });
+
+  it('generatedArt.assetId precisa ser uuid', async () => {
+    expect(await errors({ ...generated, generatedArt: { assetId: 'x' } })).toContain(
+      'generatedArt',
+    );
+  });
+
+  it('arte enviada sem offers → 400', async () => {
+    expect(await errors({ ...ok, offers: undefined })).toContain('offers');
+  });
+
+  it('oferta sem productId nem galleryImageId, ou com os dois → 400', async () => {
+    expect(await errors({ ...ok, offers: [{}] })).toContain('offers');
+    expect(await errors({ ...ok, offers: [{ ...typed, productId: UUID }] })).toContain('offers');
+  });
+
+  it('item digitado: nome vazio/> 60, preço fora do padrão, unidade > 20, sem nome ou preço → 400', async () => {
+    for (const bad of [
+      { name: ' ' },
+      { name: 'a'.repeat(61) },
+      { price: 'abc' },
+      { unit: 'u'.repeat(21) },
+      { name: undefined },
+      { price: undefined },
+    ]) {
+      expect(await errors({ ...ok, offers: [{ ...typed, ...bad }] })).toContain('offers');
+    }
+    expect(await errors({ ...ok, offers: [{ ...typed, unit: '' }] })).toEqual([]);
+  });
+});

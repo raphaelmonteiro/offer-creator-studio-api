@@ -83,8 +83,11 @@ export function normalizeTypedItem(item: SpotTypedItemInput, itemIndex: number):
 }
 
 /** Normaliza todos na ordem (menor `itemIndex` falha primeiro). */
-export function normalizeTypedItems(items: SpotTypedItemInput[]): SpotTypedItem[] {
-  return items.map((item, index) => normalizeTypedItem(item, index));
+export function normalizeTypedItems(
+  items: SpotTypedItemInput[],
+  indexes: number[] = items.map((_, i) => i),
+): SpotTypedItem[] {
+  return items.map((item, position) => normalizeTypedItem(item, indexes[position]));
 }
 
 /** '#a1b2c3' → '#A1B2C3'. */
