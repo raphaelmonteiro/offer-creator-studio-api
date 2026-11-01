@@ -1,6 +1,6 @@
 import { isRegionScaleCompatible, regionContains } from './spot-region';
 import { SpotRuleError } from './spot-errors';
-import { SpotBeat, SpotCoverageRegion, SpotDocument } from './spot-document';
+import { SpotBeat, SpotBox, SpotCoverageRegion, SpotDocument } from './spot-document';
 import {
   assertCharacterCovered,
   assertInitialWindowCoversCharacter,
@@ -300,5 +300,68 @@ describe('set_region: 422 CHARACTER_UNCOVERED com suggested (D52 + D53)', () => 
       details = (err as SpotRuleError).details;
     }
     expect(details?.suggested).toBeNull();
+  });
+
+  const detailsOf = (
+    initial: SpotBox,
+    box: SpotBox | null,
+    regions: SpotCoverageRegion[],
+    next: SpotBox,
+  ) => {
+    const document = {
+      art,
+      mode: 'over_art',
+      contextSource: 'art_as_is',
+      region: initial,
+      coverage: { status: 'confirmed', source: 'operator', regions, characterBox: box },
+      beats: [],
+    } as unknown as SpotDocument;
+    let details: Record<string, unknown> | undefined;
+    try {
+      assertWindowCoversInitial(document, next, initial);
+    } catch (err) {
+      details = (err as SpotRuleError).details;
+    }
+    return { document, suggested: details?.suggested as SpotBox | null };
+  };
+
+  it('entregue do Piccin: sugestão não nula, contém a inicial, folga na caixa, aceita pela validação (R89)', () => {
+    const initial = { x: 0, y: 0, w: 0.495, h: 0.352 };
+    const box = { x: 0.034, y: 0.016, w: 0.435, h: 0.315 };
+    const logo: SpotCoverageRegion = {
+      id: 'r-logo',
+      kind: 'logo',
+      box: { x: 0.5, y: 0.02, w: 0.45, h: 0.3 },
+      offerBeatId: 'o1',
+      layer: { source: 'art_pixels' },
+    };
+    const { document, suggested } = detailsOf(initial, box, [logo], {
+      x: 0.1,
+      y: 0.1,
+      w: 0.3,
+      h: 0.2,
+    });
+    expect(suggested).not.toBeNull();
+    expect(regionContains(suggested as SpotBox, initial)).toBe(true);
+    expect(
+      (suggested as SpotBox).x + (suggested as SpotBox).w - (box.x + box.w),
+    ).toBeGreaterThanOrEqual(0.02 - 1e-9);
+    expect(() => assertWindowCoversInitial(document, suggested as SpotBox, initial)).not.toThrow();
+  });
+
+  it('região inicial de lado 0,62 com a caixa dentro: sugestão não nula (R89)', () => {
+    const initial = { x: 0.1, y: 0.1, w: 0.62, h: 0.62 };
+    const box = { x: 0.2, y: 0.2, w: 0.4, h: 0.4 };
+    const { suggested } = detailsOf(initial, box, [], { x: 0, y: 0, w: 0.3, h: 0.3 });
+    expect(suggested).not.toBeNull();
+    expect(regionContains(suggested as SpotBox, initial)).toBe(true);
+    expect((suggested as SpotBox).w).toBeLessThanOrEqual(0.65 + 1e-9);
+  });
+
+  it('sem caixa: sugestão é a contenção exata da região inicial (R89)', () => {
+    const initial = { x: 0.1, y: 0.1, w: 0.62, h: 0.62 };
+    const { suggested } = detailsOf(initial, null, [], { x: 0, y: 0, w: 0.3, h: 0.3 });
+    expect(suggested).not.toBeNull();
+    expect(regionContains(suggested as SpotBox, initial)).toBe(true);
   });
 });

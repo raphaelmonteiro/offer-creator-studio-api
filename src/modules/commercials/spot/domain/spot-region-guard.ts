@@ -22,9 +22,8 @@ type Sides = { l: number; t: number; r: number; b: number };
  * Folga exigida por lado: 2 %, limitada à distância até a borda da arte (a janela não sai da arte);
  * 0 no lado em que a caixa encosta na borda (≤ 1 %).
  */
-function requiredMargins(box: SpotBox): Sides {
-  const side = (gap: number) =>
-    gap <= EDGE_TOUCH ? 0 : Math.min(SPOT_CHARACTER_MIN_MARGIN, Math.max(0, gap));
+function requiredMargins(box: SpotBox, min = SPOT_CHARACTER_MIN_MARGIN): Sides {
+  const side = (gap: number) => (gap <= EDGE_TOUCH ? 0 : Math.min(min, Math.max(0, gap)));
   return {
     l: side(box.x),
     t: side(box.y),
@@ -43,17 +42,19 @@ function containsWithMargins(outer: SpotBox, inner: SpotBox, req: Sides): boolea
   );
 }
 
-/** Combinações de folga por lado (4 % → 2 %), da mais folgada para a mais justa; lado encostado fica em 0. */
-function marginCombos(box: SpotBox): Sides[] {
-  const req = requiredMargins(box);
-  const levels = (r: number) =>
-    r === 0 ? [0] : [SPOT_CHARACTER_SUGGEST_MARGIN, 0.03, SPOT_CHARACTER_MIN_MARGIN];
+/** Combinações de folga por lado (4 % → mínimo), da mais folgada para a mais justa; lado encostado fica em 0. */
+function marginCombos(box: SpotBox, min = SPOT_CHARACTER_MIN_MARGIN): Sides[] {
+  const req = requiredMargins(box, min);
+  const top = Math.max(SPOT_CHARACTER_SUGGEST_MARGIN, min);
+  const levels = (r: number) => (r === 0 ? [0] : [top, (top + min) / 2, min]);
   // (o clamp na borda da arte já limita a folga efetiva; a conferência usa `requiredMargins`)
-  const out: Sides[] = [];
-  for (const l of levels(req.l))
-    for (const t of levels(req.t))
-      for (const r of levels(req.r)) for (const b of levels(req.b)) out.push({ l, t, r, b });
-  return out.sort((a, b) => b.l + b.t + b.r + b.b - (a.l + a.t + a.r + a.b));
+  const keys: (keyof Sides)[] = ['l', 't', 'r', 'b'];
+  const all = keys.reduce<Partial<Sides>[]>(
+    (acc, key) => acc.flatMap((c) => levels(req[key]).map((v) => ({ ...c, [key]: v }))),
+    [{}],
+  ) as Sides[];
+  const total = (m: Sides) => m.l + m.t + m.r + m.b;
+  return all.sort((a, b) => total(b) - total(a));
 }
 
 const KIND_LABEL: Record<SpotCoverageRegion['kind'], string> = {
@@ -119,16 +120,17 @@ export function suggestCharacterWindow(
   box: SpotBox,
   coverage: SpotCoverageRegion[],
   art: { widthPx: number; heightPx: number },
+  min = SPOT_CHARACTER_MIN_MARGIN,
 ): SpotBox | null {
   const { minSide, maxSide } = SPOT_REGION_LIMITS;
-  const req = requiredMargins(box);
+  const req = requiredMargins(box, min);
   const fit = (start: number, size: number, want: number) => {
     const length = Math.min(1, Math.max(want, minSide));
     // centraliza o personagem e empurra a janela para dentro do quadro
     const centered = start + size / 2 - length / 2;
     return { start: Math.min(1 - length, Math.max(0, centered)), length };
   };
-  for (const m of marginCombos(box)) {
+  for (const m of marginCombos(box, min)) {
     const left = Math.max(0, box.x - m.l);
     const right = Math.min(1, box.x + box.w + m.r);
     const top = Math.max(0, box.y - m.t);
@@ -149,35 +151,41 @@ export function suggestCharacterWindow(
 }
 
 /**
- * Janela sugerida do `set_region` (D52): contém `around` com a proporção da região inicial (D10, ±8 %),
- * escala 0,6–1,6×, lados até 0,65 e livre dos blocos cobertos; `null` quando não couber. Tenta com a
- * folga de 4 % por lado e degrada até o mínimo de 2 % (D54).
+ * Janela sugerida do `set_region` (D52, D54): contém a região inicial **exatamente** e, se houver, a caixa
+ * do personagem com folga de 4 % por lado (degrada até o mínimo); proporção da região inicial (D10, ±8 %),
+ * escala 0,6–1,6×, lados até 0,65 e livre dos blocos cobertos; `null` quando não couber.
  */
 export function suggestSameAspectWindow(
-  around: SpotBox,
   initial: SpotBox,
+  box: SpotBox | null | undefined,
   coverage: SpotCoverageRegion[],
   art: { widthPx: number; heightPx: number },
+  min = SPOT_CHARACTER_MIN_MARGIN,
 ): SpotBox | null {
-  const k = (initial.h * art.heightPx) / (initial.w * art.widthPx); // h = k·w em pixels → frações
-  const kFrac = (k * art.widthPx) / art.heightPx;
-  const req = requiredMargins(around);
+  const kFrac = initial.h / initial.w; // h = kFrac·w, em frações da arte (mesma proporção em pixels)
+  const req = box ? requiredMargins(box, min) : null;
+  const none: Sides = { l: 0, t: 0, r: 0, b: 0 };
   const attempt = (m: Sides): SpotBox | null => {
-    const left = Math.max(0, around.x - m.l);
-    const right = Math.min(1, around.x + around.w + m.r);
-    const top = Math.max(0, around.y - m.t);
-    const bottom = Math.min(1, around.y + around.h + m.b);
-    const w = Math.max(right - left, (bottom - top) / kFrac, SPOT_REGION_LIMITS.minSide);
+    const around = box
+      ? unionBox(initial, {
+          x: Math.max(0, box.x - m.l),
+          y: Math.max(0, box.y - m.t),
+          w: Math.min(1, box.x + box.w + m.r) - Math.max(0, box.x - m.l),
+          h: Math.min(1, box.y + box.h + m.b) - Math.max(0, box.y - m.t),
+        })
+      : initial;
+    const w = Math.max(around.w, around.h / kFrac, SPOT_REGION_LIMITS.minSide);
     const h = w * kFrac;
     if (w > SPOT_REGION_LIMITS.maxSide + 1e-9 || h > SPOT_REGION_LIMITS.maxSide + 1e-9) return null;
-    const x = Math.min(1 - w, Math.max(0, (left + right) / 2 - w / 2));
-    const y = Math.min(1 - h, Math.max(0, (top + bottom) / 2 - h / 2));
+    const x = Math.min(1 - w, Math.max(0, around.x + around.w / 2 - w / 2));
+    const y = Math.min(1 - h, Math.max(0, around.y + around.h / 2 - h / 2));
     const window = { x: round6(x), y: round6(y), w: round6(w), h: round6(h) };
-    if (!containsWithMargins(window, around, req)) return null;
+    if (!containsWithMargins(window, initial, none)) return null;
+    if (box && req && !containsWithMargins(window, box, req)) return null;
     if (!isRegionScaleCompatible(initial, window, art)) return null;
     return validateRegion(window, coverage, art).length === 0 ? window : null;
   };
-  for (const m of marginCombos(around)) {
+  for (const m of box ? marginCombos(box, min) : [none]) {
     const out = attempt(m);
     if (out) return out;
   }
@@ -202,7 +210,7 @@ interface CharacterCoveredArgs {
   required: SpotBox | null | undefined;
   next: SpotBox;
   contextSource: SpotDocument['contextSource'];
-  /** Folga mínima exigida por lado entre a janela e a região (D54); ausente = contenção exata. */
+  /** Folga mínima por lado entre a janela e a região (D54); ausente = contenção exata. A regra, a sugestão e `details` usam este valor. */
   margin?: number;
   message?: string;
   /** Presentes → a resposta traz `suggested` (D53). */
@@ -210,8 +218,8 @@ interface CharacterCoveredArgs {
   coverage?: SpotCoverageRegion[];
   /** Nome do campo da região exigida em `details` (`initial` no `set_region`, `characterBox` na janela inicial). */
   requiredKey?: 'initial' | 'characterBox';
-  /** Caixa que a janela sugerida deve conter (padrão: a região exigida). */
-  suggestAround?: SpotBox;
+  /** `set_region`/entregue: caixa do personagem; a folga da sugestão vale só em volta dela (a inicial entra exata). */
+  suggestBox?: SpotBox | null;
   /** Presente → a sugestão mantém a proporção desta região (D10; `set_region`). */
   keepAspectOf?: SpotBox;
 }
@@ -222,12 +230,13 @@ function uncoveredDetails(args: CharacterCoveredArgs, need: SpotBox): Record<str
     ? {
         suggested: args.keepAspectOf
           ? suggestSameAspectWindow(
-              args.suggestAround ?? need,
               args.keepAspectOf,
+              args.suggestBox,
               args.coverage ?? [],
               args.art,
+              args.margin,
             )
-          : suggestCharacterWindow(args.suggestAround ?? need, args.coverage ?? [], args.art),
+          : suggestCharacterWindow(need, args.coverage ?? [], args.art, args.margin),
       }
     : {};
   return {
@@ -249,7 +258,7 @@ function uncoveredDetails(args: CharacterCoveredArgs, need: SpotBox): Record<str
 export function assertCharacterCovered(args: CharacterCoveredArgs): void {
   if (args.contextSource !== 'art_as_is' || !args.required) return;
   const covered = args.margin
-    ? containsWithMargins(args.next, args.required, requiredMargins(args.required))
+    ? containsWithMargins(args.next, args.required, requiredMargins(args.required, args.margin))
     : regionContains(args.next, args.required);
   if (covered) return;
   throw new SpotRuleError(
@@ -282,7 +291,7 @@ export function assertInitialWindowCoversCharacter(
     coverage: document.coverage.regions,
     ...(initialRegion
       ? {
-          suggestAround: unionBox(initialRegion, document.coverage.characterBox),
+          suggestBox: document.coverage.characterBox,
           keepAspectOf: initialRegion,
         }
       : {}),
@@ -304,7 +313,7 @@ export function assertWindowCoversInitial(
     contextSource: document.contextSource,
     art: document.art,
     coverage: document.coverage.regions,
-    suggestAround: unionBox(initialRegion, document.coverage.characterBox),
+    suggestBox: document.coverage.characterBox,
     keepAspectOf: initialRegion,
   });
 }
