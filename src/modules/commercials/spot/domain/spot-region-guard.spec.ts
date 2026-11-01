@@ -1,4 +1,4 @@
-import { regionContains } from './spot-region';
+import { isRegionScaleCompatible, regionContains } from './spot-region';
 import { SpotRuleError } from './spot-errors';
 import { SpotBeat, SpotCoverageRegion, SpotDocument } from './spot-document';
 import {
@@ -192,7 +192,7 @@ describe('janela inicial contra a caixa do personagem (B8, D53)', () => {
 describe('set_region: 422 CHARACTER_UNCOVERED com suggested (D52 + D53)', () => {
   it('suggested contém a região inicial e a caixa do personagem', () => {
     const initial = { x: 0, y: 0, w: 0.47, h: 0.34 };
-    const box = { x: 0.3, y: 0.2, w: 0.3, h: 0.3 };
+    const box = { x: 0.3, y: 0.2, w: 0.2, h: 0.15 };
     const document = {
       art,
       mode: 'over_art',
@@ -212,5 +212,48 @@ describe('set_region: 422 CHARACTER_UNCOVERED com suggested (D52 + D53)', () => 
     const suggested = details?.suggested as { x: number; y: number; w: number; h: number };
     expect(regionContains(suggested, initial)).toBe(true);
     expect(regionContains(suggested, box)).toBe(true);
+  });
+
+  it('suggested respeita a proporção da região inicial e passa na própria cotação', () => {
+    const initial = { x: 0, y: 0, w: 0.47, h: 0.34 };
+    const box = { x: 0.3, y: 0.2, w: 0.2, h: 0.15 };
+    const document = {
+      art,
+      mode: 'over_art',
+      contextSource: 'art_as_is',
+      region: initial,
+      coverage: { status: 'confirmed', source: 'operator', regions: [], characterBox: box },
+      beats: [],
+    } as unknown as SpotDocument;
+    let details: Record<string, unknown> | undefined;
+    try {
+      assertWindowCoversInitial(document, { x: 0.1, y: 0.1, w: 0.3, h: 0.2 }, initial);
+    } catch (err) {
+      details = (err as SpotRuleError).details;
+    }
+    const suggested = details?.suggested as { x: number; y: number; w: number; h: number };
+    expect(suggested).not.toBeNull();
+    expect(isRegionScaleCompatible(initial, suggested, art)).toBe(true);
+    expect(() => assertWindowCoversInitial(document, suggested, initial)).not.toThrow();
+  });
+
+  it('suggested é null quando a proporção não cabe em 0,65', () => {
+    const initial = { x: 0, y: 0, w: 0.47, h: 0.34 };
+    const box = { x: 0.1, y: 0.1, w: 0.9, h: 0.2 };
+    const document = {
+      art,
+      mode: 'over_art',
+      contextSource: 'art_as_is',
+      region: initial,
+      coverage: { status: 'confirmed', source: 'operator', regions: [], characterBox: box },
+      beats: [],
+    } as unknown as SpotDocument;
+    let details: Record<string, unknown> | undefined;
+    try {
+      assertWindowCoversInitial(document, { x: 0, y: 0, w: 0.3, h: 0.2 }, initial);
+    } catch (err) {
+      details = (err as SpotRuleError).details;
+    }
+    expect(details?.suggested).toBeNull();
   });
 });

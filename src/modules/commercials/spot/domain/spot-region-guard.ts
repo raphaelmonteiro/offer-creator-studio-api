@@ -1,6 +1,12 @@
 import { SpotRuleError } from './spot-errors';
 import { SpotBeat, SpotBox, SpotCoverageRegion, SpotDocument } from './spot-document';
-import { regionContains, SPOT_REGION_LIMITS, SpotRegionIssue, validateRegion } from './spot-region';
+import {
+  isRegionScaleCompatible,
+  regionContains,
+  SPOT_REGION_LIMITS,
+  SpotRegionIssue,
+  validateRegion,
+} from './spot-region';
 
 /** Tolerância (feather) por lado ao exigir que a janela contenha a caixa do personagem (D53). */
 export const SPOT_CHARACTER_TOLERANCE = 0.005;
@@ -95,6 +101,37 @@ export function suggestCharacterWindow(
   return validateRegion(window, coverage, art).length === 0 ? window : null;
 }
 
+/**
+ * Janela sugerida do `set_region` (D52): contém `around` com a proporção da região inicial (D10, ±8 %),
+ * escala 0,6–1,6×, lados até 0,65 e livre dos blocos cobertos; `null` quando não couber. Tenta com a
+ * folga de 4 % e, se não couber, sem folga.
+ */
+export function suggestSameAspectWindow(
+  around: SpotBox,
+  initial: SpotBox,
+  coverage: SpotCoverageRegion[],
+  art: { widthPx: number; heightPx: number },
+): SpotBox | null {
+  const k = (initial.h * art.heightPx) / (initial.w * art.widthPx); // h = k·w em pixels → frações
+  const kFrac = (k * art.widthPx) / art.heightPx;
+  const attempt = (m: number): SpotBox | null => {
+    const left = Math.max(0, around.x - m);
+    const right = Math.min(1, around.x + around.w + m);
+    const top = Math.max(0, around.y - m);
+    const bottom = Math.min(1, around.y + around.h + m);
+    const w = Math.max(right - left, (bottom - top) / kFrac, SPOT_REGION_LIMITS.minSide);
+    const h = w * kFrac;
+    if (w > SPOT_REGION_LIMITS.maxSide + 1e-9 || h > SPOT_REGION_LIMITS.maxSide + 1e-9) return null;
+    const x = Math.min(1 - w, Math.max(0, (left + right) / 2 - w / 2));
+    const y = Math.min(1 - h, Math.max(0, (top + bottom) / 2 - h / 2));
+    const window = { x: round6(x), y: round6(y), w: round6(w), h: round6(h) };
+    if (!regionContains(window, around)) return null;
+    if (!isRegionScaleCompatible(initial, window, art)) return null;
+    return validateRegion(window, coverage, art).length === 0 ? window : null;
+  };
+  return attempt(SPOT_CHARACTER_SUGGEST_MARGIN) ?? attempt(0);
+}
+
 /** Menor caixa que contém as duas (a segunda é opcional). */
 export function unionBox(a: SpotBox, b?: SpotBox | null): SpotBox {
   if (!b) return a;
@@ -134,17 +171,22 @@ interface CharacterCoveredArgs {
   requiredKey?: 'initial' | 'characterBox';
   /** Caixa que a janela sugerida deve conter (padrão: a região exigida). */
   suggestAround?: SpotBox;
+  /** Presente → a sugestão mantém a proporção desta região (D10; `set_region`). */
+  keepAspectOf?: SpotBox;
 }
 
 /** `details` do 422 `CHARACTER_UNCOVERED`: motivo, região exigida, pedida e (com a arte) a sugerida. */
 function uncoveredDetails(args: CharacterCoveredArgs, need: SpotBox): Record<string, unknown> {
   const suggested = args.art
     ? {
-        suggested: suggestCharacterWindow(
-          args.suggestAround ?? need,
-          args.coverage ?? [],
-          args.art,
-        ),
+        suggested: args.keepAspectOf
+          ? suggestSameAspectWindow(
+              args.suggestAround ?? need,
+              args.keepAspectOf,
+              args.coverage ?? [],
+              args.art,
+            )
+          : suggestCharacterWindow(args.suggestAround ?? need, args.coverage ?? [], args.art),
       }
     : {};
   return {
@@ -210,5 +252,6 @@ export function assertWindowCoversInitial(
     art: document.art,
     coverage: document.coverage.regions,
     suggestAround: unionBox(initialRegion, document.coverage.characterBox),
+    keepAspectOf: initialRegion,
   });
 }
