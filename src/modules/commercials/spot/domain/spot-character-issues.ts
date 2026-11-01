@@ -14,6 +14,7 @@ function toCharacterIssue(
     message,
     ...(details.characterBox ? { characterBox: details.characterBox } : {}),
     ...(details.initial ? { initial: details.initial } : {}),
+    ...(details.margin ? { margin: details.margin } : {}),
     requested,
     ...(details.suggested === undefined ? {} : { suggested: details.suggested }),
   };

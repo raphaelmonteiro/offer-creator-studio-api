@@ -127,6 +127,7 @@ describe('janela inicial contra a caixa do personagem (B8, D53)', () => {
           reason: 'CHARACTER_UNCOVERED',
           blocks: [],
           characterBox,
+          margin: 0.02,
           requested: { x: 0, y: 0, w: 0.47, h: 0.34 },
           suggested: { x: 0, y: 0, w: 0.56, h: 0.46 },
         },
@@ -134,16 +135,54 @@ describe('janela inicial contra a caixa do personagem (B8, D53)', () => {
     );
   });
 
-  it('tolerância de 0,5 % por lado: dentro aceita, além recusa', () => {
-    const tight = { x: 0.0251, y: 0.0251, w: 0.4985, h: 0.3985 }; // início 0,51 % aquém
-    const ok = { x: 0.024, y: 0.024, w: 0.4985, h: 0.3985 }; // início 0,4 % aquém, fim 0,25 % além
-    const okDoc = doc({ region: ok });
-    expect(() => assertInitialWindowCoversCharacter(okDoc)).not.toThrow();
+  it('folga mínima de 2 % por lado: 2 % aceita, menos recusa', () => {
+    const ok = { x: 0, y: 0, w: 0.5401, h: 0.4401 }; // direita 0,5401 ≥ 0,52 + 0,02; topo/esquerda: 0 ≤ 0,02 − 0,02
+    expect(() => assertInitialWindowCoversCharacter(doc({ region: ok }))).not.toThrow();
+    const tight = { x: 0, y: 0, w: 0.538, h: 0.44 }; // direita com 1,8 %
     expect(() => assertInitialWindowCoversCharacter(doc({ region: tight }))).toThrow(
       expect.objectContaining({
-        details: expect.objectContaining({ reason: 'CHARACTER_UNCOVERED' }),
+        details: expect.objectContaining({ reason: 'CHARACTER_UNCOVERED', margin: 0.02 }),
       }),
     );
+  });
+
+  it('B9 (Piccin): caixa real {0.034,0.016,0.435,0.315} recusa {0,0,0.47,0.34} e sugere sem invadir o logo', () => {
+    const real = { x: 0.034, y: 0.016, w: 0.435, h: 0.315 };
+    const logo: SpotCoverageRegion = {
+      id: 'r-logo',
+      kind: 'logo',
+      box: { x: 0.5, y: 0.02, w: 0.45, h: 0.3 },
+      layer: { source: 'art_pixels' },
+    } as SpotCoverageRegion;
+    const d = doc({
+      region: { x: 0, y: 0, w: 0.47, h: 0.34 },
+      coverage: { status: 'confirmed', source: 'operator', regions: [logo], characterBox: real },
+    } as never);
+    let details: Record<string, unknown> | undefined;
+    try {
+      assertInitialWindowCoversCharacter(d);
+    } catch (err) {
+      expect((err as SpotRuleError).code).toBe('SPOT_REGION_INVALID');
+      details = (err as SpotRuleError).details;
+    }
+    expect(details).toMatchObject({ reason: 'CHARACTER_UNCOVERED', margin: 0.02 });
+    const s = details?.suggested as { x: number; y: number; w: number; h: number };
+    expect(s).not.toBeNull();
+    expect(s.x + s.w).toBeGreaterThanOrEqual(0.489 - 1e-9);
+    expect(s.x + s.w).toBeLessThan(0.5);
+    expect(() =>
+      assertInitialWindowCoversCharacter(doc({ ...d, region: s } as never)),
+    ).not.toThrow();
+  });
+
+  it('caixa encostada na borda da arte não exige folga naquele lado', () => {
+    const edge = { x: 0.005, y: 0.3, w: 0.3, h: 0.2 };
+    const region = { x: 0, y: 0.28, w: 0.33, h: 0.24 };
+    const d = doc({
+      region,
+      coverage: { status: 'confirmed', source: 'operator', regions: [], characterBox: edge },
+    } as never);
+    expect(() => assertInitialWindowCoversCharacter(d)).not.toThrow();
   });
 
   it('sem caixa (não rodou ou null), composite e full_frame: não bloqueia', () => {
@@ -173,7 +212,7 @@ describe('janela inicial contra a caixa do personagem (B8, D53)', () => {
         w: 0.28,
         h: 0.28,
       });
-      expect(suggestCharacterWindow({ x: 0.1, y: 0.1, w: 0.6, h: 0.3 }, [], art)).toBeNull();
+      expect(suggestCharacterWindow({ x: 0.1, y: 0.1, w: 0.62, h: 0.3 }, [], art)).toBeNull();
     });
 
     it('caixa pequena cresce até o lado mínimo; encosta no quadro sem sair', () => {
@@ -183,7 +222,13 @@ describe('janela inicial contra a caixa do personagem (B8, D53)', () => {
 
     it('respeita as regiões cobertas: se a janela sugerida as tocaria, devolve null', () => {
       expect(suggestCharacterWindow(characterBox, [price2], art)).not.toBeNull();
-      const near: SpotCoverageRegion = { ...price2, box: { x: 0.55, y: 0.1, w: 0.2, h: 0.2 } };
+      // a 4 % não cabe, mas a 2 % sim (D54)
+      const mid: SpotCoverageRegion = { ...price2, box: { x: 0.55, y: 0.1, w: 0.2, h: 0.2 } };
+      const degraded = suggestCharacterWindow(characterBox, [mid], art);
+      expect(degraded).not.toBeNull();
+      expect(degraded!.x + degraded!.w).toBeLessThan(0.55);
+      // nem 2 % cabe
+      const near: SpotCoverageRegion = { ...price2, box: { x: 0.53, y: 0.1, w: 0.2, h: 0.2 } };
       expect(suggestCharacterWindow(characterBox, [near], art)).toBeNull();
     });
   });

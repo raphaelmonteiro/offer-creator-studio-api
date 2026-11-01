@@ -27,6 +27,8 @@ export interface SpotCharacterIssue {
   /** Caixa detectada (D53) ou região inicial (D52). */
   characterBox?: SpotBox;
   initial?: SpotBox;
+  /** Folga mínima por lado aplicada à caixa (D54). */
+  margin?: number;
   requested: SpotBox;
   suggested?: SpotBox | null;
 }
