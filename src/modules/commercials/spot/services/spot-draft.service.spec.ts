@@ -1,6 +1,9 @@
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { SpotDraftService } from './spot-draft.service';
+import { assertWindowCoversInitial } from '../domain/spot-region-guard';
+import { isRegionScaleCompatible } from '../domain/spot-region';
+import type { SpotBox } from '../domain/spot-document';
 
 const document = {
   schemaVersion: 1,
@@ -272,6 +275,18 @@ describe('SpotDraftService', () => {
         out.issues.map((i) => ('characterBox' in i ? 'box' : 'initial' in i ? 'init' : '?')),
       ).toEqual(['box', 'init']);
       for (const issue of out.issues) expect(issue).not.toHaveProperty('blocks');
+    });
+
+    it('vídeo entregue: o suggested da caixa mantém a proporção e passa no set_region (R87)', async () => {
+      const initial = { x: 0, y: 0, w: 0.45, h: 0.34 };
+      const { service } = setup('finalized', 3, withBox(box));
+      const out = await service.validate('u1', 's1', { region: { x: 0, y: 0, w: 0.47, h: 0.36 } });
+      const issue = out.issues.find((i) => 'characterBox' in i) as { suggested: SpotBox | null };
+      expect(issue.suggested).not.toBeNull();
+      expect(isRegionScaleCompatible(initial, issue.suggested as SpotBox, document.art)).toBe(true);
+      expect(() =>
+        assertWindowCoversInitial(withBox(box) as never, issue.suggested as SpotBox, initial),
+      ).not.toThrow();
     });
 
     it('rascunho (PATCH draft) continua isento', async () => {

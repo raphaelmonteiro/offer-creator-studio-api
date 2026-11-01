@@ -222,6 +222,8 @@ export const CHARACTER_WINDOW_MESSAGE =
 export function assertInitialWindowCoversCharacter(
   document: SpotDocument,
   region = document.region,
+  /** Vídeo entregue: região inicial; a sugestão mantém a proporção dela e a contém (como no `set_region`). */
+  initialRegion?: SpotBox,
 ): void {
   if (document.mode === 'full_frame') return;
   assertCharacterCovered({
@@ -233,6 +235,12 @@ export function assertInitialWindowCoversCharacter(
     requiredKey: 'characterBox',
     art: document.art,
     coverage: document.coverage.regions,
+    ...(initialRegion
+      ? {
+          suggestAround: unionBox(initialRegion, document.coverage.characterBox),
+          keepAspectOf: initialRegion,
+        }
+      : {}),
   });
 }
 

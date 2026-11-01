@@ -117,9 +117,12 @@ export class SpotDraftService {
     document: SpotDocument,
     region: SpotBox,
   ): Promise<SpotCharacterIssue[]> {
-    const checks: Array<() => void> = [() => assertInitialWindowCoversCharacter(document, region)];
-    if (!(SPOT_EDITABLE_STATUSES as readonly string[]).includes(version.status)) {
+    const checks: Array<() => void> = [];
+    if ((SPOT_EDITABLE_STATUSES as readonly string[]).includes(version.status)) {
+      checks.push(() => assertInitialWindowCoversCharacter(document, region));
+    } else {
       const initial = await initialRegionOf(this.dataSource, version, document.region);
+      checks.push(() => assertInitialWindowCoversCharacter(document, region, initial));
       checks.push(() => assertWindowCoversInitial(document, region, initial));
     }
     return collectCharacterIssues(checks, region);
