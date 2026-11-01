@@ -98,6 +98,12 @@ describe('SpotViewService', () => {
       version({ failure: { code: 'provider_transient', message: 'x', retryAvailable: false } }),
     );
     expect(closed.failure).toMatchObject({ retryAvailable: false });
+    const adjust = await s.versionView(
+      version({
+        failure: { code: 'spot_duration_out_of_range', message: 'x', action: 'ajustar_cena' },
+      }),
+    );
+    expect(adjust.failure).toMatchObject({ retryAvailable: false });
     expect(JSON.stringify(failed)).not.toMatch(/usd/i);
   });
 

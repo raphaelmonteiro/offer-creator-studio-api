@@ -46,7 +46,7 @@ export class SpotRoundFinisher {
     // D49: informativo; o `retry` revalida no servidor com a mesma regra (`findResettableTakes`)
     if (failure) {
       const resettable = await findResettableTakes(this.dataSource, version.id, round);
-      Object.assign(failure, { retryAvailable: resettable.length > 0 });
+      Object.assign(failure, { retryAvailable: resettable.length > 0, stage: 'clips' });
     }
     // R54: o estorno vai na mesma transação do fechamento; um `retry` não corre entre os dois
     await this.dataSource.transaction(async (manager) => {

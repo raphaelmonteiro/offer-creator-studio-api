@@ -64,11 +64,19 @@ export class SpotLifecycleService {
     return this.result(spot);
   }
 
-  /** Falha antes do estúdio: sem roteiro compilado → fala; tomadas não enviadas → clipes; escolhida → montagem. */
+  /**
+   * Alvo do `retry` (D50), coerente com `failure.retryAvailable`. `ajustar_cena` nunca repete (o
+   * operador edita o roteiro). Sem roteiro compilado → fala. Falha da montagem da própria versão →
+   * montagem. Falha de geração → só as tomadas reenfileiráveis: a escolhida de uma rodada anterior
+   * (`generate_another`) não é remontada. Registro antigo, sem `stage`, mantém a regra anterior.
+   */
   private retryTarget(version: McSpotVersion, resettable: unknown[]): RetryTarget | null {
+    const { action, stage } = version.failure ?? {};
+    if (action === 'ajustar_cena') return null;
     if (!version.compiled) return 'compile';
+    if (stage === 'assemble') return version.chosenCandidateId ? 'assemble' : null;
     if (resettable.length > 0) return 'clips';
-    return version.chosenCandidateId ? 'assemble' : null;
+    return !stage && version.chosenCandidateId ? 'assemble' : null;
   }
 
   private resettable(version: McSpotVersion): Promise<Array<[McSpotCandidate, McSpotExecution]>> {

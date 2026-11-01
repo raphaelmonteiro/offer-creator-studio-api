@@ -43,14 +43,17 @@ export type SpotDocumentView = Omit<SpotDocument, 'art' | 'character' | 'coverag
   };
 };
 
-/** `retryAvailable` (D49) é gravado no fechamento da rodada; falha sem ele (fala, montagem) é repetível. */
+/**
+ * `retryAvailable` (D49) é gravado no fechamento da rodada de clipes; sem ele (registro antigo, fala,
+ * montagem) vale `true`, exceto em `ajustar_cena`: o operador edita o roteiro, não repete (D50).
+ */
 const failureView = (failure: McSpotVersion['failure']) =>
   failure
     ? {
         code: failure.code,
         message: failure.message,
         action: failure.action ?? null,
-        retryAvailable: failure.retryAvailable ?? true,
+        retryAvailable: failure.retryAvailable ?? failure.action !== 'ajustar_cena',
       }
     : null;
 

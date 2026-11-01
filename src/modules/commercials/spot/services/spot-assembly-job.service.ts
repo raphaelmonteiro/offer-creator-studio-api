@@ -91,7 +91,7 @@ export class SpotAssemblyJobService {
         versionId: version.id,
         from: 'assembling',
         to: 'needs_attention',
-        patch: { failure },
+        patch: { failure: { ...failure, stage: 'assemble' } },
       });
       if (moved && alert) {
         line = await recordSpotAdminAlertOnce(

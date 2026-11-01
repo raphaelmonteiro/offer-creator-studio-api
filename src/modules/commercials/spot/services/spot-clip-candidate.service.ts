@@ -30,7 +30,13 @@ import { McSpotExecution } from '../entities/mc-spot-execution.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { recordSpotAdminAlertOnce } from './spot-admin-alert';
 import { downloadClip } from './spot-clip-download';
-import { clipAssetRow, idempotencyKeyFor, submitFailureSettle } from './spot-clip-asset';
+import {
+  assertNoLostFalSubmit,
+  clipAssetRow,
+  idempotencyKeyFor,
+  setSubmitted,
+  submitFailureSettle,
+} from './spot-clip-asset';
 import { mockClipBuffer } from './spot-clip-mock';
 import { SpotIngestService } from './spot-ingest.service';
 import { spotFailureFrom } from './spot-failure';
@@ -121,19 +127,12 @@ export class SpotClipCandidateService {
    */
   async submit(ctx: ClipContext, input: ClipSubmission): Promise<void> {
     const { candidate, execution } = ctx;
-    const meta = (execution.meta ?? {}) as { submitted?: boolean };
-    if (meta.submitted && ctx.engine.provider === 'fal') {
-      throw new TerminalProviderError(
-        'Submit sem resposta gravada: pode ter sido cobrado; sem reenvio',
-        'provider_response_lost',
-      );
-    }
+    assertNoLostFalSubmit(execution, ctx.engine.provider);
     const callId = await this.openCall(ctx);
     await this.precheckBalance(ctx, callId);
     // a marca vive TAMBÉM em memória: quem grava `submitFailures` depois (onSubmitError) parte deste
     // objeto, e sem isto a marca sumiria do banco e o fal receberia um 2º POST pago (R30)
-    execution.meta = { ...execution.meta, submitted: true };
-    await this.executions.patch(execution.id, { meta: execution.meta });
+    await setSubmitted(this.executions, ctx, true);
     try {
       const handle = await ctx.provider.submit({
         idempotencyKey: idempotencyKeyFor(execution),

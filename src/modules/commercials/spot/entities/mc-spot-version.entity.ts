@@ -65,6 +65,8 @@ export class McSpotVersion {
     action?: string;
     at?: string;
     retryAvailable?: boolean;
+    /** Onde a falha nasceu (interno, não sai na API): decide o alvo do `retry` (D50). */
+    stage?: 'clips' | 'assemble';
   } | null;
 
   /** Rodadas já PAGAS (0..3). */

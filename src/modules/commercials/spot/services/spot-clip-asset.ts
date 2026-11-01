@@ -87,3 +87,17 @@ export async function setSubmitted(
   };
   await executions.patch(ctx.execution.id, { meta: ctx.execution.meta as Record<string, unknown> });
 }
+
+/**
+ * fal não tem idempotência: submit já marcado e sem id gravado pode ter sido cobrado; sem reenvio
+ * (`provider_response_lost`). Hedra reenvia com a mesma `Idempotency-Key`.
+ */
+export function assertNoLostFalSubmit(execution: { meta: unknown }, provider: string): void {
+  const sent = (execution.meta as { submitted?: boolean } | null)?.submitted;
+  if (sent && provider === 'fal') {
+    throw new TerminalProviderError(
+      'Submit sem resposta gravada: pode ter sido cobrado; sem reenvio',
+      'provider_response_lost',
+    );
+  }
+}

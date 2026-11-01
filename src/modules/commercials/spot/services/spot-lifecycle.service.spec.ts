@@ -221,6 +221,50 @@ describe('SpotLifecycleService.retry', () => {
   });
 });
 
+describe('SpotLifecycleService.retry: alvo por origem da falha (D50)', () => {
+  const noTake = { candidates: [] as Row[] };
+
+  it('geração falha após generate_another, só com tomada possivelmente enviada: 422, sem remontar a escolhida antiga', async () => {
+    const { service, queue } = setup({
+      clipCalls: 1,
+      version: { chosenCandidateId: 'c-old', failure: { stage: 'clips', retryAvailable: false } },
+    });
+    expect(await fail(service.retry('u1', 's1', 9))).toEqual({
+      status: 422,
+      code: 'SPOT_RETRY_NOT_AVAILABLE',
+    });
+    expect(queue.publish).not.toHaveBeenCalled();
+  });
+
+  it('geração falha com tomada reenfileirável e escolhida antiga: reenfileira os clipes (retryAvailable true, 202)', async () => {
+    const { service, moves } = setup({
+      version: { chosenCandidateId: 'c-old', failure: { stage: 'clips', retryAvailable: true } },
+    });
+    await service.retry('u1', 's1', 9);
+    expect(moves[0]).toMatchObject({ to: 'generating' });
+  });
+
+  it('falha da montagem da própria versão: remonta a escolhida, mesmo com tomada falha na rodada', async () => {
+    const { service, moves } = setup({
+      version: { chosenCandidateId: 'c9', failure: { stage: 'assemble' } },
+    });
+    await service.retry('u1', 's1', 9);
+    expect(moves[0]).toMatchObject({ to: 'assembling' });
+  });
+
+  it('ajustar_cena: o retry responde 422 (o operador edita o roteiro)', async () => {
+    const { service, queue } = setup({
+      ...noTake,
+      version: { compiled: null, failure: { action: 'ajustar_cena' } },
+    });
+    expect(await fail(service.retry('u1', 's1', 9))).toEqual({
+      status: 422,
+      code: 'SPOT_RETRY_NOT_AVAILABLE',
+    });
+    expect(queue.publish).not.toHaveBeenCalled();
+  });
+});
+
 describe('SpotLifecycleService.cancel', () => {
   it('cancela e pede o cancelamento das tomadas em voo ao estúdio (melhor esforço)', async () => {
     const { service, moves, provider } = setup({
