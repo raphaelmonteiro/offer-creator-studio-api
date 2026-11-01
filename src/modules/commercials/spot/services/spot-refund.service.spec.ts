@@ -51,6 +51,23 @@ describe('SpotRefundService (D41, D46)', () => {
     expect(sql).toContain(`COALESCE("actualUsd", 1) > 0`);
   });
 
+  it('R54: com o `manager` da transação de fechamento, o estorno usa ele e não abre outra', async () => {
+    const { service, dataSource, updates } = setup();
+    const own = jest.spyOn(dataSource, 'transaction');
+    const manager = {
+      findOneOrFail: async () => ({ id: 'e0', meta: { quoteId: 'q1' } }),
+      findOneBy: async () => ({ id: 'q1', credits: 19 }),
+      findOneByOrFail: async () => ({ id: 'v1', ownCredits: 20, accumulatedCredits: 25 }),
+      update: jest.fn(async () => undefined),
+    };
+    await expect(
+      service.refundUnstartedRound({ ...args, manager: manager as never }),
+    ).resolves.toBe(19);
+    expect(own).not.toHaveBeenCalled();
+    expect(manager.update).toHaveBeenCalledTimes(2);
+    expect(updates).toHaveLength(0);
+  });
+
   it('reentrega do job não devolve duas vezes', async () => {
     const { service, updates } = setup({ executionMeta: { refundedCredits: 19 } });
     await expect(service.refundUnstartedRound(args)).resolves.toBe(0);

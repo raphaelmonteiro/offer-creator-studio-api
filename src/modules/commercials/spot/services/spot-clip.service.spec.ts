@@ -175,6 +175,15 @@ describe('SpotClipService — rodada de clipes', () => {
     expect(refunds.refundUnstartedRound).toHaveBeenCalledTimes(1);
   });
 
+  it('R54: o estorno roda DENTRO da transação que fecha a rodada (mesmo manager)', async () => {
+    const { service, cand, refunds } = setup();
+    cand.submit.mockRejectedValue(new TerminalProviderError('402', 'quota'));
+    await service.runRound(job);
+    expect(refunds.refundUnstartedRound).toHaveBeenCalledWith(
+      expect.objectContaining({ manager: expect.anything() }),
+    );
+  });
+
   it('rodada com tomada pronta não pede estorno', async () => {
     const { service, refunds } = setup();
     await service.runRound(job);

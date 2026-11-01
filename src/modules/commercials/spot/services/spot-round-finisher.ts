@@ -37,6 +37,8 @@ export class SpotRoundFinisher {
     const ready = rows.some((r) => r.status === 'ready');
     const failure = ready ? null : roundFailure(rows);
     const base = { spotId: version.spotId, versionId: version.id };
+    const unspent = ready ? null : await this.refundArgs(version.id, rows);
+    // R54: o estorno vai na mesma transação do fechamento; um `retry` não corre entre os dois
     await this.dataSource.transaction(async (manager) => {
       await this.state.move(manager, {
         ...base,
@@ -47,12 +49,12 @@ export class SpotRoundFinisher {
       if (ready && reviewStatusFor(all) === 'rejected') {
         await this.state.move(manager, { ...base, from: 'in_review', to: 'rejected' });
       }
+      if (unspent) await this.refunds.refundUnstartedRound({ ...unspent, manager });
     });
-    if (!ready) await this.refundUnspent(version.id, rows);
   }
 
   /** D46: rodada sem tomada pronta e sem custo real em nenhuma chamada devolve os créditos do `confirm`. */
-  private async refundUnspent(versionId: string, rows: McSpotCandidate[]): Promise<void> {
+  private async refundArgs(versionId: string, rows: McSpotCandidate[]) {
     const sorted = [...rows].sort((a, b) => a.idx - b.idx);
     const executions: McSpotExecution[] = [];
     for (const row of sorted) {
@@ -61,11 +63,7 @@ export class SpotRoundFinisher {
         : null;
       if (found) executions.push(found);
     }
-    await this.refunds.refundUnstartedRound({
-      versionId,
-      executions,
-      candidateIds: sorted.map((r) => r.id),
-    });
+    return { versionId, executions, candidateIds: sorted.map((r) => r.id) };
   }
 
   /**

@@ -23,12 +23,14 @@ export class SpotRefundService {
     versionId: string;
     executions: Array<Pick<McSpotExecution, 'id' | 'meta'>>;
     candidateIds: string[];
+    /** R54: a transação que fecha a rodada; sem ela o estorno abre a sua. */
+    manager?: EntityManager;
   }): Promise<number> {
     const first = args.executions[0];
     const quoteId = (first?.meta as { quoteId?: string } | null)?.quoteId;
     if (!first || !quoteId) return 0;
     if (await this.hasSpentClipCalls(args.candidateIds)) return 0;
-    const credits = await this.dataSource.transaction(async (manager) => {
+    const apply = async (manager: EntityManager): Promise<number> => {
       const execution = await manager.findOneOrFail(McSpotExecution, {
         where: { id: first.id },
         lock: { mode: 'pessimistic_write' },
@@ -52,7 +54,10 @@ export class SpotRefundService {
         { meta: { ...meta, refundedCredits: quote.credits } },
       );
       return quote.credits;
-    });
+    };
+    const credits = args.manager
+      ? await apply(args.manager)
+      : await this.dataSource.transaction(apply);
     if (credits > 0) {
       this.logger.warn(
         `Versão ${args.versionId}: ${credits} crédito(s) estornado(s), rodada recusada antes de gastar`,
