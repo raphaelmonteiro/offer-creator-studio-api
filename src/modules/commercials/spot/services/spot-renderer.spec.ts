@@ -1,4 +1,4 @@
-import { SpotRendererService, loadSpotRemotionModules } from './spot-renderer';
+import { SPOT_VIDEO_ENCODE, SpotRendererService, loadSpotRemotionModules } from './spot-renderer';
 import { SpotCanvasProps } from '../../spot-canvas/spot-canvas.props';
 
 const props: SpotCanvasProps = {
@@ -31,6 +31,10 @@ describe('SpotRendererService', () => {
     } as never);
     expect(ffmpeg.run).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ outputPath: '/t/out.mp4', renderer: 'mock' });
+  });
+
+  it('B4: o render do spot pede crf 3 e quadros PNG (critério de 50 dB fora da região)', () => {
+    expect(SPOT_VIDEO_ENCODE).toEqual({ crf: 3, imageFormat: 'png' });
   });
 
   it('props inválidas falham antes de abrir ffmpeg ou navegador', async () => {

@@ -66,6 +66,13 @@ export async function loadSpotRemotionModules(
   }
 }
 
+/**
+ * Codificação do MP4 do spot (design 10.7, D9b): a arte fora da região tem de sair com PSNR ≥ 50 dB.
+ * `crf 3` baixa a perda do H.264; `png` evita o JPEG (qualidade 80) que o Remotion usa por padrão nos
+ * quadros e que sozinho limita a ≈ 40 dB. Só o spot; o carrossel F2 segue no padrão.
+ */
+export const SPOT_VIDEO_ENCODE = { crf: 3, imageFormat: 'png' } as const;
+
 /** Propriedades das props validadas antes de abrir navegador ou ffmpeg (falha rápida, sem gasto). */
 function assertValidProps(props: SpotCanvasProps): void {
   const issues = spotCanvasPropsIssues(props);
@@ -107,6 +114,7 @@ export class SpotRendererService implements OnModuleDestroy {
       outputPath: request.outputPath,
       tempDir: path.dirname(request.outputPath),
       onProgress: request.onProgress,
+      encode: SPOT_VIDEO_ENCODE,
     });
     return { ...result };
   }

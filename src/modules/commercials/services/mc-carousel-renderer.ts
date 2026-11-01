@@ -47,6 +47,8 @@ export interface McCarouselRenderRequest<P = OfferCarouselProps> {
   outputPath: string;
   tempDir: string;
   onProgress?: (pct: number) => Promise<void> | void;
+  /** Codificação do `renderMedia`; ausente = padrão do Remotion (carrossel F2 não passa). O spot pede quase sem perda. */
+  encode?: { crf?: number; imageFormat?: 'png' | 'jpeg' };
 }
 
 export interface McCarouselRenderResult {
@@ -389,6 +391,7 @@ export class RemotionCarouselRenderer<P = OfferCarouselProps> implements McCarou
         ...common,
         composition,
         codec: 'h264',
+        ...request.encode,
         outputLocation: request.outputPath,
         concurrency: 1,
         cancelSignal,

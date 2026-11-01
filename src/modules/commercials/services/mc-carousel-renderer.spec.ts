@@ -150,12 +150,26 @@ describe('RemotionCarouselRenderer (tarefa 6.5)', () => {
       cancelSignal: { token: 1 },
     });
     expect(call.timeoutInMilliseconds as number).toBeLessThan(900_000);
+    // F2 segue no padrão do Remotion: sem crf nem formato de quadro (B4 vale só para o spot)
+    expect(call).not.toHaveProperty('crf');
+    expect(call).not.toHaveProperty('imageFormat');
     expect(progress).toEqual([50, 100]);
     expect(cancel).not.toHaveBeenCalled();
     // as props são revalidadas pelo pacote antes do render
     expect(modules.core.parseOfferCarouselProps).toHaveBeenCalledWith(p);
     expect(modules.core.validateLayout).toHaveBeenCalledWith(p);
     expect(modules.core.captionsReadiness).toHaveBeenCalledWith(p);
+  });
+
+  it('B4: `encode` do pedido (spot) chega ao renderMedia com crf e formato de quadro', async () => {
+    const { modules } = fakeModules();
+    const renderer = new RemotionCarouselRenderer(env, async () => modules);
+    await renderer.render({ ...request(), encode: { crf: 3, imageFormat: 'png' } });
+    expect(modules.renderer.renderMedia.mock.calls[0][0]).toMatchObject({
+      codec: 'h264',
+      crf: 3,
+      imageFormat: 'png',
+    });
   });
 
   it('layout recusado pelo pacote → CAROUSEL_LAYOUT_INVALID apontando o card; legendas sem timestamps → CAPTIONS_ALIGNMENT_MISSING; nada é renderizado', async () => {
