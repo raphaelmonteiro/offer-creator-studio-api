@@ -37,6 +37,11 @@ describe('spot-piece-text', () => {
       expect(glueUnits(['Leite', 'Integral', '1', 'L'])).toEqual(['Leite', 'Integral', '1 L']);
       expect(glueUnits(['Feijão', 'kg'])).toEqual(['Feijão', 'kg']);
       expect(glueUnits(['Café', '500', 'g'])).toEqual(['Café', '500 g']);
+      expect(glueUnits(['Café', '500', 'gr'])).toEqual(['Café', '500 gr']);
+      expect(glueUnits(['Óleo', '2', 'lts'])).toEqual(['Óleo', '2 lts']);
+      expect(glueUnits(['Açúcar', '5', 'kgs'])).toEqual(['Açúcar', '5 kgs']);
+      expect(glueUnits(['Ovos', '12', 'unid'])).toEqual(['Ovos', '12 unid']);
+      expect(glueUnits(['Pão', '6', 'pc'])).toEqual(['Pão', '6 pc']);
     });
 
     it.each([
@@ -47,7 +52,8 @@ describe('spot-piece-text', () => {
     ])('"%s": nenhuma linha termina isolada na unidade, em nenhuma largura', (name) => {
       for (let width = 140; width <= 520; width += 4) {
         const { lines } = fitName(name, width, 100);
-        for (const line of lines) expect(line.trim()).not.toMatch(/^(kg|g|l|ml)$/i);
+        for (const line of lines)
+          expect(line.trim()).not.toMatch(/^(kg|kgs|g|gr|l|lt|lts|ml|unid|pc)$/i);
       }
     });
   });

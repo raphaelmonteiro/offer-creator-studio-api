@@ -70,7 +70,7 @@ export function inkFor(backgroundHex: string): { ink: string; paper: string } {
     : { ink: '#FFFFFF', paper: '#111111' };
 }
 
-const UNIT_TOKEN = /^(kg|g|mg|l|lt|ml|un|und|cx|pct)$/i;
+const UNIT_TOKEN = /^(kg|kgs|g|gr|mg|l|lt|lts|ml|un|unid|und|cx|pct|pc)$/i;
 const NUMBER_TOKEN = /^\d+([.,]\d+)?$/;
 
 /** Unidade ("kg", "L", "g") nunca fica sozinha: junta ao número anterior ("5 kg" é uma palavra só). */
