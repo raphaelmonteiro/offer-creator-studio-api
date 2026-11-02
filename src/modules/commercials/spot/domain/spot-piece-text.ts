@@ -70,6 +70,23 @@ export function inkFor(backgroundHex: string): { ink: string; paper: string } {
     : { ink: '#FFFFFF', paper: '#111111' };
 }
 
+const UNIT_TOKEN = /^(kg|g|mg|l|lt|ml|un|und|cx|pct)$/i;
+const NUMBER_TOKEN = /^\d+([.,]\d+)?$/;
+
+/** Unidade ("kg", "L", "g") nunca fica sozinha: junta ao número anterior ("5 kg" é uma palavra só). */
+export function glueUnits(words: string[]): string[] {
+  const out: string[] = [];
+  for (const word of words) {
+    const prev = out[out.length - 1];
+    if (prev !== undefined && UNIT_TOKEN.test(word) && NUMBER_TOKEN.test(prev.split(' ').pop()!)) {
+      out[out.length - 1] = `${prev} ${word}`;
+    } else {
+      out.push(word);
+    }
+  }
+  return out;
+}
+
 function wrapWords(words: string[], maxEm: number, maxLines: number): string[] | null {
   const lines: string[] = [];
   let current = '';
@@ -102,7 +119,7 @@ export interface FittedName {
 
 /** Maior tamanho (passo 2 px) em que o nome cabe na caixa em até 2 linhas; no mínimo, reticências. */
 export function fitName(name: string, boxWpx: number, boxHpx: number): FittedName {
-  const words = name.trim().split(/\s+/);
+  const words = glueUnits(name.trim().split(/\s+/));
   const top = Math.min(NAME_MAX_FONT_PX, Math.floor(boxHpx / LINE_HEIGHT));
   for (let font = top; font >= NAME_MIN_FONT_PX; font -= 2) {
     const maxLines = Math.min(2, Math.floor(boxHpx / (font * LINE_HEIGHT)));

@@ -1,6 +1,7 @@
 import {
   escapeXml,
   fitName,
+  glueUnits,
   inkFor,
   priceLabel,
   SPOT_PRICE_MIN_FONT_PX,
@@ -28,6 +29,27 @@ describe('spot-piece-text', () => {
   it('textWidthEm é determinístico e cresce com o texto', () => {
     expect(textWidthEm('Arroz')).toBe(textWidthEm('Arroz'));
     expect(textWidthEm('Arroz Tio João')).toBeGreaterThan(textWidthEm('Arroz'));
+  });
+
+  describe('unidade inseparável do número (O8)', () => {
+    it('glueUnits junta unidade ao número anterior e preserva o resto', () => {
+      expect(glueUnits(['Arroz', 'Tipo', '1', '5', 'kg'])).toEqual(['Arroz', 'Tipo', '1', '5 kg']);
+      expect(glueUnits(['Leite', 'Integral', '1', 'L'])).toEqual(['Leite', 'Integral', '1 L']);
+      expect(glueUnits(['Feijão', 'kg'])).toEqual(['Feijão', 'kg']);
+      expect(glueUnits(['Café', '500', 'g'])).toEqual(['Café', '500 g']);
+    });
+
+    it.each([
+      'Arroz Tipo 1 5 kg',
+      'Leite Integral 1 L',
+      'Café Torrado 500 g',
+      'Azeite Extra 1,5 L',
+    ])('"%s": nenhuma linha termina isolada na unidade, em nenhuma largura', (name) => {
+      for (let width = 140; width <= 520; width += 4) {
+        const { lines } = fitName(name, width, 100);
+        for (const line of lines) expect(line.trim()).not.toMatch(/^(kg|g|l|ml)$/i);
+      }
+    });
   });
 
   describe('fitName', () => {
