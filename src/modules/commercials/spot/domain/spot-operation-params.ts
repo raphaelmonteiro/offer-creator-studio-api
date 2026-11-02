@@ -1,11 +1,25 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { SPOT_PRESETS, SpotBox, SpotPreset } from './spot-document';
+import {
+  SPOT_PIECE_NAME_MAX,
+  SPOT_PIECE_UNIT_MAX,
+  SPOT_TYPED_PRICE_PATTERN,
+} from './spot-piece-descriptor';
 import { SpotOperation } from './spot-quote';
 
 /** `params` já validado de cada operação (design 7.5). */
 export type SpotOperationParams =
   | { operation: 'produce' | 'generate_another' }
-  | { operation: 'update_offer'; offerBeatId: string; productId?: string }
+  | {
+      operation: 'update_offer';
+      offerBeatId: string;
+      /** Oferta do catálogo (beat `catalog`). */
+      productId?: string;
+      /** Oferta digitada (beat `typed`): valores novos; ausente = não muda. */
+      name?: string;
+      price?: string;
+      unit?: string;
+    }
   | { operation: 'edit_script'; opening?: string; closing?: string }
   | { operation: 'set_region'; region: SpotBox }
   | { operation: 'set_preset'; preset: SpotPreset };
@@ -41,6 +55,24 @@ function uuidOf(value: unknown, field: string): string {
   return value as string;
 }
 
+/** Texto digitado de `update_offer`: aparado; vazio só vale para a unidade (limpa). */
+function typedField(
+  value: unknown,
+  field: 'name' | 'price' | 'unit',
+): { [key: string]: string } | Record<string, never> {
+  if (value === undefined) return {};
+  const limit = { name: SPOT_PIECE_NAME_MAX, price: 20, unit: SPOT_PIECE_UNIT_MAX }[field];
+  const trimmed = typeof value === 'string' ? value.trim() : null;
+  const minLength = field === 'unit' ? 0 : 1;
+  if (trimmed === null || trimmed.length < minLength || trimmed.length > limit) {
+    throw bad(`${field}: texto de ${minLength} a ${limit} caracteres.`);
+  }
+  if (field === 'price' && !SPOT_TYPED_PRICE_PATTERN.test(trimmed)) {
+    throw bad('price: use o formato 24,90 (até 4 dígitos e 2 casas).');
+  }
+  return { [field]: trimmed };
+}
+
 /** Validação da forma de `params` por operação; forma errada é 400 (regra de negócio vem depois, 422). */
 export function parseOperationParams(operation: SpotOperation, raw: unknown): SpotOperationParams {
   const params = isRecord(raw) ? raw : {};
@@ -52,6 +84,9 @@ export function parseOperationParams(operation: SpotOperation, raw: unknown): Sp
         ...(params.productId === undefined
           ? {}
           : { productId: uuidOf(params.productId, 'productId') }),
+        ...typedField(params.name, 'name'),
+        ...typedField(params.price, 'price'),
+        ...typedField(params.unit, 'unit'),
       };
     case 'edit_script': {
       const opening = text(params.opening, 'opening');

@@ -6,15 +6,17 @@ import { AnimationQueueService, QUEUES } from '../../../../shared/queue/animatio
 import { ProductsService } from '../../../products/products.service';
 import { mcExpireForQueue } from '../../domain/mc-pipeline.config';
 import { SpotCompiled } from '../domain/spot-compiled';
-import { SpotDocument } from '../domain/spot-document';
+import { SpotBeat, SpotDocument } from '../domain/spot-document';
 import { parseOperationParams } from '../domain/spot-operation-params';
 import { editScriptInDocument, updateOfferInDocument } from '../domain/spot-operations';
+import { descriptorFromDocument } from '../domain/spot-piece-regenerate';
 import { roundCost } from '../domain/spot-quote';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { SpotPieceArtService } from './spot-piece-art.service';
 import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
 import { OperationContext } from './spot-operations.service';
 import { claimQuote } from './spot-quote-claim';
-import { catalogLookup, replacementOffer } from './spot-quote-estimate';
+import { catalogLookup, offerIdentityChanged, replacementOffer } from './spot-quote-estimate';
 import { SpotStateService } from './spot-state.service';
 import { spawnNextVersion } from './spot-version-spawn';
 
@@ -33,6 +35,7 @@ export class SpotSpeechOperationService {
     private readonly queue: AnimationQueueService,
     private readonly products: ProductsService,
     private readonly providers: SpotClipProviderResolver,
+    private readonly pieces: SpotPieceArtService,
   ) {}
 
   /** `false` = outra confirmação da mesma cotação venceu (o chamador devolve o replay). */
@@ -60,12 +63,28 @@ export class SpotSpeechOperationService {
       },
       params,
     );
+    if (document.art.kind === 'generated') return this.regenerateArt(ctx, document, next);
     return updateOfferInDocument(document, {
       offerBeatId: old.id,
       next,
-      productChanged:
-        old.kind === 'offer' && next.kind === 'offer' && old.productId !== next.productId,
+      productChanged: offerIdentityChanged(old, next),
     });
+  }
+
+  /**
+   * Peça montada: a arte é REGERADA por código com o mesmo layout e os dados novos (cobertura e
+   * janela não mudam); o render roda aqui, antes da transação, e a versão anterior segue no PNG
+   * antigo. Falha de render/foto = 422 e nada é criado nem cobrado.
+   */
+  private async regenerateArt(
+    ctx: OperationContext,
+    document: SpotDocument,
+    next: SpotBeat,
+  ): Promise<SpotDocument> {
+    const beats = document.beats.map((beat) => (beat.id === next.id ? next : beat));
+    const draft: SpotDocument = { ...document, beats };
+    const asset = await this.pieces.regenerate(ctx.spot.userId, descriptorFromDocument(draft));
+    return { ...draft, art: { ...draft.art, assetId: asset.assetId, hash: asset.contentHash } };
   }
 
   private async apply(

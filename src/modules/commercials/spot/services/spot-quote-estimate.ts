@@ -3,10 +3,13 @@ import { beatTtsText } from '../domain/spot-beats';
 import { SpotCompiled } from '../domain/spot-compiled';
 import {
   buildOfferBeat,
+  buildTypedOfferBeat,
   SpotBeat,
   SpotCatalogProduct,
   SpotDocument,
+  SpotTypedOfferBeat,
 } from '../domain/spot-document';
+import { normalizeTypedItem } from '../domain/spot-piece-descriptor';
 import { SpotRuleError } from '../domain/spot-errors';
 import { SpotOperationParams } from '../domain/spot-operation-params';
 import {
@@ -54,6 +57,40 @@ const notFoundOffer = () =>
     HttpStatus.NOT_FOUND,
   );
 
+const invalidParams = (message: string) =>
+  new HttpException({ code: 'VALIDATION_ERROR', message }, HttpStatus.BAD_REQUEST);
+
+/**
+ * `update_offer` de item digitado: nome/preço/unidade novos (os ausentes ficam como estão), com as
+ * mesmas regras do item novo. "Nada a mudar" olha nome e preço; a unidade sozinha não conta.
+ */
+function replacementTypedOffer(
+  ctx: EstimateContext,
+  old: SpotTypedOfferBeat,
+  params: Extract<SpotOperationParams, { operation: 'update_offer' }>,
+): { old: SpotBeat; next: SpotBeat } {
+  if (params.productId) {
+    throw invalidParams('productId: esta oferta é digitada; informe nome, preço e unidade.');
+  }
+  const itemIndex = ctx.document.beats.filter((b) => b.kind === 'offer').indexOf(old);
+  const item = normalizeTypedItem(
+    {
+      galleryImageId: old.galleryImageId,
+      name: params.name ?? old.snapshot.name,
+      price: params.price ?? old.snapshot.price,
+      unit: params.unit === undefined ? (old.snapshot.unit ?? undefined) : params.unit,
+    },
+    itemIndex,
+  );
+  if (item.name === old.snapshot.name && item.price === old.snapshot.price) {
+    throw new SpotRuleError('SPOT_OFFER_UNCHANGED', 'Esta oferta já está com esse nome e preço.', {
+      offerBeatId: old.id,
+    });
+  }
+  const imageUrl = old.snapshot.imageUrl as string;
+  return { old, next: buildTypedOfferBeat(old.id, { ...item, imageUrl }) };
+}
+
 /** Oferta nova de `update_offer`: re-lê o catálogo (ou o produto trocado) e recusa o que não mudou. */
 export async function replacementOffer(
   ctx: EstimateContext,
@@ -61,6 +98,10 @@ export async function replacementOffer(
 ): Promise<{ old: SpotBeat; next: SpotBeat }> {
   const old = ctx.document.beats.find((b) => b.kind === 'offer' && b.id === params.offerBeatId);
   if (!old || old.kind !== 'offer') throw notFoundOffer();
+  if (old.source === 'typed') return replacementTypedOffer(ctx, old, params);
+  if (params.name !== undefined || params.price !== undefined || params.unit !== undefined) {
+    throw invalidParams('name, price e unit: só valem para oferta digitada.');
+  }
   const product = await ctx.products(params.productId ?? old.productId);
   const next = buildOfferBeat(old.id, product);
   if (!next || next.kind !== 'offer') {
@@ -83,6 +124,13 @@ export async function replacementOffer(
     );
   }
   return { old, next };
+}
+
+/** Produto trocado (catálogo) ou nome trocado (digitado): redesenha também o nome e a foto do cartão. */
+export function offerIdentityChanged(old: SpotBeat, next: SpotBeat): boolean {
+  if (old.kind !== 'offer' || next.kind !== 'offer') return false;
+  if (old.source === 'typed') return old.snapshot.name !== next.snapshot.name;
+  return old.productId !== next.productId;
 }
 
 function beatDurationMs(compiled: SpotCompiled, beatId: string): number | null {
@@ -158,12 +206,13 @@ export async function estimateOperation(ctx: EstimateContext): Promise<QuoteEsti
   if (params.operation === 'update_offer') {
     const { old, next } = await replacementOffer(ctx, params);
     // recusa já na cotação (422) quando não há região da oferta para redesenhar
-    updateOfferInDocument(document, {
-      offerBeatId: old.id,
-      next,
-      productChanged:
-        next.kind === 'offer' && old.kind === 'offer' && next.productId !== old.productId,
-    });
+    if (document.art.kind !== 'generated') {
+      updateOfferInDocument(document, {
+        offerBeatId: old.id,
+        next,
+        productChanged: offerIdentityChanged(old, next),
+      });
+    }
     const text = beatTtsText(next, document.character.lexicon);
     speechChars = text.length;
     audioMs = estimateScriptMs({

@@ -76,6 +76,26 @@ export class SpotPieceArtService {
 
   /** Asset da peça para o descritor: reaproveita o do mesmo hash ou desenha e grava um novo. */
   async ensure(userId: string, descriptor: SpotPieceDescriptor): Promise<SpotGeneratedArtView> {
+    const { asset, reused } = await this.ensureAsset(userId, descriptor);
+    return this.view(asset, descriptor, reused);
+  }
+
+  /**
+   * Regera a arte da peça (`update_offer`, design 7): mesmo layout, dados novos. Devolve o asset e
+   * o hash do PNG para a versão N+1; repetição do mesmo descritor reaproveita o asset.
+   */
+  async regenerate(
+    userId: string,
+    descriptor: SpotPieceDescriptor,
+  ): Promise<{ assetId: string; contentHash: string }> {
+    const { asset } = await this.ensureAsset(userId, descriptor);
+    return { assetId: asset.id, contentHash: asset.contentHash as string };
+  }
+
+  private async ensureAsset(
+    userId: string,
+    descriptor: SpotPieceDescriptor,
+  ): Promise<{ asset: AnimationAsset; reused: boolean }> {
     const hash = descriptorHash(descriptor);
     const existing = await this.dataSource
       .getRepository(AnimationAsset)
@@ -85,7 +105,7 @@ export class SpotPieceArtService {
       .andWhere("asset.metadata ->> 'descriptorHash' = :hash", { hash })
       .orderBy('asset.createdAt', 'ASC')
       .getOne();
-    if (existing) return this.view(existing, descriptor, true);
+    if (existing) return { asset: existing, reused: true };
     if (!(await this.renderer.isAvailable())) {
       throw new SpotRuleError(
         'RENDER_UNAVAILABLE',
@@ -118,7 +138,7 @@ export class SpotPieceArtService {
         rendererVersion: SPOT_PIECE_RENDERER_VERSION,
       },
     });
-    return this.view(asset as AnimationAsset, descriptor, false);
+    return { asset: asset as AnimationAsset, reused: false };
   }
 
   /** `GET generated-art/:assetId`: 404 para inexistente, de outro usuário ou que não é peça montada. */

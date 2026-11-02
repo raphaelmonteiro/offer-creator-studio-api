@@ -171,6 +171,35 @@ describe('SpotPieceArtService.assemble', () => {
   });
 });
 
+describe('SpotPieceArtService.regenerate', () => {
+  const descriptor = {
+    layoutVersion: 1,
+    background: { type: 'solid', color: '#000000' },
+    format: '4:5',
+    client: null,
+    items: [{ galleryImageId: A, imageUrl: '/u/a.png', name: 'Arroz', price: '5,00', unit: null }],
+  } as never;
+
+  it('desenha um asset novo e devolve assetId e hash do PNG', async () => {
+    const { service, renderer } = setup();
+    const out = await service.regenerate('u1', descriptor);
+    expect(out.assetId).toBe('asset-1');
+    expect(out.contentHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(renderer.render).toHaveBeenCalledTimes(1);
+  });
+
+  it('o mesmo descritor reaproveita o asset (repetição do confirm não re-renderiza)', async () => {
+    const { service, renderer } = setup({
+      existing: { id: 'asset-9', contentHash: 'h9', metadata: {} },
+    });
+    expect(await service.regenerate('u1', descriptor)).toEqual({
+      assetId: 'asset-9',
+      contentHash: 'h9',
+    });
+    expect(renderer.render).not.toHaveBeenCalled();
+  });
+});
+
 describe('SpotPieceArtService.get', () => {
   const piece = {
     layoutVersion: 1,

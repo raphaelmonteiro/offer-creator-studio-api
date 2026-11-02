@@ -61,6 +61,7 @@ function setup(opts: { product?: Row | null; claim?: number } = {}) {
     queue as never,
     products as never,
     providers as never,
+    { regenerate: jest.fn() } as never,
   );
   const ctx = (
     operation: string,
