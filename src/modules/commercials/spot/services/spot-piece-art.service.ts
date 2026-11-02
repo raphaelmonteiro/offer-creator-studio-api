@@ -19,6 +19,7 @@ import { SPOT_PIECE_LAYOUT_VERSION } from '../domain/spot-piece-layout';
 import { parseSpotConfig } from '../domain/spot-engine-config';
 import type { SpotBox } from '../domain/spot-document';
 import { SpotGalleryItemsService } from './spot-gallery-items.service';
+import { resolveSpotPieceClient } from './spot-piece-client';
 import { SpotPieceRenderer } from './spot-piece-renderer';
 
 export interface SpotGeneratedArtView {
@@ -61,11 +62,12 @@ export class SpotPieceArtService {
     try {
       assertSpotFormatEnabled();
       const items = await this.gallery.resolve(dto.items, parseSpotConfig().offersMax);
+      const client = await resolveSpotPieceClient(this.dataSource, dto.clientId);
       const descriptor: SpotPieceDescriptor = {
         layoutVersion: SPOT_PIECE_LAYOUT_VERSION,
         background: { type: 'solid', color: normalizeColor(dto.background.color) },
         format: dto.format,
-        client: null,
+        client,
         items,
       };
       return await this.ensure(userId, descriptor);
@@ -164,8 +166,20 @@ export class SpotPieceArtService {
       layout: layoutOfDescriptor(descriptor),
       color: descriptor.background.color,
       items,
-      logo: null,
+      logo: descriptor.client ? await this.readLogo(descriptor.client.logoUrl) : null,
     });
+  }
+
+  private async readLogo(logoUrl: string): Promise<Buffer> {
+    const bytes = await this.storage.readUploadsFile(logoUrl);
+    if (!bytes) {
+      throw new SpotRuleError(
+        'SPOT_GENERATED_ART_IMAGE_UNREADABLE',
+        'O logo do cliente não está mais disponível. Troque o logo do cliente.',
+        { target: 'logo' },
+      );
+    }
+    return bytes;
   }
 
   private async readPhoto(item: SpotPieceItem, itemIndex: number): Promise<Buffer> {
