@@ -85,6 +85,7 @@ function replacementTypedOffer(
   if (item.name === old.snapshot.name && item.price === old.snapshot.price) {
     throw new SpotRuleError('SPOT_OFFER_UNCHANGED', 'Esta oferta já está com esse nome e preço.', {
       offerBeatId: old.id,
+      source: 'typed',
     });
   }
   const imageUrl = old.snapshot.imageUrl as string;
@@ -120,7 +121,7 @@ export async function replacementOffer(
     throw new SpotRuleError(
       'SPOT_OFFER_UNCHANGED',
       'Esta oferta já está igual ao catálogo. Mude o produto antes de pedir de novo.',
-      { productId: product.id },
+      { productId: product.id, source: 'catalog' },
     );
   }
   return { old, next };

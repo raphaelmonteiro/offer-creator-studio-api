@@ -103,12 +103,8 @@ function gridCells(count: number, cols: number, zone: PxBox): PxBox[] {
   return cells;
 }
 
-/**
- * Layout da peça montada (D60): função pura e determinística. Janela do personagem fixa no canto
- * inferior direito, faixa do logo no topo (quando há) e a grade acima da janela; as caixas
- * `photo`/`name`/`price` de cada oferta são as regiões cobertas. Todas em fração da arte.
- */
-export function layoutSpotPiece(input: SpotPieceLayoutInput): SpotPieceLayout {
+/** Recusa formato/versão/quantidade fora do layout (erro de programação: o service valida antes). */
+function assertLayoutInput(input: SpotPieceLayoutInput): { widthPx: number; heightPx: number } {
   const size = SPOT_PIECE_SIZE[input.format];
   if (!size || input.layoutVersion !== SPOT_PIECE_LAYOUT_VERSION) {
     throw new Error(`Layout da peça não suportado: ${input.format} v${input.layoutVersion}`);
@@ -120,6 +116,16 @@ export function layoutSpotPiece(input: SpotPieceLayoutInput): SpotPieceLayout {
   ) {
     throw new Error(`Quantidade de itens fora do layout: ${input.itemCount}`);
   }
+  return size;
+}
+
+/**
+ * Layout da peça montada (D60): função pura e determinística. Janela do personagem fixa no canto
+ * inferior direito, faixa do logo no topo (quando há) e a grade acima da janela; as caixas
+ * `photo`/`name`/`price` de cada oferta são as regiões cobertas. Todas em fração da arte.
+ */
+export function layoutSpotPiece(input: SpotPieceLayoutInput): SpotPieceLayout {
+  const size = assertLayoutInput(input);
   const { widthPx, heightPx } = size;
   const win = WINDOW_SIZE[input.format];
   const windowPx: PxBox = {

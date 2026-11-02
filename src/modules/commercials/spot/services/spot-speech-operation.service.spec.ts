@@ -83,7 +83,7 @@ function setup(opts: { product?: Row | null; claim?: number } = {}) {
 const fail = (p: Promise<unknown>) =>
   p.then(
     () => null,
-    (e) => ({ status: e.status, code: e.response?.code ?? e.code }),
+    (e) => ({ status: e.status, code: e.response?.code ?? e.code, details: e.details }),
   );
 
 describe('SpotSpeechOperationService', () => {
@@ -137,6 +137,7 @@ describe('SpotSpeechOperationService', () => {
       await fail(same.service.confirm(ctx0(same, 'update_offer', { offerBeatId: OFFER_ID }))),
     ).toMatchObject({
       code: 'SPOT_OFFER_UNCHANGED',
+      details: { source: 'catalog' },
     });
     const gone = setup({ product: null });
     expect(

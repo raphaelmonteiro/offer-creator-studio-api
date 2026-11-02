@@ -156,6 +156,12 @@ describe('update_offer com item digitado — regras da cotação', () => {
     );
   });
 
+  it('UNCHANGED traz details.source = typed (R13)', async () => {
+    await expect(estimate(generatedDoc(), { name: 'Arroz', price: '24.90' })).rejects.toMatchObject(
+      { details: { source: 'typed' } },
+    );
+  });
+
   it('só a unidade mudou não é mudança (UNCHANGED), nada é cotado', async () => {
     expect(await codeOf(estimate(generatedDoc(), { unit: 'pct' }))).toMatchObject({
       code: 'SPOT_OFFER_UNCHANGED',
