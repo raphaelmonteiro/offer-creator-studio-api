@@ -31,8 +31,22 @@ export function textWidthEm(text: string): number {
   return total;
 }
 
+/** Caractere proibido em XML 1.0 (quebra o SVG do sharp): controles exceto TAB/LF/CR, U+FFFE e U+FFFF. */
+export function isXmlForbiddenChar(char: string): boolean {
+  const code = char.charCodeAt(0);
+  if (code === 0xfffe || code === 0xffff) return true;
+  return code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d;
+}
+
+export function hasXmlForbiddenChar(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) if (isXmlForbiddenChar(text[i])) return true;
+  return false;
+}
+
 export function escapeXml(text: string): string {
-  return text
+  return [...text]
+    .filter((char) => !isXmlForbiddenChar(char))
+    .join('')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

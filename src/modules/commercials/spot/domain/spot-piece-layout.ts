@@ -2,6 +2,8 @@ import type { SpotBox } from './spot-document';
 
 /** Versão do layout gravada no descritor: mudar a geometria sobe a versão; a antiga continua disponível. */
 export const SPOT_PIECE_LAYOUT_VERSION = 1;
+/** Máximo de itens que a grade da peça comporta. */
+export const SPOT_PIECE_MAX_ITEMS = 6;
 export const SPOT_PIECE_FORMATS = ['4:5', '9:16'] as const;
 export type SpotPieceFormat = (typeof SPOT_PIECE_FORMATS)[number];
 
@@ -111,7 +113,11 @@ export function layoutSpotPiece(input: SpotPieceLayoutInput): SpotPieceLayout {
   if (!size || input.layoutVersion !== SPOT_PIECE_LAYOUT_VERSION) {
     throw new Error(`Layout da peça não suportado: ${input.format} v${input.layoutVersion}`);
   }
-  if (!Number.isInteger(input.itemCount) || input.itemCount < 1 || input.itemCount > 6) {
+  if (
+    !Number.isInteger(input.itemCount) ||
+    input.itemCount < 1 ||
+    input.itemCount > SPOT_PIECE_MAX_ITEMS
+  ) {
     throw new Error(`Quantidade de itens fora do layout: ${input.itemCount}`);
   }
   const { widthPx, heightPx } = size;

@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { hasXmlForbiddenChar } from './spot-piece-text';
 import { SPOT_PRESETS, SpotBox, SpotPreset } from './spot-document';
 import {
   SPOT_PIECE_NAME_MAX,
@@ -67,6 +68,7 @@ function typedField(
   if (trimmed === null || trimmed.length < minLength || trimmed.length > limit) {
     throw bad(`${field}: texto de ${minLength} a ${limit} caracteres.`);
   }
+  if (hasXmlForbiddenChar(trimmed)) throw bad(`${field}: não pode ter caracteres de controle.`);
   if (field === 'price' && !SPOT_TYPED_PRICE_PATTERN.test(trimmed)) {
     throw bad('price: use o formato 24,90 (até 4 dígitos e 2 casas).');
   }

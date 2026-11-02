@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
 import { GalleryImage } from '../../../gallery/entities/gallery-image.entity';
 import { assertOfferCount } from '../domain/spot-document.builder';
+import { SPOT_PIECE_MAX_ITEMS } from '../domain/spot-piece-layout';
 import {
   normalizeTypedItems,
   SpotPieceItem,
@@ -19,7 +20,7 @@ export class SpotGalleryItemsService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   async resolve(items: SpotTypedItemInput[], offersMax: number): Promise<SpotPieceItem[]> {
-    assertOfferCount(items.length, offersMax);
+    assertOfferCount(items.length, Math.min(offersMax, SPOT_PIECE_MAX_ITEMS));
     return this.resolveItems(items);
   }
 

@@ -76,3 +76,17 @@ describe('CreateSpotDto — origem de arte exclusiva e oferta digitada (400)', (
     expect(await errors({ ...ok, offers: [{ ...typed, unit: '' }] })).toEqual([]);
   });
 });
+
+describe('CreateSpotDto: oferta digitada com caractere de controle (R1, R8)', () => {
+  const typed = { galleryImageId: UUID, name: 'Arroz', price: '24,90' };
+  const offerErrors = async (offer: object) =>
+    (await validate(plainToInstance(CreateSpotDto, { ...ok, offers: [offer] }))).map(
+      (e) => e.property,
+    );
+
+  it('nome e unidade com controle são 400; oferta limpa passa', async () => {
+    expect(await offerErrors(typed)).toEqual([]);
+    expect(await offerErrors({ ...typed, name: 'Arroz \u0007 Tio' })).toContain('offers');
+    expect(await offerErrors({ ...typed, unit: 'k\u0001g' })).toContain('offers');
+  });
+});

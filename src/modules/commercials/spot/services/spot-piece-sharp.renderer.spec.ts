@@ -3,7 +3,7 @@ import * as sharp from 'sharp';
 import { SpotRuleError } from '../domain/spot-errors';
 import { layoutSpotPiece } from '../domain/spot-piece-layout';
 import { toPx } from './spot-piece-svg';
-import { SharpSpotPieceRenderer } from './spot-piece-sharp.renderer';
+import { SharpSpotPieceRenderer, SPOT_PIECE_RENDER_TIMEOUT_MS } from './spot-piece-sharp.renderer';
 
 const COLOR = '#1F4E79';
 const solid = (rgb: { r: number; g: number; b: number }, width = 300, height = 200) =>
@@ -139,6 +139,15 @@ describe('SharpSpotPieceRenderer', () => {
     expect((await sharp(png).metadata()).width).toBe(1080);
   });
 
+  it('nome com caractere de controle não quebra o render (R1, defesa)', async () => {
+    const req = await request(1);
+    const png = await renderer.render({
+      ...req,
+      items: [{ ...req.items[0], name: 'Arroz \u0007 Tio', unit: 'k\u0000g' }],
+    });
+    expect((await sharp(png).metadata()).width).toBe(1080);
+  });
+
   it('foto que não é imagem raster → SPOT_GENERATED_ART_IMAGE_UNREADABLE com o itemIndex', async () => {
     const req = await request(2);
     req.items[1].photo = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>');
@@ -165,5 +174,29 @@ describe('SharpSpotPieceRenderer', () => {
     expect(await pixelAt(png, box.left + box.width / 2, box.top + box.height / 2)).toEqual([
       0, 200, 0,
     ]);
+  });
+});
+
+describe('SharpSpotPieceRenderer: tempo-limite e semáforo (R7)', () => {
+  afterEach(() => jest.useRealTimers());
+  const req = {} as never;
+  const timeoutError = { code: 'RENDER_UNAVAILABLE', details: { reason: 'timeout' } };
+
+  function setup() {
+    jest.useFakeTimers();
+    const renderer = new SharpSpotPieceRenderer();
+    const draw = jest.spyOn(renderer as any, 'draw') as jest.SpyInstance<Promise<Buffer>>;
+    return { renderer, draw };
+  }
+
+  it('estouro libera a vaga: o render seguinte roda (a fila não herda o travamento)', async () => {
+    const { renderer, draw } = setup();
+    draw.mockImplementationOnce(() => new Promise<Buffer>(() => undefined));
+    draw.mockImplementationOnce(() => new Promise<Buffer>(() => undefined));
+    const hung = [1, 2].map(() => renderer.render(req).catch((e) => e));
+    await jest.advanceTimersByTimeAsync(SPOT_PIECE_RENDER_TIMEOUT_MS + 1);
+    for (const result of await Promise.all(hung)) expect(result).toMatchObject(timeoutError);
+    draw.mockResolvedValueOnce(Buffer.from('ok'));
+    await expect(renderer.render(req)).resolves.toEqual(Buffer.from('ok'));
   });
 });

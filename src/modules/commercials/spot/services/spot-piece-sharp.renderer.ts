@@ -52,15 +52,17 @@ class Gate {
   private readonly waiting: Array<() => void> = [];
   constructor(private readonly limit: number) {}
 
-  async run<T>(task: () => Promise<T>): Promise<T> {
+  /** Espera a vaga e devolve a liberação (idempotente: liberar duas vezes não abre duas vagas). */
+  async acquire(): Promise<() => void> {
     if (this.active >= this.limit) await new Promise<void>((resolve) => this.waiting.push(resolve));
     this.active += 1;
-    try {
-      return await task();
-    } finally {
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
       this.active -= 1;
       this.waiting.shift()?.();
-    }
+    };
   }
 }
 
@@ -69,25 +71,42 @@ class Gate {
 export class SharpSpotPieceRenderer extends SpotPieceRenderer {
   private readonly gate = new Gate(SPOT_PIECE_RENDER_CONCURRENCY);
 
+  /**
+   * No tempo-limite o pedido é marcado como abandonado: se ainda está na fila, sai sem desenhar; se
+   * já desenha, a vaga é liberada na hora (o trabalho do `sharp` termina sozinho, sem ninguém esperar).
+   */
   async render(request: SpotPieceRenderRequest): Promise<Buffer> {
+    let abandoned = false;
+    let release: (() => void) | undefined;
+    const work = (async () => {
+      release = await this.gate.acquire();
+      if (abandoned) {
+        release();
+        return Buffer.alloc(0);
+      }
+      try {
+        return await this.draw(request);
+      } finally {
+        release();
+      }
+    })();
+    work.catch(() => undefined);
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () =>
-          reject(
-            new SpotRuleError(
-              'RENDER_UNAVAILABLE',
-              'A montagem da peça demorou demais. Tente de novo.',
-              {
-                reason: 'timeout',
-              },
-            ),
+      timer = setTimeout(() => {
+        abandoned = true;
+        release?.();
+        reject(
+          new SpotRuleError(
+            'RENDER_UNAVAILABLE',
+            'A montagem da peça demorou demais. Tente de novo.',
+            { reason: 'timeout' },
           ),
-        SPOT_PIECE_RENDER_TIMEOUT_MS,
-      );
+        );
+      }, SPOT_PIECE_RENDER_TIMEOUT_MS);
     });
     try {
-      return await Promise.race([this.gate.run(() => this.draw(request)), timeout]);
+      return await Promise.race([work, timeout]);
     } finally {
       clearTimeout(timer);
     }

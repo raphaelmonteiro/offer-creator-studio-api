@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -10,20 +10,14 @@ import {
   IsString,
   IsUUID,
   Length,
-  Matches,
   Max,
-  MaxLength,
   Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { NotWith } from './not-with.validator';
-import {
-  SPOT_PIECE_NAME_MAX,
-  SPOT_PIECE_UNIT_MAX,
-  SPOT_TYPED_PRICE_PATTERN,
-} from '../domain/spot-piece-descriptor';
-import { emptyToUndefined, trimmed } from './typed-offer.dto';
+import { SPOT_PIECE_NAME_MAX, SPOT_PIECE_UNIT_MAX } from '../domain/spot-piece-descriptor';
+import { TypedNameRules, TypedPriceRules, TypedUnitRules } from './typed-offer.dto';
 import { MC_SOURCE_ART_KINDS, McSourceArtKind } from '../../domain/mc-types';
 import {
   SPOT_COVERAGE_KINDS,
@@ -76,23 +70,16 @@ export class SpotOfferDto {
 
   @ApiPropertyOptional({ maxLength: SPOT_PIECE_NAME_MAX })
   @ValidateIf((o: SpotOfferDto) => o.galleryImageId !== undefined)
-  @Transform(trimmed)
-  @IsString()
-  @Length(1, SPOT_PIECE_NAME_MAX)
+  @TypedNameRules()
   name?: string;
 
   @ApiPropertyOptional({ example: '24,90' })
   @ValidateIf((o: SpotOfferDto) => o.galleryImageId !== undefined)
-  @Transform(trimmed)
-  @IsString()
-  @Matches(SPOT_TYPED_PRICE_PATTERN)
+  @TypedPriceRules()
   price?: string;
 
   @ApiPropertyOptional({ maxLength: SPOT_PIECE_UNIT_MAX })
-  @IsOptional()
-  @Transform(emptyToUndefined)
-  @IsString()
-  @MaxLength(SPOT_PIECE_UNIT_MAX)
+  @TypedUnitRules()
   unit?: string;
 }
 

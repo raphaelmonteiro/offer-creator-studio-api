@@ -77,3 +77,14 @@ describe('SpotGalleryItemsService.resolve', () => {
     expect(findBy).not.toHaveBeenCalled();
   });
 });
+
+describe('SpotGalleryItemsService.resolve: teto da grade (R6)', () => {
+  it('7 itens com MC_SPOT_OFFERS_MAX=8 → 422 SPOT_OFFER_COUNT_INVALID (não 500)', async () => {
+    const { service } = setup([]);
+    const items = Array.from({ length: 7 }, () => item(A));
+    await expect(service.resolve(items, 8)).rejects.toMatchObject({
+      code: 'SPOT_OFFER_COUNT_INVALID',
+      details: { max: 6 },
+    });
+  });
+});

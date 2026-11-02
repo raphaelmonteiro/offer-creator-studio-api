@@ -8,6 +8,11 @@ import {
 } from './spot-piece-text';
 
 describe('spot-piece-text', () => {
+  it('escapeXml remove caracteres proibidos em XML 1.0 e mantém tab/quebra de linha (R1)', () => {
+    expect(escapeXml('Arroz \u0007 Tio\u0000')).toBe('Arroz  Tio');
+    expect(escapeXml('a\tb\nc')).toBe('a\tb\nc');
+  });
+
   it('escapeXml protege o SVG', () => {
     expect(escapeXml(`Tom & Jerry <b> "x" 'y'`)).toBe(
       'Tom &amp; Jerry &lt;b&gt; &quot;x&quot; &apos;y&apos;',

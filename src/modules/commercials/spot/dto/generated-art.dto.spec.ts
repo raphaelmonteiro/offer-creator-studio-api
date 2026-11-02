@@ -62,4 +62,14 @@ describe('GeneratedSpotArtDto (forma, 400)', () => {
     expect(await errors({ ...ok, items: [] })).toEqual([]);
     expect(await errors({ ...ok, items: Array(7).fill(item) })).toEqual([]);
   });
+
+  it('nome e unidade com caractere de controle são 400 (R1); tab e quebra de linha passam', async () => {
+    expect(await errors({ ...ok, items: [{ ...item, name: 'Arroz \u0007 Tio' }] })).toContain(
+      'items.0.name',
+    );
+    expect(await errors({ ...ok, items: [{ ...item, unit: 'k\u0000g' }] })).toContain(
+      'items.0.unit',
+    );
+    expect(await errors({ ...ok, items: [{ ...item, name: 'Arroz\tTio' }] })).toEqual([]);
+  });
 });

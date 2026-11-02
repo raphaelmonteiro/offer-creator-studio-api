@@ -55,3 +55,11 @@ describe('parseOperationParams (forma de `params`, 400)', () => {
     expect(bad(() => parseOperationParams('set_preset', { preset: 'dança' }))).toBe(400);
   });
 });
+
+describe('parseOperationParams: caractere de controle (R1)', () => {
+  it.each(['name', 'unit'])('%s com caractere de controle é 400', (field) => {
+    expect(() =>
+      parseOperationParams('update_offer', { offerBeatId: ID, [field]: 'Arroz \u0007 Tio' }),
+    ).toThrow(/caracteres de controle/);
+  });
+});
