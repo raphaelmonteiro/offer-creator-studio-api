@@ -9,9 +9,9 @@ const between = (start: string, end?: string) => {
   return end ? rest.split(end)[0] : rest;
 };
 
-describe('instruções do prompt da sugestão de estrutura (versão 2)', () => {
-  it('Versão do prompt na resposta: a versão é 2 e o texto confere com o snapshot (mudou o texto, suba a versão e refaça o snapshot)', () => {
-    expect(STRUCTURE_SUGGESTION_PROMPT_VERSION).toBe(2);
+describe('instruções do prompt da sugestão de estrutura (versão 3)', () => {
+  it('Versão do prompt na resposta: a versão é 3 e o texto confere com o snapshot (mudou o texto, suba a versão e refaça o snapshot)', () => {
+    expect(STRUCTURE_SUGGESTION_PROMPT_VERSION).toBe(3);
     expect(STRUCTURE_SUGGESTION_INSTRUCTIONS).toMatchSnapshot();
   });
 
@@ -27,7 +27,7 @@ describe('instruções do prompt da sugestão de estrutura (versão 2)', () => {
     );
   });
 
-  it('Regras no texto: traz as 8 regras duras, numeradas de 1 a 8', () => {
+  it('Regras no texto: traz as 9 regras duras, numeradas de 1 a 9', () => {
     const rules = between('Regras duras', 'Critérios');
     expect(rules.match(/^\d\. /gm)).toEqual([
       '1. ',
@@ -38,6 +38,7 @@ describe('instruções do prompt da sugestão de estrutura (versão 2)', () => {
       '6. ',
       '7. ',
       '8. ',
+      '9. ',
     ]);
     expect(rules).toContain('Use só os ids de seção e os apelidos de produto recebidos');
     expect(rules).toContain('Devolva todas as seções recebidas, cada uma uma vez');
@@ -55,10 +56,27 @@ describe('instruções do prompt da sugestão de estrutura (versão 2)', () => {
   });
 
   it('Página a mais e seção dividida nas regras: a regra 8 diz que não acrescenta página, não divide seção nem move produto de seção', () => {
-    const rule8 = between('8. ', 'Critérios');
+    const rule8 = between('8. ', '9. ');
     expect(rule8).toContain(
       'Não acrescente página, não divida seção e não mova produto de uma seção para outra',
     );
+  });
+
+  it('Regra de encher: a regra 9 diz que nenhuma página fica com posição vazia, aponta a coluna "vazias" de DADOS, destaques e ordem como formas de encher e o motor que confere e completa', () => {
+    const rule9 = between('9. ', 'Critérios');
+    expect(rule9).toContain('Nenhuma página pode ficar com posição vazia');
+    expect(rule9).toContain('A coluna "vazias" de cada página, em DADOS, diz\n   quantas há');
+    expect(rule9).toContain('Os destaques e a ordem dos produtos são as formas de enchê-las');
+    expect(rule9).toContain('o motor confere e\n   completa o que faltar');
+  });
+
+  it('Critério I com posições vazias: o destaque é a primeira forma de encher, sem vazias nenhum destaque novo, e a frase da versão 2 saiu', () => {
+    const criterionI = between('I. ', 'J. ');
+    expect(criterionI).toContain(
+      'Em página com posições vazias, os destaques que você propõe\n   são a primeira forma de enchê-las',
+    );
+    expect(criterionI).toContain('Em página sem posição vazia, nenhum destaque novo');
+    expect(STRUCTURE_SUGGESTION_INSTRUCTIONS).not.toContain('Em página quase cheia, nenhum');
   });
 
   it('traz os critérios A a M inteiros, na ordem de peso, inclusive as partes marcadas "regra proposta" (D-1 (a) da 24)', () => {
@@ -126,7 +144,10 @@ describe('instruções do prompt da sugestão de estrutura (versão 2)', () => {
 
   it('explica os dados novos: o destaque "sugerido", o desconto em % e as células em sugeridos do motor', () => {
     const received = between('O que você recebe', 'Regras duras');
-    expect(received).toContain('quantas dessas células o motor já ocupa com destaques "sugerido"');
+    expect(received).toContain(
+      'quantas estão vazias e quantas dessas células o motor já ocupa com',
+    );
+    expect(received).toContain('destaques "sugerido"');
     expect(received).toContain('no de/por, o desconto em %');
     expect(received).toContain('"2x1" ou "2x2" é escolha do usuário; "sugerido 2x1" ou');
   });
