@@ -11,9 +11,9 @@ exports[`RealFlyerProStructureAi: o corpo da chamada a /responses confere com o 
 ENCARTE: Ofertas da semana 47 | folha simples 27x40 | 2 páginas | cards no nível 2 de 3
 PRODUTOS SEM LUGAR HOJE: 0
 TETO DE DESTAQUES NOVOS: 12
-PÁGINAS (página | capacidade em células | ocupadas | dessas, em sugeridos do motor | observação)
-1 | 8 | 6 | 0 | capa, com cabeçalho
-2 | 8 | 2 | 0 | última, com rodapé
+PÁGINAS (página | capacidade em células | ocupadas | vazias | dessas, em sugeridos do motor | observação)
+1 | 8 | 6 | 2 | 0 | capa, com cabeçalho
+2 | 8 | 2 | 6 | 0 | última, com rodapé
 SEÇÕES NA ORDEM ATUAL (id | título | itens | células | página atual | fixada)
 s1 | Hortifruti | 3 | 3 | 1 | não
 s2 | Carnes | 3 | 3 | 1 | não
