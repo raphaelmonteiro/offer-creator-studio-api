@@ -4,8 +4,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * Formato `spot` (change spot-ator-unico, design 4.2): spot, versões, candidatos (N=2 por
  * rodada), execuções assíncronas e cotações. `mc_scenes`/`mc_steps`/`mc_projects` ficam intactos.
  */
-export class CreateSpots1767300000000 implements MigrationInterface {
-  name = 'CreateSpots1767300000000';
+export class CreateSpots1768200000000 implements MigrationInterface {
+  name = 'CreateSpots1768200000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`

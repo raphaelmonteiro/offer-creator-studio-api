@@ -4,8 +4,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * Ledger por chamada paga (change spot-ator-unico, design 4.3): uma linha por chamada a
  * fornecedor, ligada a versão/execução/candidato (spot) ou a kit/versão da Bíblia (imagens).
  */
-export class CreateProviderCalls1767400000000 implements MigrationInterface {
-  name = 'CreateProviderCalls1767400000000';
+export class CreateProviderCalls1768300000000 implements MigrationInterface {
+  name = 'CreateProviderCalls1768300000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`

@@ -6,8 +6,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * `down` apaga antes os candidatos `master_view` (ficariam órfãos sem a coluna).
  */
-export class CreateCharacterBibleVersions1767200000000 implements MigrationInterface {
-  name = 'CreateCharacterBibleVersions1767200000000';
+export class CreateCharacterBibleVersions1768100000000 implements MigrationInterface {
+  name = 'CreateCharacterBibleVersions1768100000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
