@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { GeminiImageProvider } from '../../../shared/providers/gemini-image.provider';
 import { TaskTransitionService } from '../../../shared/state/task-transition.service';
 import {
   chatResponse,
@@ -12,7 +11,9 @@ import { MascotsService } from '../../mascots/mascots.service';
 import { CommercialsService } from '../commercials.service';
 import { KitCanonicalDesc } from '../domain/kit-prompts';
 import { McKitStatus } from '../domain/mc-state-machines';
+import { CharacterImageService } from '../services/character-image.provider';
 import { McKitViewService } from '../services/mc-kit-view.service';
+import { SpotLedgerService } from '../spot/services/spot-ledger.service';
 import { McKitProcessor } from './mc-kit.processor';
 
 /**
@@ -56,10 +57,14 @@ describe('McKitProcessor — descrição canônica (42, 1.11)', () => {
       dataSource as unknown as DataSource,
       {} as TaskTransitionService,
       { appendEvent } as unknown as CommercialsService,
-      {} as GeminiImageProvider,
+      {} as CharacterImageService,
       { findOne: jest.fn().mockResolvedValue({ name: 'Capi' }) } as unknown as MascotsService,
       fakeConfig(config),
       {} as McKitViewService,
+      {
+        recordPaidCall: jest.fn().mockResolvedValue('ledger-call'),
+        settlePaidCall: jest.fn().mockResolvedValue(true),
+      } as unknown as SpotLedgerService,
     );
     create = installFakeOpenAi(processor);
     logs = spyOnLogger(processor);
