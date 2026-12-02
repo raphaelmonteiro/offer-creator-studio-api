@@ -33,11 +33,14 @@ import {
   McProjectStatus,
   McStepStatus,
 } from './domain/mc-state-machines';
+import { SpotConfigView, spotConfigView } from './spot/domain/spot-config-view';
+import { spotPieceFontAvailable } from './spot/services/spot-piece-sharp.renderer';
 import { assertAspectSupportedForFormat } from './domain/mc-composition.config';
 import {
   assertFormatEnabled,
   assertPipelineV2ForFormat,
   isPipelineV2RequiredSatisfied,
+  isSpotFormatEnabled,
   mcTalkEngines,
   parseMcFormats,
 } from './domain/mc-pipeline.config';
@@ -147,7 +150,7 @@ export const MC_PAUSED_KEY = 'mc_paused';
  * segundo o último preflight do worker (`null` = worker ainda sem preflight).
  */
 export interface McCommercialsConfig {
-  formats: Record<McProjectFormat, boolean>;
+  formats: Record<McProjectFormat, boolean> & { spot: boolean };
   render: Record<RenderFormat, RenderFormatAvailability> | null;
   /** Recorte do personagem (video-mascote-transparente): `MC_CHARACTER_CUTOUT` ligado. */
   characterCutout: { enabled: boolean };
@@ -159,6 +162,8 @@ export interface McCommercialsConfig {
     enabled: boolean;
     chunkMaxS: { economico: number; premium: number; logo: number };
   };
+  /** Formato `spot` (spot-ator-unico, design 7.1); `null` quando fora de `MC_FORMATS`. */
+  spot: SpotConfigView | null;
 }
 
 /**
@@ -261,7 +266,7 @@ export class CommercialsService {
    * desconhecido (worker ainda sem batimento) ou tabela indisponível não
    * bloqueiam: o bloqueio é só por falta comprovada.
    */
-  async assertRenderAvailable(format: McProjectFormat): Promise<void> {
+  async assertRenderAvailable(format: McProjectFormat | 'spot'): Promise<void> {
     let heartbeat: WorkerHeartbeat | null = null;
     try {
       heartbeat = await this.settings.getFresh<WorkerHeartbeat>(WORKER_HEARTBEAT_KEY);
@@ -311,10 +316,12 @@ export class CommercialsService {
         talking_art: admitted('talking_art'),
         offer_carousel: admitted('offer_carousel'),
         offer_piece: admitted('offer_piece'),
+        spot: isSpotFormatEnabled(env),
       },
       render: heartbeat?.render?.formats ?? null,
       characterCutout: { enabled: isCharacterCutoutEnabled(env) },
       talkContinuous: talkContinuousConfig(env),
+      spot: spotConfigView(env, isSpotFormatEnabled(env) && (await spotPieceFontAvailable())),
     };
   }
 
@@ -800,7 +807,7 @@ export class CommercialsService {
     manager: EntityManager,
     event: {
       userId: string;
-      refKind: 'kit' | 'project' | 'scene' | 'step';
+      refKind: McEvent['refKind'];
       refId: string;
       kind: string;
       fromStatus?: string | null;

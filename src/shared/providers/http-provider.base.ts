@@ -22,13 +22,22 @@ export abstract class HttpProviderBase {
   protected abstract readonly logger: Logger;
 
   protected async request<T>(url: string, init: HttpProviderRequestInit = {}): Promise<T> {
+    return (await this.requestWithMeta<T>(url, init)).body;
+  }
+
+  /** Igual a `request`, devolvendo também os cabeçalhos da resposta (ex.: `x-fal-billable-units`). */
+  protected async requestWithMeta<T>(
+    url: string,
+    init: HttpProviderRequestInit = {},
+  ): Promise<{ body: T; headers: Headers }> {
     const { timeoutMs = 30_000, timeoutCoversBody = false, ...rest } = init;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await this.send(url, rest, controller);
       if (!timeoutCoversBody) clearTimeout(timer);
-      return await this.readBody<T>(response, timeoutCoversBody ? controller : undefined);
+      const body = await this.readBody<T>(response, timeoutCoversBody ? controller : undefined);
+      return { body, headers: response.headers };
     } finally {
       clearTimeout(timer);
     }

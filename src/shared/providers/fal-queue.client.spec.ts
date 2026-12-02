@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import {
+  FAL_UPLOAD_TIMEOUT_MS,
   FalQueueClient,
   falQueueAppId,
   falRequestResponseUrl,
@@ -144,5 +145,98 @@ describe('FalQueueClient — cliente genérico da fila fal (plano §5.2)', () =>
     await expect(client.cancel('https://queue.fal.run/x/requests/1')).resolves.toBe(false);
     fetchSpy.mockRejectedValue(new Error('rede'));
     await expect(client.cancel('https://queue.fal.run/x/requests/1')).resolves.toBe(false);
+  });
+  it('resultWithMeta devolve o corpo e x-fal-billable-units; cabeçalho ausente ou ilegível vira null; result() segue igual', async () => {
+    const withHeader = (value: string | null) =>
+      ({
+        ...jsonResponse(200, { images: [{ url: 'u' }] }),
+        headers: new Headers(value == null ? {} : { 'x-fal-billable-units': value }),
+      }) as unknown as Response;
+    fetchSpy.mockResolvedValueOnce(withHeader('0.0448'));
+    await expect(client.resultWithMeta('https://queue.fal.run/x/requests/1')).resolves.toEqual({
+      body: { images: [{ url: 'u' }] },
+      billableUnits: 0.0448,
+    });
+    fetchSpy.mockResolvedValueOnce(withHeader(null));
+    expect((await client.resultWithMeta('https://u')).billableUnits).toBeNull();
+    fetchSpy.mockResolvedValueOnce(withHeader('abc'));
+    expect((await client.resultWithMeta('https://u')).billableUnits).toBeNull();
+    fetchSpy.mockResolvedValueOnce(withHeader('1'));
+    await expect(client.result('https://u')).resolves.toEqual({ images: [{ url: 'u' }] });
+  });
+
+  it('FAL_QUEUE_BASE_URL troca a base do submit (fal falso da QA)', async () => {
+    process.env.FAL_QUEUE_BASE_URL = 'http://fake-fal:4000/';
+    try {
+      fetchSpy.mockResolvedValue(jsonResponse(200, { request_id: 'r' }));
+      const out = await client.submit('fal-ai/x', {});
+      expect(fetchSpy.mock.calls[0][0]).toBe('http://fake-fal:4000/fal-ai/x');
+      expect(out.statusUrl).toBe('http://fake-fal:4000/fal-ai/x/requests/r/status');
+    } finally {
+      delete process.env.FAL_QUEUE_BASE_URL;
+    }
+  });
+
+  describe('uploadFile (storage do fal)', () => {
+    const file = { data: Buffer.from('x'), filename: 'a.mp3', mime: 'audio/mpeg' };
+
+    it('initiate + PUT e devolve a file_url; base por FAL_STORAGE_BASE_URL', async () => {
+      process.env.FAL_STORAGE_BASE_URL = 'http://fake-fal:8000/';
+      try {
+        fetchSpy.mockResolvedValueOnce(
+          jsonResponse(200, {
+            upload_url: 'http://fake-fal:8000/put/1',
+            file_url: 'https://v3.fal.media/f/1',
+          }),
+        );
+        fetchSpy.mockResolvedValueOnce(jsonResponse(200, {}));
+        expect(await client.uploadFile(file)).toBe('https://v3.fal.media/f/1');
+        const [initUrl, initInit] = fetchSpy.mock.calls[0] as [string, RequestInit];
+        expect(initUrl).toBe(
+          'http://fake-fal:8000/storage/upload/initiate?storage_type=fal-cdn-v3',
+        );
+        expect(JSON.parse(String(initInit.body))).toEqual({
+          content_type: 'audio/mpeg',
+          file_name: 'a.mp3',
+        });
+        expect((fetchSpy.mock.calls[1][1] as RequestInit).method).toBe('PUT');
+      } finally {
+        delete process.env.FAL_STORAGE_BASE_URL;
+      }
+    });
+
+    it('PUT leva AbortSignal e, se o storage pendurar, estoura o prazo como erro transitório (R14)', async () => {
+      jest.useFakeTimers();
+      try {
+        fetchSpy.mockResolvedValueOnce(
+          jsonResponse(200, { upload_url: 'https://u/put', file_url: 'https://f' }),
+        );
+        fetchSpy.mockImplementationOnce(
+          (_url: string, init: RequestInit) =>
+            new Promise((_resolve, reject) => {
+              init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+            }),
+        );
+        const pending = client.uploadFile(file).catch((e) => e);
+        await jest.advanceTimersByTimeAsync(FAL_UPLOAD_TIMEOUT_MS + 1);
+        const err = await pending;
+        expect(err).toBeInstanceOf(TransientProviderError);
+        expect(err.message).toMatch(/excedeu 60s/);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('PUT recusado vira erro classificado; resposta sem URLs é terminal', async () => {
+      fetchSpy.mockResolvedValueOnce(
+        jsonResponse(200, { upload_url: 'https://u/put', file_url: 'https://f' }),
+      );
+      fetchSpy.mockResolvedValueOnce(jsonResponse(503, {}));
+      await expect(client.uploadFile(file)).rejects.toBeInstanceOf(TransientProviderError);
+      fetchSpy.mockResolvedValueOnce(jsonResponse(200, {}));
+      await expect(client.uploadFile(file)).rejects.toMatchObject({
+        code: 'invalid_provider_output',
+      });
+    });
   });
 });

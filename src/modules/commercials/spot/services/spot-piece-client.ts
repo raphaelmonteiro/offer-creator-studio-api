@@ -1,0 +1,32 @@
+import { NotFoundException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { Client } from '../../../clients/entities/client.entity';
+import { SpotRuleError } from '../domain/spot-errors';
+import type { SpotPieceClient } from '../domain/spot-piece-descriptor';
+
+/**
+ * Cliente cujo logo entra na faixa da peça (P-72, D62). Clientes não têm dono por usuário: só
+ * "inexistente" responde 404 `CLIENT_NOT_FOUND`; cliente sem logo é recusado (422) com o código
+ * `SPOT_CLIENT_LOGO_MISSING`. Sem `clientId` a peça fica sem faixa de logo.
+ */
+export async function resolveSpotPieceClient(
+  dataSource: DataSource,
+  clientId: string | undefined,
+): Promise<SpotPieceClient | null> {
+  if (!clientId) return null;
+  const client = await dataSource.getRepository(Client).findOneBy({ id: clientId });
+  if (!client) {
+    throw new NotFoundException({
+      code: 'CLIENT_NOT_FOUND',
+      message: 'Cliente não encontrado.',
+      details: { clientId },
+    });
+  }
+  const logoUrl = client.logoUrl?.trim();
+  if (!logoUrl) {
+    throw new SpotRuleError('SPOT_CLIENT_LOGO_MISSING', 'O cliente não tem logo cadastrado.', {
+      clientId,
+    });
+  }
+  return { id: client.id, name: client.name, logoUrl };
+}

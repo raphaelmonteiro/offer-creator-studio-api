@@ -55,7 +55,15 @@ export type AnimationAssetKind =
    */
   | 'talk_chunk_clip'
   /** Último quadro (PNG) de um trecho, imagem do trecho seguinte (D7). O GC de comerciais não o recolhe. */
-  | 'talk_join_frame';
+  | 'talk_join_frame'
+  /** TTS de um beat do spot (spot-ator-unico 1.7): `metadata.alignment`; reaproveitado por hash. O GC de comerciais não o recolhe. */
+  | 'spot_tts'
+  /** Áudio emendado do roteiro do spot (linha do tempo mestre). O GC de comerciais não o recolhe. */
+  | 'spot_audio'
+  /** Clipe do candidato do spot, como o fornecedor entregou (1.9; 1.10 conforma). O GC de comerciais não o recolhe. */
+  | 'spot_clip'
+  /** Vídeo final do spot (1.13). O GC de comerciais não o recolhe. */
+  | 'spot_final';
 
 export type AnimationAssetStatus =
   | 'draft'
@@ -85,7 +93,7 @@ export class AnimationAsset {
   name: string;
 
   @Column({ type: 'varchar', length: 20 })
-  origin: 'ai_generated' | 'imported' | 'export' | 'frozen_frame';
+  origin: 'ai_generated' | 'imported' | 'export' | 'frozen_frame' | 'code_generated';
 
   @Column({ nullable: true })
   sourceTaskId: string | null;

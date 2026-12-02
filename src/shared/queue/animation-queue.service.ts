@@ -37,6 +37,11 @@ export const QUEUES = {
   TEMPLATE_SCENE_TEMPLATE_SYNC: 'template_scene.template_sync',
   /** Encarte Pro (change 28): um lote do job de fotos, categorias e ortografia, com ficha e batimento. */
   FLYER_PRO_ENRICH: 'flyer_pro.enrich',
+  /**
+   * Comerciais (change spot-ator-unico, design 15.2): compilação do roteiro, clipes e ingest do
+   * `spot` (I/O, concorrência 3). O render usa `mc.render` e o finalize `mc.ffmpeg`.
+   */
+  MC_SPOT: 'mc.spot',
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

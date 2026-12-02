@@ -19,9 +19,11 @@ import { McPipelineService } from '../services/mc-pipeline.service';
 import { McStillRenderer, McStillRendererService } from '../services/mc-still-renderer';
 import { McStorageService } from '../services/mc-storage.service';
 import { McRenderStillProcessor } from './mc-render-still.processor';
+import { isolateEnv } from '../../../common/testing/isolate-env';
 
 /** Tarefas 6.1/6.2 — consumer do step de projeto `render_still` (fila mc.render). */
 describe('McRenderStillProcessor — quadro parado da peça de ofertas', () => {
+  isolateEnv({ clear: ['MC_'] });
   let tempRoot: string;
   let uploadsDir: string;
   let project: Record<string, unknown>;

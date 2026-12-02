@@ -8,7 +8,7 @@ Os comandos rodam dentro do container (`docker compose exec -T backend <cmd>`, a
 
 | Checagem | Comando | Linha de base (11/10/2026, host, Node 22.11.0) |
 |---|---|---|
-| ESLint | `npx eslint "{src,apps,libs,test}/**/*.ts"` (o script `npm run lint` tem `--fix` e não é gate) | 0 problemas |
+| ESLint | `npx eslint "{src,apps,libs,test}/**/*.{ts,tsx}"` (o script `npm run lint` tem `--fix` e não é gate; o `.tsx` entrou com o `SpotCanvas` do Remotion, endurecimento da regra) | 0 problemas |
 | Tipos | `npx tsc --noEmit -p tsconfig.json` | 0 erros |
 | Unitários | `npm test` (Jest, `*.spec.ts` sob `src/`) | 85 suítes verdes, 6 puladas (integração), 1204 testes |
 | Build | `npm run build` (`nest build` → `dist/`) | OK |

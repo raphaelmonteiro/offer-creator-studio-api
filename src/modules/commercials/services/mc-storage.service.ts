@@ -33,6 +33,11 @@ export class McStorageService {
     return `commercials/${userId}/${projectId}/final/v${version}`;
   }
 
+  /** Arquivos do spot (TTS por beat, áudio emendado, clipes, entrega): /uploads/commercials/{userId}/spots/{spotId}/v{n}/ */
+  spotRelDir(userId: string, spotId: string, version: number): string {
+    return `commercials/${userId}/spots/${spotId}/v${version}`;
+  }
+
   /**
    * Cache de trilhas (v1-B1): a faixa é genérica (prompt fixo + duração), sem
    * conteúdo de usuário — por isso o cache é GLOBAL, e não por usuário: o

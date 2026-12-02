@@ -1,3 +1,4 @@
+import { SpotLedgerService } from '../spot/services/spot-ledger.service';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 import * as fs from 'fs/promises';
@@ -6,10 +7,7 @@ import * as path from 'path';
 import * as sharp from 'sharp';
 import { MC_EVENTS_CHANNEL } from '../../../shared/events/animation-events.service';
 import { AnimationAsset } from '../../../shared/media-assets/animation-asset.entity';
-import {
-  GeminiImageProvider,
-  withGeminiBilling,
-} from '../../../shared/providers/gemini-image.provider';
+import { withGeminiBilling } from '../../../shared/providers/gemini-image.provider';
 import { TerminalProviderError } from '../../../shared/providers/provider-errors';
 import { TaskTransitionService } from '../../../shared/state/task-transition.service';
 import { MascotsService } from '../../mascots/mascots.service';
@@ -18,9 +16,11 @@ import { McMouthVerdict } from '../domain/mc-mouth-gate';
 import { McKitStatus } from '../domain/mc-state-machines';
 import { McCharacterKit } from '../entities/mc-character-kit.entity';
 import { McKitCandidate } from '../entities/mc-kit-candidate.entity';
+import { CharacterImageService } from '../services/character-image.provider';
 import { McKitViewService } from '../services/mc-kit-view.service';
 import { McStorageService } from '../services/mc-storage.service';
 import { McKitCandidatesProcessor } from './mc-kit-candidates.processor';
+import { isolateEnv } from '../../../common/testing/isolate-env';
 
 const passed: McMouthVerdict = {
   hasMouth: true,
@@ -32,6 +32,7 @@ const passed: McMouthVerdict = {
 };
 
 describe('McKitCandidatesProcessor — rodada de candidatos na fila mc.image (D4)', () => {
+  isolateEnv({ clear: ['MC_KIT_', 'MC_CHARACTER_', 'MC_PIPELINE_', 'MC_MOCK_'] });
   // sharp real (candidatos mock 768×960 com texto): sob a suíte inteira em
   // paralelo, um teste pode passar dos 5 s padrão do jest — e o processor
   // abandonado pelo timeout continuaria rodando durante o teste seguinte.
@@ -43,7 +44,13 @@ describe('McKitCandidatesProcessor — rodada de candidatos na fila mc.image (D4
   let kitRepo: { findOneBy: jest.Mock };
   let candidateRepo: { find: jest.Mock; update: jest.Mock; findOne: jest.Mock };
   let assetRepo: { save: jest.Mock; softDelete: jest.Mock };
-  let manager: { insert: jest.Mock; update: jest.Mock; save: jest.Mock; increment: jest.Mock };
+  let manager: {
+    insert: jest.Mock;
+    update: jest.Mock;
+    save: jest.Mock;
+    increment: jest.Mock;
+    query: jest.Mock;
+  };
   let dataSource: { getRepository: jest.Mock; transaction: jest.Mock };
   let transitions: { casTransition: jest.Mock; notify: jest.Mock };
   let commercials: { appendEvent: jest.Mock };
@@ -116,6 +123,7 @@ describe('McKitCandidatesProcessor — rodada de candidatos na fila mc.image (D4
       update: jest.fn().mockResolvedValue({ affected: 1 }),
       save: jest.fn((_entity: unknown, obj: Record<string, unknown>) => testAssetRepo.save(obj)),
       increment: jest.fn().mockResolvedValue(undefined),
+      query: jest.fn().mockResolvedValue([]),
     };
     // Repositórios e manager DESTE teste presos na closure (não nas variáveis
     // `let` reatribuídas a cada beforeEach): uma execução que sobre de um teste
@@ -157,10 +165,14 @@ describe('McKitCandidatesProcessor — rodada de candidatos na fila mc.image (D4
       dataSource as unknown as DataSource,
       transitions as unknown as TaskTransitionService,
       commercials as unknown as CommercialsService,
-      gemini as unknown as GeminiImageProvider,
+      gemini as unknown as CharacterImageService,
       mascots as unknown as MascotsService,
       new McStorageService(config),
       view as unknown as McKitViewService,
+      {
+        recordPaidCall: jest.fn().mockResolvedValue('ledger-call'),
+        settlePaidCall: jest.fn().mockResolvedValue(true),
+      } as unknown as SpotLedgerService,
     );
   });
 
@@ -249,6 +261,34 @@ describe('McKitCandidatesProcessor — rodada de candidatos na fila mc.image (D4
       McKitStatus.CANDIDATES,
       { candidateRoundId: 'round-1' },
       { sql: '"candidateRoundId" = :roundId', params: { roundId: 'round-1' } },
+    );
+  });
+
+  it('B3: fal/Gemini sem crédito nos candidatos grava UM admin_alert da rodada (kit, scope candidates)', async () => {
+    process.env.MC_KIT_PROVIDER = 'gemini';
+    gemini.generateImageWithModel.mockRejectedValue(new TerminalProviderError('billing', 'quota'));
+    await processor.process({ kitId: 'kit-1', roundId: 'round-1' });
+    const alerts = commercials.appendEvent.mock.calls.filter(
+      ([, e]) => (e as { kind: string }).kind === 'admin_alert',
+    );
+    // um por rodada: a consulta de existência devolve a linha gravada na 2ª falha em diante
+    expect(alerts.length).toBeGreaterThanOrEqual(1);
+    expect(alerts[0][1]).toMatchObject({
+      refKind: 'kit',
+      refId: 'kit-1',
+      detail: { roundId: 'round-1', errorCode: 'quota', scope: 'candidates' },
+    });
+  });
+
+  it('B3: erro que não é saldo/chave (conteúdo bloqueado) não gera admin_alert', async () => {
+    process.env.MC_KIT_PROVIDER = 'gemini';
+    gemini.generateImageWithModel.mockRejectedValue(
+      new TerminalProviderError('bloqueada', 'content_policy'),
+    );
+    await processor.process({ kitId: 'kit-1', roundId: 'round-1' });
+    expect(commercials.appendEvent).not.toHaveBeenCalledWith(
+      manager,
+      expect.objectContaining({ kind: 'admin_alert' }),
     );
   });
 

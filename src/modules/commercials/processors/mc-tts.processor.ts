@@ -6,15 +6,10 @@ import * as path from 'path';
 import { FfmpegRunner } from '../../../shared/ffmpeg/ffmpeg-runner';
 import { AnimationAsset } from '../../../shared/media-assets/animation-asset.entity';
 import {
-  ELEVENLABS_AMBIGUOUS_CODES,
   ElevenLabsCharacterAlignment,
   ElevenLabsProvider,
 } from '../../../shared/providers/elevenlabs.provider';
-import {
-  PROVIDER_AUTH_CODE,
-  PROVIDER_QUOTA_CODE,
-  TerminalProviderError,
-} from '../../../shared/providers/provider-errors';
+import { TerminalProviderError } from '../../../shared/providers/provider-errors';
 import { syntheticAlignment } from '../domain/mc-captions';
 import {
   estimateSpeechSeconds,
@@ -27,23 +22,17 @@ import { McCharacterKit } from '../entities/mc-character-kit.entity';
 import { McProject } from '../entities/mc-project.entity';
 import { McScene } from '../entities/mc-scene.entity';
 import { McPipelineService } from '../services/mc-pipeline.service';
+import { mockSilentMp3 } from '../services/mc-mock-voice';
 import { McStorageService } from '../services/mc-storage.service';
-import { McVoicesService } from '../services/mc-voices.service';
 import {
-  elevenLabsVoiceSettings,
-  kitVoiceDelivery,
-  McVoiceDelivery,
-} from '../domain/mc-voice-delivery';
+  MC_TTS_FALLBACK_MODEL,
+  MC_TTS_PRIMARY_MODEL,
+  synthesizeWithModelFallback,
+} from '../services/mc-tts-synthesis';
+import { McVoicesService } from '../services/mc-voices.service';
+import { kitVoiceDelivery, McVoiceDelivery } from '../domain/mc-voice-delivery';
 
-/**
- * Cadeia de modelos do TTS do módulo (plano §5.3). multilingual_v2 PRIMEIRO:
- * medido em 17/09 que o eleven_v3 IGNORA `speed`/`style` (0,7× → 3,6 s e
- * 1,2× → 4,4 s na mesma frase; no v2: 4,9 s → 2,6 s). Como a velocidade e a
- * expressividade são escolhidas pelo usuário no kit, o modelo que as obedece
- * tem de ser o principal; o v3 fica de resgate.
- */
-export const MC_TTS_PRIMARY_MODEL = 'eleven_multilingual_v2';
-export const MC_TTS_FALLBACK_MODEL = 'eleven_v3';
+export { MC_TTS_PRIMARY_MODEL, MC_TTS_FALLBACK_MODEL };
 
 /** Duração do mp3 de silêncio do provider mock (segundos) — legado. */
 const MOCK_TTS_DURATION_S = 2;
@@ -208,11 +197,9 @@ export class McTtsProcessor {
   }
 
   /**
-   * multilingual_v2 → terminal? tenta eleven_v3 (transiente já re-tentou no
-   * provider). Os dois usam o endpoint `with-timestamps`: mesmo custo de TTS e
-   * o alinhamento por caractere sai de graça, que é o que alimenta as legendas
-   * queimadas (plano §5.4). Alinhamento ausente na resposta não é erro — o
-   * comercial sai sem legenda naquela cena.
+   * Cadeia multilingual_v2 → eleven_v3 (compartilhada com o spot: `mc-tts-synthesis`). Mesmo perfil
+   * de entrega do preview (velocidade/expressividade do KIT); as falas vizinhas vão como contexto
+   * de prosódia (D7), nunca são faladas.
    */
   private async synthesizeWithFallback(
     text: string,
@@ -223,35 +210,7 @@ export class McTtsProcessor {
       nextText: null,
     },
   ): Promise<{ audio: Buffer; alignment: ElevenLabsCharacterAlignment | null }> {
-    // Mesmo perfil de entrega do preview (velocidade/expressividade do KIT):
-    // o que o usuário aprovou na amostra é o que a cena fala. As falas
-    // vizinhas vão como contexto de prosódia (D7), nunca são faladas.
-    try {
-      return await this.elevenLabs.synthesizeWithTimestamps({
-        text,
-        voiceId,
-        modelId: MC_TTS_PRIMARY_MODEL,
-        settings: elevenLabsVoiceSettings(delivery, MC_TTS_PRIMARY_MODEL),
-        previousText: context.previousText,
-        nextText: context.nextText,
-      });
-    } catch (err) {
-      if (!(err instanceof TerminalProviderError)) throw err;
-      // Resposta perdida/timeout: a geração pode ter sido feita e cobrada —
-      // o fallback seria outra geração paga do mesmo texto (achado 2 da 3.7).
-      if ((ELEVENLABS_AMBIGUOUS_CODES as readonly string[]).includes(err.code)) throw err;
-      // Sem cota ou chave inválida: o outro modelo falharia igual (2ª chamada inútil).
-      if (err.code === PROVIDER_QUOTA_CODE || err.code === PROVIDER_AUTH_CODE) throw err;
-      this.logger.warn(`TTS ${MC_TTS_PRIMARY_MODEL} falhou (${err.message}) — fallback.`);
-      return this.elevenLabs.synthesizeWithTimestamps({
-        text,
-        voiceId,
-        modelId: MC_TTS_FALLBACK_MODEL,
-        settings: elevenLabsVoiceSettings(delivery, MC_TTS_FALLBACK_MODEL),
-        previousText: context.previousText,
-        nextText: context.nextText,
-      });
-    }
+    return synthesizeWithModelFallback(this.elevenLabs, { text, voiceId, delivery, context });
   }
 
   /** Voz mock: tom baixo + alinhamento SINTÉTICO uniforme (legendas rodam no e2e de custo zero). */
@@ -260,7 +219,7 @@ export class McTtsProcessor {
     durationS: number = MOCK_TTS_DURATION_S,
   ): Promise<{ audio: Buffer; alignment: ElevenLabsCharacterAlignment }> {
     return {
-      audio: await this.mockSilentMp3(durationS),
+      audio: await mockSilentMp3(this.ffmpeg, durationS),
       alignment: syntheticAlignment(dialogue, durationS),
     };
   }
@@ -276,43 +235,6 @@ export class McTtsProcessor {
     } catch (err) {
       this.logger.warn(`Probe do áudio falhou (${(err as Error).message}) — duração desconhecida.`);
       return null;
-    } finally {
-      await this.ffmpeg.removeTempDir(dir);
-    }
-  }
-
-  /**
-   * mp3 de "fala" mock via ffmpeg — provider mock, custo zero. Tom baixo em vez
-   * de silêncio absoluto: o loudnorm da montagem produz ganho NaN sobre
-   * silêncio digital puro e derruba o encoder AAC ("Input contains NaN/Inf").
-   */
-  private async mockSilentMp3(durationS: number = MOCK_TTS_DURATION_S): Promise<Buffer> {
-    const dir = await this.ffmpeg.createTempDir('mc-tts-mock-');
-    const out = path.join(dir, 'silence.mp3');
-    try {
-      await this.ffmpeg.run(
-        [
-          '-y',
-          '-hide_banner',
-          '-loglevel',
-          'error',
-          '-f',
-          'lavfi',
-          '-i',
-          'sine=frequency=440:sample_rate=44100',
-          '-af',
-          'volume=0.05',
-          '-t',
-          String(durationS),
-          '-codec:a',
-          'libmp3lame',
-          '-q:a',
-          '9',
-          out,
-        ],
-        { durationMs: durationS * 1000, timeoutMs: 60_000 },
-      );
-      return await fs.readFile(out);
     } finally {
       await this.ffmpeg.removeTempDir(dir);
     }

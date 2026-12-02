@@ -21,6 +21,7 @@ import { ElevenLabsProvider } from './providers/elevenlabs.provider';
 import { ElevenLabsMusicProvider } from './providers/elevenlabs-music.provider';
 import { GeminiImageProvider } from './providers/gemini-image.provider';
 import { FalQueueClient } from './providers/fal-queue.client';
+import { HedraClient } from './providers/hedra.client';
 import { ModerationProvider } from './providers/moderation.provider';
 
 /**
@@ -64,6 +65,7 @@ import { ModerationProvider } from './providers/moderation.provider';
     ElevenLabsMusicProvider,
     GeminiImageProvider,
     FalQueueClient,
+    HedraClient,
     ModerationProvider,
   ],
   exports: [
@@ -83,6 +85,7 @@ import { ModerationProvider } from './providers/moderation.provider';
     ElevenLabsMusicProvider,
     GeminiImageProvider,
     FalQueueClient,
+    HedraClient,
     ModerationProvider,
   ],
 })

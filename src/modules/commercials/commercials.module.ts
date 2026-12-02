@@ -55,6 +55,72 @@ import { McPipelineService } from './services/mc-pipeline.service';
 import { McArtService } from './services/mc-art.service';
 import { McFromArtService } from './services/mc-from-art.service';
 import { McPiece } from './entities/mc-piece.entity';
+import { assertSpotEnv } from './spot/domain/spot-engine-config';
+import { CharacterImageService } from './services/character-image.provider';
+import { FalFlareCharacterImage } from './services/fal-flare-character-image';
+import { GeminiCharacterImage } from './services/gemini-character-image';
+import { ProductsModule } from '../products/products.module';
+import { SpotController } from './spot/spot.controller';
+import { GeneratedArtController } from './spot/generated-art.controller';
+import { SpotGalleryItemsService } from './spot/services/spot-gallery-items.service';
+import { SpotCharacterCutoutService } from './spot/services/spot-character-cutout.service';
+import { SpotCreateSourceService } from './spot/services/spot-create-source.service';
+import { SpotPieceArtService } from './spot/services/spot-piece-art.service';
+import { SpotPieceRenderer } from './spot/services/spot-piece-renderer';
+import { SharpSpotPieceRenderer } from './spot/services/spot-piece-sharp.renderer';
+import { BibleController } from './spot/bible.controller';
+import { SpotBibleService } from './spot/services/spot-bible.service';
+import { SpotBibleMasterViewService } from './spot/services/spot-bible-master-view.service';
+import { SpotBibleViewService } from './spot/services/spot-bible-view.service';
+import { BibleMasterViewProcessor } from './spot/processors/bible-master-view.processor';
+import { SpotService } from './spot/services/spot.service';
+import { SpotViewService } from './spot/services/spot-view.service';
+import { McCharacterBibleVersion } from './spot/entities/mc-character-bible-version.entity';
+import { McProviderCall } from './spot/entities/mc-provider-call.entity';
+import { McSpot } from './spot/entities/mc-spot.entity';
+import { McSpotCandidate } from './spot/entities/mc-spot-candidate.entity';
+import { McSpotExecution } from './spot/entities/mc-spot-execution.entity';
+import { McSpotQuote } from './spot/entities/mc-spot-quote.entity';
+import { McSpotVersion } from './spot/entities/mc-spot-version.entity';
+import { SpotLedgerService } from './spot/services/spot-ledger.service';
+import { SpotCompileProcessor } from './spot/processors/spot-compile.processor';
+import { SpotCompileJob, SpotCompileService } from './spot/services/spot-compile.service';
+import { SpotDraftService } from './spot/services/spot-draft.service';
+import { SpotModelFacingService } from './spot/services/spot-model-facing.service';
+import { SpotAssemblyService } from './spot/services/spot-assembly.service';
+import { SpotFinalizeService } from './spot/services/spot-finalize.service';
+import { SpotRendererService } from './spot/services/spot-renderer';
+import { SpotExecutionService } from './spot/services/spot-execution.service';
+import { SpotPrepareService } from './spot/services/spot-prepare.service';
+import { SpotStateService } from './spot/services/spot-state.service';
+import { SpotTtsService } from './spot/services/spot-tts.service';
+import { SpotHedraAdapter } from './spot/services/spot-hedra.adapter';
+import { ElevenLabsSttProvider } from '../../shared/providers/elevenlabs-stt.provider';
+import { SpotSpokenCheckService } from './spot/services/spot-spoken-check.service';
+import { SpotClipProcessor } from './spot/processors/spot-clip.processor';
+import { SpotClipService, SpotClipJob } from './spot/services/spot-clip.service';
+import { SpotClipCandidateService } from './spot/services/spot-clip-candidate.service';
+import { SpotAssembleProcessor } from './spot/processors/spot-assemble.processor';
+import { SpotAssemblyJobService } from './spot/services/spot-assembly-job.service';
+import { SpotLifecycleService } from './spot/services/spot-lifecycle.service';
+import { SpotRefundService } from './spot/services/spot-refund.service';
+import { SpotRoundFinisher } from './spot/services/spot-round-finisher';
+import { SpotRoundWatchdog } from './spot/services/spot-round-watchdog';
+import { SpotRoundOpener } from './spot/services/spot-round-opener';
+import { SpotOperationsService } from './spot/services/spot-operations.service';
+import { SpotSpeechOperationService } from './spot/services/spot-speech-operation.service';
+import { SpotAutoProduceService } from './spot/services/spot-auto-produce.service';
+import { SpotReviewService } from './spot/services/spot-review.service';
+import { SpotIngestService } from './spot/services/spot-ingest.service';
+import { SpotInspectionService } from './spot/services/spot-inspection.service';
+import { SpotClipInputsService } from './spot/services/spot-clip-inputs.service';
+import { SpotCoverageDetectService } from './spot/services/spot-coverage-detect.service';
+import { SpotTextVisionService } from './spot/services/spot-text-vision.service';
+import { SpotQuoteService } from './spot/services/spot-quote.service';
+import { SpotConfirmService } from './spot/services/spot-confirm.service';
+import { SpotAdminCostsService } from './spot/services/spot-admin-costs.service';
+import { SpotClipProviderResolver } from './spot/services/spot-clip-provider.resolver';
+import { SpotOmniHumanAdapter } from './spot/services/spot-omnihuman.adapter';
 import { McPiecesService } from './services/mc-pieces.service';
 import { McFromPieceService } from './services/mc-from-piece.service';
 import { McPieceProjectController } from './mc-piece-project.controller';
@@ -83,7 +149,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
  * (idempotente: só insere com a tabela vazia; falha não derruba o boot).
  *
  * Filas do pipeline (plano §6.4; concorrências em MC_QUEUE_CONCURRENCY):
- * mc.llm 2 · mc.image 4 (kit + keyframe, despachados pelo payload) ·
+ * mc.llm 2 · mc.image 4 (kit + keyframe + vista mestre da Bíblia, despachados pelo payload) ·
  * mc.tts 4 · mc.submit 8 · mc.poll 10 (NUNCA gated — poll parado = pipeline
  * parado) · mc.ingest 2 e mc.ffmpeg 1 com gate do ResourceGuard (jobs
  * pesados de disco/CPU respeitam o admission control).
@@ -98,6 +164,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     // EmailModule: e-mail de conclusão do comercial (plano §10 v1) — envio
     // NÃO bloqueante, tratado no McPipelineService.
     EmailModule,
+    // spot-ator-unico (1.6): o beat de oferta lê o catálogo pelo ProductsService.
+    ProductsModule,
     TypeOrmModule.forFeature([
       McCharacterKit,
       McKitCandidate,
@@ -106,6 +174,13 @@ import { McWindowPriceService } from './services/mc-window-price.service';
       McStep,
       McEvent,
       McPiece,
+      McCharacterBibleVersion,
+      McSpot,
+      McSpotVersion,
+      McSpotCandidate,
+      McSpotExecution,
+      McSpotQuote,
+      McProviderCall,
     ]),
   ],
   // CommercialsInsightsController: custos por mês (admin, 8.3) e avisos da janela (4.7).
@@ -117,6 +192,11 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     McOfferCarouselController,
     // Peça de ofertas (5.4): edição da peça depois do vídeo existir.
     McPieceProjectController,
+    // spot-ator-unico (1.6): criação e leitura do spot.
+    SpotController,
+    GeneratedArtController,
+    // spot-ator-unico (1.19): Bíblia do Personagem v0.
+    BibleController,
   ],
   providers: [
     CommercialsService,
@@ -169,6 +249,63 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     // Leituras derivadas (8.3 / 4.7): custo de fornecedor e aviso de janela sobre preço.
     McAdminCostsService,
     McWindowPriceService,
+    // spot-ator-unico (1.2): ledger por chamada paga.
+    SpotLedgerService,
+    // 1.7: compilador do roteiro (TTS por beat, emenda, timeline) e comandos prepare/regenerate-speech.
+    SpotStateService,
+    SpotExecutionService,
+    SpotTtsService,
+    SpotCompileService,
+    SpotCompileProcessor,
+    SpotPrepareService,
+    SpotDraftService,
+    SpotModelFacingService,
+    SpotRendererService,
+    SpotFinalizeService,
+    SpotAssemblyService,
+    SpotService,
+    SpotViewService,
+    SpotGalleryItemsService,
+    SpotCreateSourceService,
+    SpotPieceArtService,
+    { provide: SpotPieceRenderer, useClass: SharpSpotPieceRenderer },
+    SpotBibleService,
+    SpotBibleMasterViewService,
+    SpotBibleViewService,
+    BibleMasterViewProcessor,
+    // 1.4/1.5: motores de clipe do spot (Hedra econômico, OmniHuman 2.0 premium atrás da flag).
+    SpotHedraAdapter,
+    SpotOmniHumanAdapter,
+    SpotClipProviderResolver,
+    SpotClipProcessor,
+    SpotClipService,
+    SpotClipCandidateService,
+    SpotIngestService,
+    SpotAssembleProcessor,
+    SpotAssemblyJobService,
+    SpotLifecycleService,
+    SpotReviewService,
+    SpotAutoProduceService,
+    SpotOperationsService,
+    SpotSpeechOperationService,
+    SpotRoundOpener,
+    SpotRoundFinisher,
+    SpotRoundWatchdog,
+    SpotRefundService,
+    SpotInspectionService,
+    SpotClipInputsService,
+    SpotCharacterCutoutService,
+    SpotTextVisionService,
+    SpotCoverageDetectService,
+    ElevenLabsSttProvider,
+    SpotSpokenCheckService,
+    SpotQuoteService,
+    SpotConfirmService,
+    SpotAdminCostsService,
+    // 1.20: imagens do personagem por MC_KIT_IMAGE_PROVIDER (gemini | fal | mock).
+    GeminiCharacterImage,
+    FalFlareCharacterImage,
+    CharacterImageService,
     McEnabledGuard,
   ],
 })
@@ -193,6 +330,10 @@ export class CommercialsModule implements OnModuleInit {
     private readonly renderStillProcessor: McRenderStillProcessor,
     private readonly reconciler: McReconcilerService,
     private readonly voices: McVoicesService,
+    private readonly bibleMasterViewProcessor: BibleMasterViewProcessor,
+    private readonly spotCompileProcessor: SpotCompileProcessor,
+    private readonly spotClipProcessor: SpotClipProcessor,
+    private readonly spotAssembleProcessor: SpotAssembleProcessor,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -204,6 +345,8 @@ export class CommercialsModule implements OnModuleInit {
     assertTalkContinuousEnv();
     // Tabela de tarifas do kit (MC_KIT_PRICES, tarefa 2.6): mal escrita derruba o boot.
     mcModelPrices();
+    // spot-ator-unico (1.3): motores e faixa do spot validados no boot.
+    assertSpotEnv();
     if (process.env.WORKER_ONLY === 'true') {
       await this.queue.subscribe(
         QUEUES.MC_LLM,
@@ -225,11 +368,20 @@ export class CommercialsModule implements OnModuleInit {
             stepId?: string;
             candidates?: boolean;
             roundId?: string;
+            bibleMasterView?: boolean;
+            bibleVersionId?: string;
             fromReview?: boolean;
             previous?: McKitReferencesJob['previous'];
           },
           jobId: string,
         ) => {
+          if (d.bibleMasterView && d.kitId) {
+            return this.bibleMasterViewProcessor.process({
+              kitId: d.kitId,
+              bibleVersionId: d.bibleVersionId as string,
+              roundId: d.roundId as string,
+            });
+          }
           if (!d.kitId) return this.keyframeProcessor.process({ stepId: d.stepId as string });
           if (d.candidates) {
             return this.kitCandidatesProcessor.process({
@@ -287,8 +439,18 @@ export class CommercialsModule implements OnModuleInit {
       await this.queue.subscribe(
         QUEUES.MC_RENDER,
         MC_QUEUE_CONCURRENCY[QUEUES.MC_RENDER] ?? 1,
-        (d: { stepId: string; type?: string }) => this.dispatchRender(d),
+        (d: { stepId: string; type?: string; spotId?: string; versionId?: string }) =>
+          this.dispatchRender(d),
         () => this.resourceGuard.admitHeavyJob(),
+      );
+      // spot-ator-unico (1.7): compilador do roteiro; clipes e ingest entram nas tasks 1.9 e 1.10.
+      await this.queue.subscribe(
+        QUEUES.MC_SPOT,
+        MC_QUEUE_CONCURRENCY[QUEUES.MC_SPOT] ?? 3,
+        (d: { kind: string } & SpotCompileJob & SpotClipJob) => {
+          if (d.kind === 'compile') return this.spotCompileProcessor.process(d);
+          return d.kind === 'clip' ? this.spotClipProcessor.process(d) : Promise.resolve();
+        },
       );
       // Watchdog de steps órfãos (domain/mc-watchdog.ts): repõe jobs de steps
       // cujo job pg-boss morreu (ex.: retries queimados por recusa do guard).
@@ -312,7 +474,19 @@ export class CommercialsModule implements OnModuleInit {
     return this.assemblyProcessor.process(d);
   }
 
-  private async dispatchRender(d: { stepId: string; type?: string }): Promise<void> {
+  private async dispatchRender(d: {
+    stepId: string;
+    type?: string;
+    spotId?: string;
+    versionId?: string;
+  }): Promise<void> {
+    // spot-ator-unico (1.12): montagem do spot (SpotCanvas + finalize) na mesma fila de navegador
+    if (d.type === 'spot_assemble') {
+      return this.spotAssembleProcessor.process({
+        spotId: d.spotId as string,
+        versionId: d.versionId as string,
+      });
+    }
     const type = d.type ?? (await this.stepType(d.stepId)) ?? McStepType.RENDER_REMOTION;
     if (type === McStepType.RENDER_STILL) return this.renderStillProcessor.process(d);
     return this.renderRemotionProcessor.process(d);

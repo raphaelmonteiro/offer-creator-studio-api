@@ -38,14 +38,17 @@ import { RenderDeathWatch } from './mc-render-watchdog';
  * composição com clipes do pipeline mock, custo zero de fornecedor).
  */
 
-export interface McCarouselRenderRequest {
-  props: OfferCarouselProps;
+/** Pedido de render; `P` = props da composição (carrossel por padrão; o `SpotCanvas` usa as dele, R24). */
+export interface McCarouselRenderRequest<P = OfferCarouselProps> {
+  props: P;
   /** Arquivo local de cada URL de mídia das props (o mock lê do disco; o Remotion busca por http). */
   localFiles: Record<string, string>;
   /** Onde o MP4 renderizado deve ser escrito. */
   outputPath: string;
   tempDir: string;
   onProgress?: (pct: number) => Promise<void> | void;
+  /** Codificação do `renderMedia`; ausente = padrão do Remotion (carrossel F2 não passa). O spot pede quase sem perda. */
+  encode?: { crf?: number; imageFormat?: 'png' | 'jpeg' };
 }
 
 export interface McCarouselRenderResult {
@@ -54,11 +57,11 @@ export interface McCarouselRenderResult {
   compositionVersion: string;
 }
 
-export interface McCarouselRenderer {
+export interface McCarouselRenderer<P = OfferCarouselProps> {
   readonly kind: McCarouselRendererKind;
   /** Versão da composição que ESTE renderizador desenha (entra no hash do render). */
   compositionVersion(): Promise<string>;
-  render(request: McCarouselRenderRequest): Promise<McCarouselRenderResult>;
+  render(request: McCarouselRenderRequest<P>): Promise<McCarouselRenderResult>;
   /** Libera navegador/bundle (fim do processo). */
   dispose?(): Promise<void>;
 }
@@ -182,7 +185,7 @@ function renderProgressHandler(
   };
 }
 
-export class RemotionCarouselRenderer implements McCarouselRenderer {
+export class RemotionCarouselRenderer<P = OfferCarouselProps> implements McCarouselRenderer<P> {
   readonly kind = 'remotion' as const;
   private readonly logger = new Logger(RemotionCarouselRenderer.name);
   private modules: Promise<RemotionModules> | null = null;
@@ -309,7 +312,7 @@ export class RemotionCarouselRenderer implements McCarouselRenderer {
   }
 
   /** Revalidação com o núcleo do pacote (quando exposto): forma, layout e legendas. */
-  private validateWithPackage(core: VideoTemplatesCoreModule, props: OfferCarouselProps): void {
+  private validateWithPackage(core: VideoTemplatesCoreModule, props: unknown): void {
     if (core.parseOfferCarouselProps) {
       const parsed = core.parseOfferCarouselProps(props);
       if (!parsed.success) {
@@ -343,7 +346,7 @@ export class RemotionCarouselRenderer implements McCarouselRenderer {
     }
   }
 
-  async render(request: McCarouselRenderRequest): Promise<McCarouselRenderResult> {
+  async render(request: McCarouselRenderRequest<P>): Promise<McCarouselRenderResult> {
     const modules = await this.load();
     this.validateWithPackage(modules.core, request.props);
     const compositionVersion = modules.core.COMPOSITION_VERSION ?? mcCompositionVersion(this.env);
@@ -359,7 +362,7 @@ export class RemotionCarouselRenderer implements McCarouselRenderer {
   /** Bundle, navegador, seleção e render dentro do tratamento: morte de processo vira `render_interrupted`. */
   private async renderGuarded(
     modules: RemotionModules,
-    request: McCarouselRenderRequest,
+    request: McCarouselRenderRequest<P>,
     compositionVersion: string,
   ): Promise<McCarouselRenderResult> {
     const phase: { current: McRenderPhase } = { current: 'bundle' };
@@ -388,6 +391,7 @@ export class RemotionCarouselRenderer implements McCarouselRenderer {
         ...common,
         composition,
         codec: 'h264',
+        ...request.encode,
         outputLocation: request.outputPath,
         concurrency: 1,
         cancelSignal,

@@ -1,4 +1,5 @@
 import { availableMemoryFromMeminfo, ResourceGuardService } from './resource-guard.service';
+import { isolateEnv } from '../../common/testing/isolate-env';
 
 const GB = 1024 * 1024 * 1024;
 
@@ -20,6 +21,7 @@ describe('RAM disponível no Linux', () => {
 });
 
 describe('ResourceGuardService — admission control com histerese (TDD §6.5)', () => {
+  isolateEnv({ clear: ['RESOURCE_GUARD_'] });
   let guard: ResourceGuardService;
 
   beforeEach(() => {
@@ -70,6 +72,7 @@ describe('ResourceGuardService — admission control com histerese (TDD §6.5)',
 });
 
 describe('ResourceGuardService — gate de disco (plano-comerciais §11)', () => {
+  isolateEnv({ clear: ['RESOURCE_GUARD_'] });
   const originalEnv = process.env.RESOURCE_GUARD_MIN_DISK_GB;
   let guard: ResourceGuardService;
 

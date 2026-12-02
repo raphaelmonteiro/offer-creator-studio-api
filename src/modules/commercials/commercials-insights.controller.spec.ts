@@ -5,6 +5,7 @@ import { validate } from 'class-validator';
 import { CommercialsInsightsController } from './commercials-insights.controller';
 import { AdminCostsQueryDto } from './dto/admin-costs.dto';
 import { McAdminCostsService } from './services/mc-admin-costs.service';
+import { SpotAdminCostsService } from './spot/services/spot-admin-costs.service';
 import { McWindowPriceService } from './services/mc-window-price.service';
 
 /**
@@ -13,12 +14,14 @@ import { McWindowPriceService } from './services/mc-window-price.service';
  */
 describe('CommercialsInsightsController', () => {
   let costs: { monthlyCosts: jest.Mock };
+  let spotCosts: { monthly: jest.Mock };
   let windowPrice: { checkOwned: jest.Mock };
   let token: string | undefined;
   let controller: CommercialsInsightsController;
 
   beforeEach(() => {
     token = 'segredo';
+    spotCosts = { monthly: jest.fn().mockResolvedValue({ totals: { calls: 0 } }) };
     costs = { monthlyCosts: jest.fn().mockResolvedValue({ month: '2026-10', totals: {} }) };
     windowPrice = {
       checkOwned: jest.fn().mockResolvedValue({ projectId: 'p1', warnings: [] }),
@@ -26,6 +29,7 @@ describe('CommercialsInsightsController', () => {
     controller = new CommercialsInsightsController(
       { get: (key: string) => (key === 'ADMIN_API_TOKEN' ? token : undefined) } as ConfigService,
       costs as unknown as McAdminCostsService,
+      spotCosts as unknown as SpotAdminCostsService,
       windowPrice as unknown as McWindowPriceService,
     );
   });
@@ -35,6 +39,13 @@ describe('CommercialsInsightsController', () => {
       month: '2026-10',
     });
     expect(costs.monthlyCosts).toHaveBeenCalledWith('2026-10');
+    // chave nova `spots` ao lado da resposta atual, com o mês pedido (UTC)
+    const report = await controller.adminCosts('segredo', { month: '2026-10' });
+    expect(report).toMatchObject({ spots: { totals: { calls: 0 } } });
+    expect(spotCosts.monthly).toHaveBeenLastCalledWith({
+      from: new Date(Date.UTC(2026, 9, 1)),
+      to: new Date(Date.UTC(2026, 10, 1)),
+    });
     await controller.adminCosts('segredo', {});
     expect(costs.monthlyCosts).toHaveBeenLastCalledWith(undefined); // mês corrente no service
   });
