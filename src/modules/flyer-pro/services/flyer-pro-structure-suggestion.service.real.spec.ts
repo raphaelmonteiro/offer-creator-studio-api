@@ -19,7 +19,7 @@ import {
 const orderOfExample = () => [rawSection('s1'), rawSection('s2'), rawSection('s3')];
 
 describe('FlyerProStructureSuggestionService com o provedor real (cliente simulado)', () => {
-  it('200 com source ai, o modelo configurado e a versão 2 do prompt, sem tokens nem custo na resposta', async () => {
+  it('200 com source ai, o modelo configurado e a versão 3 do prompt, sem tokens nem custo na resposta', async () => {
     const { service, create } = makeRealSuggestionService();
 
     const view = await service.suggest(DOCUMENT_ID, bodyOf());
@@ -27,7 +27,7 @@ describe('FlyerProStructureSuggestionService com o provedor real (cliente simula
     expect(view).toMatchObject({
       source: 'ai',
       model: 'gpt-6-luna',
-      promptVersion: 2,
+      promptVersion: 3,
       noChange: false,
     });
     expect(JSON.stringify(view)).not.toMatch(/usage|tokens|costUsd|estimatedCostUsd/);

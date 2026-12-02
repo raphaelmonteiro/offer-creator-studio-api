@@ -92,7 +92,7 @@ describeIfE2eDb('POST /v1/flyer-pro/documents/:id/structure-suggestion (e2e)', (
     expect(view).toMatchObject({
       source: 'mock',
       model: 'mock',
-      promptVersion: 2,
+      promptVersion: 3,
       stateDigest: body.stateDigest,
       noChange: false,
       discarded: [],
