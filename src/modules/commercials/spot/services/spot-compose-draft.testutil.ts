@@ -95,6 +95,13 @@ export interface ComposeWorld {
   config: ReturnType<typeof composeConfigFixture>;
 }
 
+/** O que o teste acrescenta aos pontos de extensão do mundo: carregadores, checagens e provedores de "depois de apagar". */
+export interface ComposeWorldExtra {
+  loaders?: SpotComposeContextLoader[];
+  checks?: SpotComposeReferenceCheck[];
+  afterDelete?: SpotComposeDraftAfterDelete[];
+}
+
 /** O que o teste lê e muda no mundo; os repositórios simulados e o `DataSource` leem o mesmo estado. */
 type ComposeWorldData = Pick<
   ComposeWorld,
@@ -203,13 +210,7 @@ function fakeDataSource(
  * usuário com a ficha 3 `approved`) e os serviços reais por cima. `extra` acrescenta carregadores, checagens e
  * provedores de "depois de apagar".
  */
-export function composeWorld(
-  extra: {
-    loaders?: SpotComposeContextLoader[];
-    checks?: SpotComposeReferenceCheck[];
-    afterDelete?: SpotComposeDraftAfterDelete[];
-  } = {},
-): ComposeWorld {
+export function composeWorld(extra: ComposeWorldExtra = {}): ComposeWorld {
   const data = initialWorldData();
   const dataSource = fakeDataSource(lookupRepositories(data), data);
   const evaluation = new SpotComposeEvaluationService(

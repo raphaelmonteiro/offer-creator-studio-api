@@ -6,43 +6,14 @@ import {
   composeDescriptorFixture,
 } from '../domain/spot-compose-descriptor.testutil';
 import { composeConfigFixture } from '../domain/spot-compose-rules.testutil';
-import { CreateSpotComposeDraftDto, SaveSpotComposeDraftDto } from '../dto/spot-compose-draft.dto';
-import { asDescriptorDto, throughPipe } from '../dto/spot-compose-dto.testutil';
+import { SaveSpotComposeDraftDto } from '../dto/spot-compose-draft.dto';
+import { throughPipe } from '../dto/spot-compose-dto.testutil';
 import { McSpotComposeDraft } from '../entities/mc-spot-compose-draft.entity';
-import { composeWorld, httpFailure, OTHER_USER, USER } from './spot-compose-draft.testutil';
+import { saveBody, worldWithDraft } from './spot-compose-draft-save.testutil';
+import { httpFailure, OTHER_USER, USER } from './spot-compose-draft.testutil';
 
 const codes = (state: { issues: Array<{ code: string }> }) =>
   state.issues.map((issue) => issue.code);
-
-/** O corpo do `PUT` como o pipe o entrega: o rascunho inteiro, com o descritor em instâncias dos DTOs. */
-function saveBody(over: Record<string, unknown> = {}, edit?: (d: SpotComposeDescriptor) => void) {
-  const document = composeDescriptorFixture();
-  edit?.(document);
-  return {
-    mutationId: randomUUID(),
-    expectedRevision: 1,
-    title: 'Ofertas da semana 49',
-    tier: 'economico',
-    preset: 'apresenta',
-    ...over,
-    document: asDescriptorDto(document),
-  } as SaveSpotComposeDraftDto;
-}
-
-async function worldWithDraft(revision = 1) {
-  const world = composeWorld();
-  const created = await world.service.create(
-    USER,
-    {
-      creationKey: randomUUID(),
-      document: asDescriptorDto(composeDescriptorFixture()),
-    } as CreateSpotComposeDraftDto,
-    world.config,
-  );
-  const row = world.drafts[0];
-  row.revision = revision;
-  return { ...world, row, id: created.state.draft.id };
-}
 
 describe('SpotComposeDraftSaveService.save', () => {
   afterEach(() => jest.useRealTimers());

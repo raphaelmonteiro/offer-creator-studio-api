@@ -1,14 +1,12 @@
-import { randomUUID } from 'crypto';
-import { SPOT_COMPOSE_DOCUMENT_RULES } from '../domain/spot-compose-document-rules';
-import { composeIssue, SpotComposeIssueRule } from '../domain/spot-compose-issue';
+import type { SpotComposeIssueRule } from '../domain/spot-compose-issue';
 import { SPOT_COMPOSE_ISSUE_RULES } from '../domain/spot-compose-issue-rules';
 import type { SpotComposeMissingRef } from '../domain/spot-compose-missing-ref';
-import type { SpotComposeDocumentRule } from '../domain/spot-compose-rule-context';
-import { COMPOSE_IDS, composeBlock } from '../domain/spot-compose-descriptor.testutil';
-import { SpotRuleError } from '../domain/spot-errors';
+import { composeBlock } from '../domain/spot-compose-descriptor.testutil';
 import type { CreateSpotComposeDraftDto } from '../dto/spot-compose-draft.dto';
 import { asDescriptorDto } from '../dto/spot-compose-dto.testutil';
 import { composeWorld, createBody, httpFailure, USER } from './spot-compose-draft.testutil';
+import { installComposeProbes, probing } from './spot-compose-probes.testutil';
+import { TEST_MISSING_REF, TEST_REF_CHECK } from './spot-compose-test-ref.testutil';
 import {
   SPOT_COMPOSE_CONTEXT_LOADERS,
   SPOT_COMPOSE_DRAFT_AFTER_DELETE,
@@ -17,9 +15,6 @@ import {
 
 const asDto = (body: ReturnType<typeof createBody>): CreateSpotComposeDraftDto =>
   ({ ...body, document: asDescriptorDto(body.document) }) as CreateSpotComposeDraftDto;
-
-/** O campo que o carregador de teste põe no contexto (a 61 põe `character` do mesmo jeito). */
-type WithProbe = { probe?: string };
 
 describe('pontos de extensão do modo "Compor a peça" (D-24, D-31)', () => {
   it('os três tokens têm os nomes que as changes 58 a 62 usam', () => {
@@ -35,31 +30,7 @@ describe('pontos de extensão do modo "Compor a peça" (D-24, D-31)', () => {
   });
 
   describe('carregador de teste', () => {
-    const rules = SPOT_COMPOSE_DOCUMENT_RULES as SpotComposeDocumentRule[];
-    const issueRules = SPOT_COMPOSE_ISSUE_RULES as SpotComposeIssueRule[];
-    const seen: unknown[] = [];
-    const probeRule: SpotComposeDocumentRule = (_document, ctx) => {
-      seen.push((ctx as WithProbe).probe);
-      if ((ctx as WithProbe).probe === 'recusa') {
-        throw new SpotRuleError('TEST_PROBE_RULE', 'regra de teste', { probe: 'recusa' });
-      }
-    };
-    const probeIssue: SpotComposeIssueRule = (input) =>
-      (input as WithProbe).probe
-        ? [composeIssue('TEST_PROBE_ISSUE', (input as WithProbe).probe, { field: 'probe' })]
-        : [];
-
-    beforeEach(() => {
-      seen.length = 0;
-      rules.push(probeRule);
-      issueRules.push(probeIssue);
-    });
-    afterEach(() => {
-      rules.splice(rules.indexOf(probeRule), 1);
-      issueRules.splice(issueRules.indexOf(probeIssue), 1);
-    });
-
-    const probing = (probe: string) => ({ load: async () => ({ probe }) as never });
+    const { seen } = installComposeProbes();
 
     it('o campo do carregador chega à regra do descritor (422) no criar com document', async () => {
       const world = composeWorld({ loaders: [probing('recusa')] });
@@ -98,17 +69,8 @@ describe('pontos de extensão do modo "Compor a peça" (D-24, D-31)', () => {
   });
 
   describe('checagem de referência de teste', () => {
-    const missing: SpotComposeMissingRef = {
-      kind: 'gallery_image',
-      id: randomUUID(),
-      blockId: COMPOSE_IDS.offers,
-      elementId: COMPOSE_IDS.card(1),
-      notFound: { code: 'TEST_REF_NOT_FOUND', message: 'referência de teste' },
-    };
-    const check = { check: async () => [missing] };
-
     it('a primeira que falta vira 404 com o código e o texto dela, e nada é criado', async () => {
-      const world = composeWorld({ checks: [check] });
+      const world = composeWorld({ checks: [TEST_REF_CHECK] });
 
       const failure = await httpFailure(
         world.service.create(USER, asDto(createBody()), world.config),
@@ -127,7 +89,7 @@ describe('pontos de extensão do modo "Compor a peça" (D-24, D-31)', () => {
       const received: SpotComposeMissingRef[][] = [];
       const spy: SpotComposeIssueRule = (input) => (received.push(input.missingRefs), []);
       (SPOT_COMPOSE_ISSUE_RULES as SpotComposeIssueRule[]).push(spy);
-      const reading = composeWorld({ checks: [check] });
+      const reading = composeWorld({ checks: [TEST_REF_CHECK] });
       reading.drafts.push(state.draft);
       try {
         await reading.service.get(USER, state.draft.id, reading.config);
@@ -138,7 +100,7 @@ describe('pontos de extensão do modo "Compor a peça" (D-24, D-31)', () => {
         );
       }
 
-      expect(received).toEqual([[missing]]);
+      expect(received).toEqual([[TEST_MISSING_REF]]);
     });
   });
 
