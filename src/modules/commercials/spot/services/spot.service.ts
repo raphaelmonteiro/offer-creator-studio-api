@@ -8,13 +8,18 @@ import { McCharacterKit } from '../../entities/mc-character-kit.entity';
 import { CreateSpotDto, ListSpotsQueryDto } from '../dto/create-spot.dto';
 import { assertOfferCount, buildSpotDocument } from '../domain/spot-document.builder';
 import { SPOT_DOCUMENT_SCHEMA_VERSION, SpotDocument } from '../domain/spot-document';
-import { SpotRuleError, spotErrorToHttp } from '../domain/spot-errors';
+import { spotErrorToHttp } from '../domain/spot-errors';
 import { assertTierAndMode } from '../domain/spot-planner';
 import { SPOT_STATUSES } from '../domain/spot-state-machine';
 import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 import { McSpot, SpotMode, SpotTier } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
-import { findOwnedSpot } from './spot-lookup';
+import {
+  BIBLE_NOT_FOUND_ERROR,
+  bibleNotApproved,
+  findOwnedKit,
+  findOwnedSpot,
+} from './spot-lookup';
 import { spotDocumentInput } from './spot-create-input';
 import { SpotCreateSourceService } from './spot-create-source.service';
 import { SpotViewService } from './spot-view.service';
@@ -49,9 +54,8 @@ export class SpotService {
     // preflight do render ANTES de gastar (design 10.8): falta comprovada = 422 RENDER_UNAVAILABLE
     await this.commercials.assertRenderAvailable('spot');
     if (dto.offers) assertOfferCount(dto.offers.length, parseSpotConfig().offersMax);
-    const kit = await this.dataSource.getRepository(McCharacterKit).findOneBy({ id: dto.kitId });
-    if (!kit || kit.userId !== userId)
-      throw notFound('BIBLE_NOT_FOUND', 'Personagem não encontrado.');
+    const kit = await findOwnedKit(this.dataSource, userId, dto.kitId);
+    if (!kit) throw new NotFoundException({ ...BIBLE_NOT_FOUND_ERROR });
     const bible = await this.approvedBible(kit.id, dto.bibleVersion);
     const origin = kit.source === 'logo' ? 'logo' : 'mascot';
     const tier = dto.tier ?? 'economico';
@@ -129,13 +133,7 @@ export class SpotService {
     const bible = version
       ? await repo.findOneBy({ kitId, version, status: 'approved' })
       : await repo.findOne({ where: { kitId, status: 'approved' }, order: { version: 'DESC' } });
-    if (!bible) {
-      throw new SpotRuleError(
-        'BIBLE_NOT_APPROVED',
-        'Aprove a Bíblia do personagem antes de criar um vídeo com ele.',
-        { kitId },
-      );
-    }
+    if (!bible) throw bibleNotApproved(kitId);
     return bible;
   }
 

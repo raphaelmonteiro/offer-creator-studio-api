@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ArrayMaxSize, IsArray, IsBoolean, IsOptional, IsUUID } from 'class-validator';
 import { EnrichStepsDto } from './enrich-steps.dto';
-import { ValidateIfDefined } from './validate-if-defined.decorator';
+import { ValidateIfDefined } from '../../../common/decorators/validate-if-defined.decorator';
 
 /** O teto de itens do escopo de um job: o mesmo teto de itens do encarte. */
 export const ENRICH_ITEM_IDS_MAX = 500;

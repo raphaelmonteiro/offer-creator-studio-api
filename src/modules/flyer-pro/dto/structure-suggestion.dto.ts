@@ -25,7 +25,7 @@ import {
   type StructureSectionInput,
   type StructureSuggestedHeroInput,
 } from '../domain/structure-suggestion.types';
-import { ValidateIfDefined } from './validate-if-defined.decorator';
+import { ValidateIfDefined } from '../../../common/decorators/validate-if-defined.decorator';
 
 const LIMITS = FLYER_PRO_LIMITS;
 

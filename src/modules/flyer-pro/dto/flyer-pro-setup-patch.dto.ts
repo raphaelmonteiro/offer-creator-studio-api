@@ -2,7 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsInt, IsString, IsUUID, Length, Max, Min } from 'class-validator';
 import { FLYER_PRO_LIMITS } from '../domain/flyer-pro.limits';
-import { ValidateIfDefined } from './validate-if-defined.decorator';
+import { ValidateIfDefined } from '../../../common/decorators/validate-if-defined.decorator';
 
 /**
  * O `setup` do `PATCH` (N4): só os campos que mudaram. Campo ausente não muda; `null` é 400 (nenhum campo tem "sem

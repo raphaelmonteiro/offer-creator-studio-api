@@ -20,14 +20,14 @@ import { isUniqueViolation, SpotRuleError, spotErrorToHttp } from '../domain/spo
 import { BibleRevisionDto, PatchBibleDto } from '../dto/bible.dto';
 import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 import { SpotBibleViewService } from './spot-bible-view.service';
+import { BIBLE_NOT_FOUND_ERROR } from './spot-lookup';
 
 const READY_KIT_STATUSES: McKitStatus[] = [
   McKitStatus.REVIEW,
   McKitStatus.CANDIDATES,
   McKitStatus.APPROVED,
 ];
-const notFound = () =>
-  new NotFoundException({ code: 'BIBLE_NOT_FOUND', message: 'Personagem não encontrado.' });
+const notFound = () => new NotFoundException({ ...BIBLE_NOT_FOUND_ERROR });
 
 /**
  * Bíblia do Personagem v0 (task 1.19; design 6): versões por kit (`personagem@versão`), ficha com

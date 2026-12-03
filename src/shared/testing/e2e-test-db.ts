@@ -3,6 +3,16 @@ import { FlyerBuilderV2Document } from '../../modules/flyer-builder-v2/entities/
 import { Client } from '../../modules/clients/entities/client.entity';
 import { ClientContact } from '../../modules/clients/entities/client-contact.entity';
 import { ClientStore } from '../../modules/clients/entities/client-store.entity';
+import { Mascot } from '../../modules/mascots/entities/mascot.entity';
+import { AnimationAsset } from '../media-assets/animation-asset.entity';
+import { McCharacterKit } from '../../modules/commercials/entities/mc-character-kit.entity';
+import { McCharacterBibleVersion } from '../../modules/commercials/spot/entities/mc-character-bible-version.entity';
+import { McSpot } from '../../modules/commercials/spot/entities/mc-spot.entity';
+import { McSpotCandidate } from '../../modules/commercials/spot/entities/mc-spot-candidate.entity';
+import { McSpotComposeDraft } from '../../modules/commercials/spot/entities/mc-spot-compose-draft.entity';
+import { McSpotExecution } from '../../modules/commercials/spot/entities/mc-spot-execution.entity';
+import { McSpotQuote } from '../../modules/commercials/spot/entities/mc-spot-quote.entity';
+import { McSpotVersion } from '../../modules/commercials/spot/entities/mc-spot-version.entity';
 import { Font } from '../../modules/fonts/entities/font.entity';
 import { GalleryFolder } from '../../modules/gallery/entities/gallery-folder.entity';
 import { GalleryImage } from '../../modules/gallery/entities/gallery-image.entity';
@@ -97,6 +107,16 @@ export const E2E_TEST_ENTITIES = [
   Font,
   GalleryImage,
   GalleryFolder,
+  McCharacterKit,
+  Mascot,
+  AnimationAsset,
+  McCharacterBibleVersion,
+  McSpot,
+  McSpotVersion,
+  McSpotCandidate,
+  McSpotExecution,
+  McSpotQuote,
+  McSpotComposeDraft,
 ];
 
 /** A mesma trava do harness das cenas (A-5): os dois nunca montam o banco ao mesmo tempo. */

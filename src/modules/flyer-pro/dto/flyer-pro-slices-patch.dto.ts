@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsObject } from 'class-validator';
-import { ValidateIfDefined } from './validate-if-defined.decorator';
+import { ValidateIfDefined } from '../../../common/decorators/validate-if-defined.decorator';
 
 /**
  * As cinco fatias do `PATCH`: objetos opacos, sem `@ValidateNested`; chave fora da lista é 400 pelo pipe global. Chave

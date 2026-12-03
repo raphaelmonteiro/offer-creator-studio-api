@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { MC_EVENTS_CHANNEL } from '../../../../shared/events/animation-events.service';
 import { TaskTransitionService } from '../../../../shared/state/task-transition.service';
@@ -6,6 +6,7 @@ import { CommercialsService } from '../../commercials.service';
 import { canSpotTransition, SpotStatus } from '../domain/spot-state-machine';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { revisionConflict } from './spot-revision-conflict';
 
 export interface SpotMove {
   spotId: string;
@@ -38,11 +39,7 @@ export class SpotStateService {
     }
     const spot = await manager.findOneByOrFail(McSpot, { id: move.spotId });
     if (move.expectedRevision != null && spot.revision !== move.expectedRevision) {
-      throw new ConflictException({
-        code: 'REVISION_CONFLICT',
-        message: 'O vídeo foi alterado em outra aba. Recarregue e tente de novo.',
-        details: { currentRevision: spot.revision },
-      });
+      throw revisionConflict(spot.revision);
     }
     const won = await this.transitions.casTransition(
       manager,

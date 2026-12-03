@@ -9,14 +9,13 @@ import {
 } from '../domain/spot-coverage-detect';
 import { SpotCoverageDetectService } from './spot-coverage-detect.service';
 
-const document = (kind: 'upload' | 'chroma' | 'generated') => ({
+type ArtKind = 'upload' | 'chroma' | 'generated' | 'composed';
+const document = (kind: ArtKind) => ({
   schemaVersion: 1,
   art: { kind, assetId: 'a', widthPx: 100, heightPx: 100 },
 });
 
-async function setup(
-  opts: { status?: string; artKind?: 'upload' | 'chroma' | 'generated'; owned?: boolean } = {},
-) {
+async function setup(opts: { status?: string; artKind?: ArtKind; owned?: boolean } = {}) {
   const png = await sharp({
     create: { width: 40, height: 40, channels: 3, background: '#fff' },
   })
@@ -110,6 +109,17 @@ describe('SpotCoverageDetectService', () => {
     expect(out.regions).toEqual([]);
     expect(out.error).toBeDefined();
     expect(gemini.describeImages).not.toHaveBeenCalled();
+  });
+
+  it('peça composta: a cobertura vem dos blocos, sem visão e sem linha no ledger', async () => {
+    process.env.MC_KIT_PROVIDER = 'gemini';
+    const { service, gemini, ledger } = await setup({ artKind: 'composed' });
+    await expect(service.detect('u', 's')).resolves.toMatchObject({
+      regions: [],
+      error: 'A cobertura desta arte já vem do layout.',
+    });
+    expect(gemini.describeImages).not.toHaveBeenCalled();
+    expect(ledger.recordPaidCall).not.toHaveBeenCalled();
   });
 
   it('peça montada: ART_GENERATED, sem visão e sem linha no ledger', async () => {

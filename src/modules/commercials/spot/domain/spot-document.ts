@@ -2,9 +2,13 @@ import { formatOfferPrice } from '../../domain/mc-art-offers';
 import type { McAspectRatio, McSourceArtKind } from '../../domain/mc-types';
 import type { McVoiceDeliveryOverride } from '../../domain/mc-voice-delivery';
 import { offerSpokenText } from './spot-beats';
+import type { SpotComposedArt } from './spot-composed-art';
 
 /** Versão atual do documento do spot (`mc_spot_versions.schemaVersion`). Migração: `spot-document.migrations.ts`. */
-export const SPOT_DOCUMENT_SCHEMA_VERSION = 2;
+export const SPOT_DOCUMENT_SCHEMA_VERSION = 3;
+
+/** Qualidades do vídeo (o tipo é `SpotTier`, de `entities/mc-spot.entity.ts`). */
+export const SPOT_TIERS = ['economico', 'premium'] as const;
 
 export const SPOT_PRESETS = ['apresenta', 'aponta', 'comemora'] as const;
 export type SpotPreset = (typeof SPOT_PRESETS)[number];
@@ -82,9 +86,9 @@ export interface SpotPieceRef {
 }
 
 export interface SpotDocument {
-  schemaVersion: 2;
+  schemaVersion: 3;
   art: {
-    kind: 'upload' | 'chroma' | 'generated';
+    kind: 'upload' | 'chroma' | 'generated' | 'composed';
     assetId: string;
     sourceArt: {
       kind: McSourceArtKind;
@@ -98,6 +102,8 @@ export interface SpotDocument {
     hash: string;
     /** Só quando `kind === 'generated'`. */
     piece?: SpotPieceRef;
+    /** Só quando `kind === 'composed'` (peça do modo "Compor a peça", change 56; preenchido pela 62). */
+    composed?: SpotComposedArt;
   };
   character: {
     kitId: string;

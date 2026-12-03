@@ -123,7 +123,7 @@ describe('SpotService.create', () => {
     process.env = prev;
   });
 
-  it('cria o rascunho: spot + versão 1 (schemaVersion 2, personagem@versão) e evento, sem chamada paga', async () => {
+  it('cria o rascunho: spot + versão 1 (schemaVersion 3, personagem@versão) e evento, sem chamada paga', async () => {
     const { service, saved, commercials } = build();
     await service.create(USER, dto({ opening: 'Olá!' }));
     const spot = saved[0].row;
@@ -140,7 +140,7 @@ describe('SpotService.create', () => {
       version: 1,
       origin: 'create',
       status: 'draft',
-      schemaVersion: 2,
+      schemaVersion: 3,
     });
     expect(version.document.beats).toHaveLength(2);
     expect(version.document.character).toMatchObject({ bibleVersion: 2, voiceId: 'voz' });
@@ -176,6 +176,7 @@ describe('SpotService.create', () => {
       expect(await codeOf(service.create(USER, dto()))).toMatchObject({
         status: 404,
         code: 'BIBLE_NOT_FOUND',
+        message: 'Personagem não encontrado.',
       });
     }
   });

@@ -14,7 +14,7 @@ import {
   SpotPreset,
   SpotTextStyle,
 } from './spot-document';
-import { findPriceInText } from './spot-script-guard';
+import { assertNoPriceInText } from './spot-script-guard';
 import { suggestRegion, validateRegion } from './spot-region';
 import type { McAspectRatio, McSourceArtKind } from '../../domain/mc-types';
 import type { McVoiceDeliveryOverride } from '../../domain/mc-voice-delivery';
@@ -71,14 +71,7 @@ export function freeTextBeat(
 ): SpotBeat | null {
   const value = text?.trim();
   if (!value) return null;
-  const match = findPriceInText(value);
-  if (match) {
-    throw new SpotRuleError(
-      'SPOT_TEXT_HAS_PRICE',
-      'O preço só pode vir do catálogo: tire o valor do texto da abertura/fechamento.',
-      { field, match },
-    );
-  }
+  assertNoPriceInText(field, value);
   return { id: randomUUID(), kind: field, text: value };
 }
 

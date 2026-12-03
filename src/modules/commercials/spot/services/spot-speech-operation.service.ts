@@ -7,6 +7,7 @@ import { ProductsService } from '../../../products/products.service';
 import { mcExpireForQueue } from '../../domain/mc-pipeline.config';
 import { SpotCompiled } from '../domain/spot-compiled';
 import { SpotBeat, SpotDocument } from '../domain/spot-document';
+import { assertOfferEditable } from '../domain/spot-composed-art-locked';
 import { parseOperationParams } from '../domain/spot-operation-params';
 import { editScriptInDocument, updateOfferInDocument } from '../domain/spot-operations';
 import { descriptorFromDocument } from '../domain/spot-piece-regenerate';
@@ -54,6 +55,7 @@ export class SpotSpeechOperationService {
     }
     const params = parseOperationParams('update_offer', quote.params);
     if (params.operation !== 'update_offer') return document;
+    assertOfferEditable(document);
     const { old, next } = await replacementOffer(
       {
         document,

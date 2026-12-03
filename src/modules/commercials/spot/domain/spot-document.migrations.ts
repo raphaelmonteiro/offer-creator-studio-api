@@ -15,9 +15,13 @@ const migrateV1ToV2: SpotDocumentMigration = (doc) => {
   };
 };
 
-/** Registro por versão de ORIGEM: o próximo schema acrescenta `2: (doc) => ...`. */
+/** v2 → v3: o documento ganha `art.kind: 'composed'` e `art.composed`; nenhum campo existente muda, só a versão. */
+const migrateV2ToV3: SpotDocumentMigration = (doc) => ({ ...doc, schemaVersion: 3 });
+
+/** Registro por versão de ORIGEM: o próximo schema acrescenta `3: (doc) => ...`. */
 export const SPOT_DOCUMENT_MIGRATIONS: Readonly<Record<number, SpotDocumentMigration>> = {
   1: migrateV1ToV2,
+  2: migrateV2ToV3,
 };
 
 /**

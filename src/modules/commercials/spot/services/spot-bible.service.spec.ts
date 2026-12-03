@@ -29,10 +29,12 @@ describe('SpotBibleService', () => {
     expect(await codeOf(other.create(USER, KIT))).toMatchObject({
       status: 404,
       code: 'BIBLE_NOT_FOUND',
+      message: 'Personagem não encontrado.',
     });
     expect(await codeOf(other.get(USER, KIT))).toMatchObject({
       status: 404,
       code: 'BIBLE_NOT_FOUND',
+      message: 'Personagem não encontrado.',
     });
   });
 

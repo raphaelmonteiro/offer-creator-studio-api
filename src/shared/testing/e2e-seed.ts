@@ -43,7 +43,7 @@ export interface E2eSeedOptions extends Partial<SeedFileTarget> {
 }
 
 /** Acha pelo e-mail ou cria; um usuário que já existe com outra senha volta a ter a da semente. */
-async function seedUser(dataSource: DataSource, identity: SeedIdentity): Promise<User> {
+export async function seedUser(dataSource: DataSource, identity: SeedIdentity): Promise<User> {
   const users = dataSource.getRepository(User);
   const found = await users.findOneBy({ email: identity.email });
   if (!found) {
@@ -61,7 +61,7 @@ async function seedUser(dataSource: DataSource, identity: SeedIdentity): Promise
   return users.save(found);
 }
 
-async function seedClient(
+export async function seedClient(
   dataSource: DataSource,
   data: { name: string; cnpj: string } & Partial<Client>,
 ): Promise<Client> {

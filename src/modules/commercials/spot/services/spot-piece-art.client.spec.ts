@@ -108,7 +108,11 @@ describe('SpotPieceArtService: logo do cliente (1.6)', () => {
       .assemble('u1', dto({ clientId: C }))
       .catch((e) => e)) as HttpException;
     expect(err.getStatus()).toBe(404);
-    expect(err.getResponse()).toMatchObject({ code: 'CLIENT_NOT_FOUND', details: { clientId: C } });
+    expect(err.getResponse()).toMatchObject({
+      code: 'CLIENT_NOT_FOUND',
+      message: 'Cliente não encontrado.',
+      details: { clientId: C },
+    });
     expect(renderer.render).not.toHaveBeenCalled();
     expect(storage.saveFile).not.toHaveBeenCalled();
     expect(assetRepo.save).not.toHaveBeenCalled();

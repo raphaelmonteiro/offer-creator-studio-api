@@ -124,6 +124,14 @@ describe('CommercialsService.getConfig — formatos habilitados + render do hear
     expect(config.spot).toMatchObject({ offers: { min: 1, max: 6 }, candidatesPerRound: 2 });
   });
 
+  it('modo "Compor a peça": spot.composed só com MC_SPOT_COMPOSED_ENABLED=true; sem ele a chave não existe', async () => {
+    const off = await service.getConfig({ MC_FORMATS: 'spot' });
+    expect(Object.keys(off.spot as object)).not.toContain('composed');
+    const on = await service.getConfig({ MC_FORMATS: 'spot', MC_SPOT_COMPOSED_ENABLED: 'true' });
+    expect(on.spot?.composed).toMatchObject({ defaultFormat: '9:16', cardsMax: 12, spokenMax: 6 });
+    expect(on.formats).toMatchObject({ spot: true });
+  });
+
   it('render = worker.render.formats do heartbeat (sem navegador → offer_carousel indisponível)', async () => {
     settings.getFresh.mockResolvedValue({
       at: '2026-10-12T00:00:00.000Z',

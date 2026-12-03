@@ -1,9 +1,9 @@
-import { ConflictException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { EntityManager } from 'typeorm';
 import { SPOT_DOCUMENT_SCHEMA_VERSION, SpotDocument } from '../domain/spot-document';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion, SpotVersionOrigin } from '../entities/mc-spot-version.entity';
+import { revisionConflict } from './spot-revision-conflict';
 
 export interface SpawnVersionArgs {
   spot: McSpot;
@@ -33,11 +33,7 @@ export async function spawnNextVersion(
     lock: { mode: 'pessimistic_write' },
   });
   if (locked.revision !== args.expectedRevision || locked.currentVersionId !== args.base.id) {
-    throw new ConflictException({
-      code: 'REVISION_CONFLICT',
-      message: 'O vídeo foi alterado em outra aba. Recarregue e tente de novo.',
-      details: { currentRevision: locked.revision },
-    });
+    throw revisionConflict(locked.revision);
   }
   const version = await manager.save(
     manager.create(McSpotVersion, {

@@ -1,7 +1,7 @@
 import { precoPorExtenso } from '../../domain/mc-preco-extenso';
 import { SpotRuleError } from './spot-errors';
 import type { SpotBeat, SpotOfferSnapshot } from './spot-document';
-import { findPriceInText } from './spot-script-guard';
+import { assertNoPriceInText } from './spot-script-guard';
 
 /** Preço do catálogo no formato do documento ("24,90"). */
 const READABLE_PRICE = /^\d{1,6},\d{2}$/;
@@ -62,13 +62,6 @@ export function assertBeatsSpeakable(beats: SpotBeat[]): void {
       }
       continue;
     }
-    const match = findPriceInText(beat.text);
-    if (match) {
-      throw new SpotRuleError(
-        'SPOT_TEXT_HAS_PRICE',
-        'O preço só pode vir do catálogo: tire o valor do texto da abertura/fechamento.',
-        { field: beat.kind, match },
-      );
-    }
+    assertNoPriceInText(beat.kind, beat.text);
   }
 }

@@ -88,14 +88,15 @@ function setup(status: string, revision = 3, doc: unknown = document) {
   const state = { move: jest.fn().mockResolvedValue(true) };
   const commercials = { appendEvent: jest.fn() };
   const views = { load: jest.fn().mockResolvedValue({ ok: true }) };
+  const products = { findOne: jest.fn() };
   const service = new SpotDraftService(
     dataSource as never,
-    { findOne: jest.fn() } as never,
+    products as never,
     state as never,
     commercials as never,
     views as never,
   );
-  return { service, state, manager, affected, commercials, stored };
+  return { service, state, manager, affected, commercials, stored, products };
 }
 
 beforeAll(() => {
@@ -120,6 +121,24 @@ describe('SpotDraftService', () => {
       expect.anything(),
       expect.objectContaining({ kind: 'draft_updated' }),
     );
+  });
+
+  it('spot composto: offers e coverage são 422 SPOT_COMPOSED_ART_LOCKED antes de ler o catálogo, e nada é gravado', async () => {
+    const composed = { ...document, art: { ...document.art, kind: 'composed' } };
+    for (const [patch, field] of [
+      [{ offers: [{ productId: 'p9' }] }, 'offers'],
+      [{ coverage: { regions: [] } }, 'coverage'],
+    ] as const) {
+      const { service, manager, products } = setup('draft', 3, composed);
+      await expect(
+        service.update('u1', 's1', { expectedRevision: 3, ...patch } as never),
+      ).rejects.toMatchObject({
+        status: 422,
+        response: { code: 'SPOT_COMPOSED_ART_LOCKED', details: { field } },
+      });
+      expect(products.findOne).not.toHaveBeenCalled();
+      expect(manager.update).not.toHaveBeenCalled();
+    }
   });
 
   it('compiled: volta a draft (compiled limpo) pela máquina de estados', async () => {
