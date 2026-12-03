@@ -181,6 +181,55 @@ describe('normalizeComposeDescriptor', () => {
     expect(out.speech.opening.text).toBe('Olá!');
   });
 
+  describe('espaços das pontas e vazio que vira null (D-37)', () => {
+    it('a validade do rodapé, o fechamento, o prompt do fundo e a unidade preenchida perdem os espaços das pontas', () => {
+      const out = normalized((d) => {
+        Object.assign(footer(d).elements[2], { text: 'Ofertas válidas de 02/12 a 06/12 ' });
+        d.speech.closing.text = 'Corre pro Bom Preço! ';
+        composeBlock(d, 'background').ai.prompt = ' Raios de sol verdes ';
+        offers(d).cards[0].unit = ' pct ';
+      });
+
+      expect(footer(out).elements[2]).toMatchObject({ text: 'Ofertas válidas de 02/12 a 06/12' });
+      expect(out.speech.closing.text).toBe('Corre pro Bom Preço!');
+      expect(composeBlock(out, 'background').ai.prompt).toBe('Raios de sol verdes');
+      expect(offers(out).cards[0].unit).toBe('pct');
+    });
+
+    const blanks: Mutation = (d) => {
+      Object.assign(offers(d).cards[0], { unit: '', originalPrice: '' });
+      Object.assign(offers(d).cards[1], { badge: '   ', originalPrice: '   ' });
+    };
+    const nulls: Mutation = (d) => {
+      Object.assign(offers(d).cards[0], { unit: null, originalPrice: null });
+      Object.assign(offers(d).cards[1], { badge: null, originalPrice: null });
+    };
+
+    it('unidade "", selo "   " e preço "de" "" e "   " viram null, como se viessem null', () => {
+      const out = normalized(blanks);
+
+      expect(offers(out).cards[0]).toMatchObject({ unit: null, originalPrice: null });
+      expect(offers(out).cards[1]).toMatchObject({ badge: null, originalPrice: null });
+      expect(out).toStrictEqual(normalized(nulls));
+    });
+
+    it('normalizar de novo a saída dos vazios dá o mesmo descritor (o reenvio)', () => {
+      const once = normalized(blanks);
+
+      expect(normalizeComposeDescriptor(asDescriptorDto(once))).toStrictEqual(once);
+    });
+
+    it('o que a gravação não muda: o espaço do meio do nome e as maiúsculas e minúsculas dos textos', () => {
+      const out = normalized((d) => {
+        offers(d).cards[4].name = 'ARROZ Tipo 1  5kg';
+        Object.assign(header(d).elements[1], { text: 'ofertas que cabem no bolso' });
+      });
+
+      expect(offers(out).cards[4].name).toBe('ARROZ Tipo 1  5kg');
+      expect(header(out).elements[1]).toMatchObject({ text: 'ofertas que cabem no bolso' });
+    });
+  });
+
   it('o corte guarda o blockId só na borda de bloco, e a ordem dos blocos não muda', () => {
     const block = normalized(
       (d) =>

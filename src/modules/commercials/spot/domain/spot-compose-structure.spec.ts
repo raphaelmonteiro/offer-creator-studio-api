@@ -192,6 +192,11 @@ describe('assertComposeStructure (400 SPOT_COMPOSE_DOCUMENT_INVALID)', () => {
       'blocks[1].elements[1].text',
     ],
     [
+      'slogan com 59 letras e 2 espaços no fim (61 caracteres: o limite conta os espaços, antes da normalização)',
+      (d) => Object.assign(slogan(d), { text: `${'a'.repeat(59)}  ` }),
+      'blocks[1].elements[1].text',
+    ],
+    [
       'telefone de 21 caracteres',
       (d) => Object.assign(footer(d).elements[1], { text: '1'.repeat(21) }),
       'blocks[3].elements[1].text',
