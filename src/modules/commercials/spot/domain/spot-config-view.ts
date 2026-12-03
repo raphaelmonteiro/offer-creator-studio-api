@@ -56,6 +56,23 @@ export interface SpotConfigView {
   composed?: SpotComposedConfigView;
 }
 
+/** Qualidades e os modos de cada uma (`spot.tiers`): o premium só está disponível com o motor ligado. */
+export function spotTiersView(env: NodeJS.ProcessEnv = process.env): SpotConfigView['tiers'] {
+  const engines = spotEngines(env);
+  return [
+    {
+      id: 'economico',
+      available: true,
+      modes: engines.hedra_c3.fundoPreservado ? ['over_art', 'full_frame'] : ['over_art'],
+    },
+    {
+      id: 'premium',
+      available: engines.omnihuman_v2.enabled,
+      modes: engines.omnihuman_v2.fundoPreservado ? ['over_art', 'full_frame'] : ['over_art'],
+    },
+  ];
+}
+
 /** O bloco `spot.composed` com os limites desta configuração (`spokenMax` é o `MC_SPOT_OFFERS_MAX` de hoje). */
 export function spotComposedConfigView(config: SpotConfig): SpotComposedConfigView {
   return {
@@ -83,25 +100,13 @@ export function spotConfigView(
 ): SpotConfigView | null {
   if (!isSpotFormatEnabled(env)) return null;
   const config = parseSpotConfig(env);
-  const engines = spotEngines(env);
   const view: SpotConfigView = {
     durationS: { min: config.audioMinS, max: config.audioMaxS },
     offers: { min: 1, max: config.offersMax },
     presets: SPOT_PRESETS,
     maxGenerateAnother: SPOT_GENERATE_ANOTHER_MAX,
     candidatesPerRound: SPOT_CANDIDATES_PER_ROUND,
-    tiers: [
-      {
-        id: 'economico',
-        available: true,
-        modes: engines.hedra_c3.fundoPreservado ? ['over_art', 'full_frame'] : ['over_art'],
-      },
-      {
-        id: 'premium',
-        available: engines.omnihuman_v2.enabled,
-        modes: engines.omnihuman_v2.fundoPreservado ? ['over_art', 'full_frame'] : ['over_art'],
-      },
-    ],
+    tiers: spotTiersView(env),
     regionLimits: { ...SPOT_REGION_LIMITS },
     prepareEstimateCredits: 1,
     generatedArt: {

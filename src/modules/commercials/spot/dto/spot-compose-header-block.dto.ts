@@ -7,6 +7,7 @@ import { SpotComposeBandDto } from './spot-compose-paint.dto';
 
 /** Topo: faixa, o interruptor "usar o slogan na sugestão da abertura" e os elementos (logo, slogan, textos). */
 export class SpotComposeHeaderBlockDto extends SpotComposeBlockBaseDto {
+  declare type: 'header';
   @IsObject() @ValidateNested() @Type(() => SpotComposeBandDto) band: SpotComposeBandDto;
   @IsBoolean() sloganInOpening: boolean;
   @IsArray()

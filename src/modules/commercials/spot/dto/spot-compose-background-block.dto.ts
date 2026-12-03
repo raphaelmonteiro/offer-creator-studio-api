@@ -25,6 +25,7 @@ export class SpotComposeBackgroundAiDto {
 
 /** Fundo: a peça inteira, no menor `z`, sempre visível (as três últimas são checagem de estrutura, 400). */
 export class SpotComposeBackgroundBlockDto extends SpotComposeBlockBaseDto {
+  declare type: 'background';
   @IsObject() @ValidateNested() @Type(() => SpotComposeFillDto) fill: SpotComposeFillDto;
   @IsObject()
   @ValidateNested()

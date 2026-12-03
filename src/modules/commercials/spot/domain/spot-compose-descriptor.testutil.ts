@@ -50,7 +50,7 @@ function card(
   };
 }
 
-function textElement(fields: {
+export function composeTextElement(fields: {
   id: string;
   kind: Exclude<SpotComposeElement['kind'], 'logo'>;
   rect: SpotComposeCard['rect'];
@@ -129,7 +129,7 @@ function headerBlock(): SpotComposeHeaderBlock {
     sloganInOpening: true,
     elements: [
       { id: COMPOSE_IDS.logo, kind: 'logo', rect: RECT(0.05, 0.03, 0.35, 0.07), visible: true },
-      textElement({
+      composeTextElement({
         id: COMPOSE_IDS.slogan,
         kind: 'slogan',
         rect: RECT(0.45, 0.04, 0.5, 0.05),
@@ -152,14 +152,14 @@ function footerBlock(): SpotComposeFooterBlock {
     band: { kind: 'solid', color: '#FFD60A', corners: 'square' },
     addressValidityInClosing: true,
     elements: [
-      textElement({
+      composeTextElement({
         ...dark,
         id: COMPOSE_IDS.address,
         kind: 'address',
         rect: RECT(0.26, 0.84, 0.6, 0.03),
         text: 'Rua das Flores, 120 · Centro',
       }),
-      textElement({
+      composeTextElement({
         ...dark,
         id: COMPOSE_IDS.phone,
         kind: 'phone',
@@ -167,7 +167,7 @@ function footerBlock(): SpotComposeFooterBlock {
         text: '(DD) 0000-0000',
         visible: false,
       }),
-      textElement({
+      composeTextElement({
         ...dark,
         id: COMPOSE_IDS.validity,
         kind: 'validity',

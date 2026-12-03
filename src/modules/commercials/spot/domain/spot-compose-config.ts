@@ -1,0 +1,36 @@
+import { isSpotFormatEnabled } from '../../domain/mc-pipeline.config';
+import { SPOT_PRESETS } from './spot-document';
+import { parseSpotConfig } from './spot-engine-config';
+import {
+  SpotComposedConfigView,
+  SpotConfigView,
+  spotComposedConfigView,
+  spotTiersView,
+} from './spot-config-view';
+
+/**
+ * Configuração que as regras do modo "Compor a peça" leem: os limites do `spot.composed` mais o que as pendências e a
+ * estimativa do vídeo pedem (duração da fala, teto de US$ por qualidade, qualidades e gestos). O US$ fica só aqui, no
+ * servidor: a resposta de `GET config` não o traz (D-23).
+ */
+export interface SpotComposedConfig extends SpotComposedConfigView {
+  durationS: { min: number; max: number };
+  tierCeilingUsd: { economico: number; premium: number };
+  tiers: SpotConfigView['tiers'];
+  presets: readonly string[];
+}
+
+/** Monta a configuração do modo a partir do ambiente; `null` quando o token `spot` não está em `MC_FORMATS`. */
+export function spotComposedConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): SpotComposedConfig | null {
+  if (!isSpotFormatEnabled(env)) return null;
+  const config = parseSpotConfig(env);
+  return {
+    ...spotComposedConfigView(config),
+    durationS: { min: config.audioMinS, max: config.audioMaxS },
+    tierCeilingUsd: config.tierCeilingUsd,
+    tiers: spotTiersView(env),
+    presets: SPOT_PRESETS,
+  };
+}

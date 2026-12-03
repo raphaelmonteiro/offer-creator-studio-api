@@ -40,6 +40,7 @@ export class SpotComposeOffersStyleDto {
 
 /** Ofertas: até 50 cards na forma; passar de `cardsMax` é pendência, não erro (D-29). */
 export class SpotComposeOffersBlockDto extends SpotComposeBlockBaseDto {
+  declare type: 'offers';
   @IsObject() @ValidateNested() @Type(() => SpotComposePanelDto) panel: SpotComposePanelDto;
   @IsObject()
   @ValidateNested()

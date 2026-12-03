@@ -38,6 +38,7 @@ export class SpotComposeCutDto {
 
 /** Personagem: kit, versão da ficha fixada (aprovada ou substituída, a regra é do salvamento), enquadramento e corte. */
 export class SpotComposeCharacterBlockDto extends SpotComposeBlockBaseDto {
+  declare type: 'character';
   @IsUUID() kitId: string;
   @IsInt() @Min(1) bibleVersion: number;
   @IsIn(SPOT_COMPOSE_FRAMINGS) framing: SpotComposeFraming;

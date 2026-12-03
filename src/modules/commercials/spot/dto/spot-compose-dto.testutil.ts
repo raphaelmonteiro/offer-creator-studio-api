@@ -1,4 +1,6 @@
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { SpotComposeDescriptorDto } from './spot-compose-descriptor.dto';
 
 type DtoClass = new () => object;
 
@@ -36,4 +38,9 @@ export async function pipeErrors(Dto: DtoClass, body: unknown): Promise<string[]
 /** Uma cópia profunda do corpo, para o teste mudar um campo sem alterar o descritor de teste. */
 export function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/** O descritor de teste como o pipe o entrega às regras: instâncias dos DTOs (o discriminante escolhe a classe do bloco). */
+export function asDescriptorDto(descriptor: object): SpotComposeDescriptorDto {
+  return plainToInstance(SpotComposeDescriptorDto, clone(descriptor));
 }

@@ -7,6 +7,7 @@ import { SpotComposeBandDto } from './spot-compose-paint.dto';
 
 /** Rodapé: faixa, o interruptor "usar endereço e validade na sugestão do fechamento" e os elementos. */
 export class SpotComposeFooterBlockDto extends SpotComposeBlockBaseDto {
+  declare type: 'footer';
   @IsObject() @ValidateNested() @Type(() => SpotComposeBandDto) band: SpotComposeBandDto;
   @IsBoolean() addressValidityInClosing: boolean;
   @IsArray()
