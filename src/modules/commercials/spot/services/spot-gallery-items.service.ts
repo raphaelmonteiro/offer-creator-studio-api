@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, In } from 'typeorm';
-import { GalleryImage } from '../../../gallery/entities/gallery-image.entity';
+import { DataSource } from 'typeorm';
+import { galleryImageUrls } from './spot-gallery-urls';
 import { assertOfferCount } from '../domain/spot-document.builder';
 import { SPOT_PIECE_MAX_ITEMS } from '../domain/spot-piece-layout';
 import {
@@ -31,8 +31,7 @@ export class SpotGalleryItemsService {
   ): Promise<SpotPieceItem[]> {
     const typed = normalizeTypedItems(items, indexes);
     const ids = [...new Set(typed.map((item) => item.galleryImageId))];
-    const rows = await this.dataSource.getRepository(GalleryImage).findBy({ id: In(ids) });
-    const urls = new Map(rows.map((row) => [row.id, row.url]));
+    const urls = await galleryImageUrls(this.dataSource, ids);
     return typed.map((item, position) => {
       const itemIndex = indexes[position];
       const imageUrl = urls.get(item.galleryImageId);

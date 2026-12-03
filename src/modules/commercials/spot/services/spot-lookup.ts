@@ -1,5 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { McCharacterKit } from '../../entities/mc-character-kit.entity';
+import { SpotRuleError } from '../domain/spot-errors';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { SpotDocument } from '../domain/spot-document';
@@ -48,4 +50,23 @@ export async function initialRegionOf(
     .getRepository(McSpotVersion)
     .findOneBy({ spotId: base.spotId, version: 1 });
   return first ? (first.document as unknown as SpotDocument).region : baseRegion;
+}
+
+/** Kit do usuário; de outro usuário ou inexistente responde igual (`null`, sem revelar existência). */
+export async function findOwnedKit(
+  dataSource: DataSource,
+  userId: string,
+  kitId: string,
+): Promise<McCharacterKit | null> {
+  const kit = await dataSource.getRepository(McCharacterKit).findOneBy({ id: kitId });
+  return kit && kit.userId === userId ? kit : null;
+}
+
+/** A ficha do personagem que o vídeo usaria não está pronta (422 `BIBLE_NOT_APPROVED`), com o `kitId` em `details`. */
+export function bibleNotApproved(kitId: string): SpotRuleError {
+  return new SpotRuleError(
+    'BIBLE_NOT_APPROVED',
+    'Aprove a Bíblia do personagem antes de criar um vídeo com ele.',
+    { kitId },
+  );
 }
