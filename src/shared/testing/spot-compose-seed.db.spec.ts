@@ -77,6 +77,17 @@ describeIfE2eDb('Semente do Compor a peça (banco chroma_x_e2e)', () => {
       user: applied.user.id,
     });
     expect(idsOf(second)).toEqual(idsOf(first));
+    expect(second.ids).toEqual(first.ids);
+    expect(
+      [
+        second.ids.kitIds,
+        second.ids.bibleVersionIds,
+        second.ids.assetIds,
+        second.ids.mascotIds,
+        second.ids.photoIds,
+        second.ids.clientIds,
+      ].map((list) => list.length),
+    ).toEqual([3, 3, 6, 3, 12, 2]);
     expect(await rowsOf(dataSource, second)).toEqual({
       kits: 3,
       bibles: 3,

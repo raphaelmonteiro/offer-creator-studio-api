@@ -27,6 +27,8 @@ export interface SpotComposeSeed {
   kits: SeededSpotKit[];
   photos: SeededSpotPhoto[];
   clients: SeededSpotClient[];
+  /** Os ids de tudo que a semente criou, para quem for limpar por id (L-33). */
+  ids: SpotComposeSeedIds;
   /** Apaga só o que esta semente devolveu, por id, com os arquivos. */
   cleanup(): Promise<void>;
 }
@@ -78,6 +80,7 @@ export async function applySpotComposeSeed(
     kits,
     photos,
     clients,
+    ids,
     cleanup: () => cleanupSpotComposeSeed(dataSource, target, ids),
   };
 }

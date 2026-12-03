@@ -26,6 +26,7 @@ async function run(): Promise<void> {
     console.log(
       `Fotos: ${seed.photos.length}; Clientes: ${seed.clients.map((c) => c.name).join('; ')}`,
     );
+    console.log(JSON.stringify(seed.ids)); // a última linha: os ids para a limpeza por id (L-33)
   } finally {
     await dataSource.destroy();
   }
