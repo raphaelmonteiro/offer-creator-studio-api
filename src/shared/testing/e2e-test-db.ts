@@ -3,6 +3,8 @@ import { FlyerBuilderV2Document } from '../../modules/flyer-builder-v2/entities/
 import { Client } from '../../modules/clients/entities/client.entity';
 import { ClientContact } from '../../modules/clients/entities/client-contact.entity';
 import { ClientStore } from '../../modules/clients/entities/client-store.entity';
+import { Mascot } from '../../modules/mascots/entities/mascot.entity';
+import { AnimationAsset } from '../media-assets/animation-asset.entity';
 import { McCharacterKit } from '../../modules/commercials/entities/mc-character-kit.entity';
 import { McCharacterBibleVersion } from '../../modules/commercials/spot/entities/mc-character-bible-version.entity';
 import { McSpot } from '../../modules/commercials/spot/entities/mc-spot.entity';
@@ -106,6 +108,8 @@ export const E2E_TEST_ENTITIES = [
   GalleryImage,
   GalleryFolder,
   McCharacterKit,
+  Mascot,
+  AnimationAsset,
   McCharacterBibleVersion,
   McSpot,
   McSpotVersion,
