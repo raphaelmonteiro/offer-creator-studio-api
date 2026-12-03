@@ -8,7 +8,8 @@ import {
 import { McSpotComposeDraft } from '../entities/mc-spot-compose-draft.entity';
 import { composeConfigFixture } from '../domain/spot-compose-rules.testutil';
 import type { CreateSpotComposeDraftDto } from '../dto/spot-compose-draft.dto';
-import { asDescriptorDto } from '../dto/spot-compose-dto.testutil';
+import { ValidateSpotComposeDto } from '../dto/spot-compose-draft.dto';
+import { asDescriptorDto, pipeErrors } from '../dto/spot-compose-dto.testutil';
 import {
   composeWorld,
   createBody,
@@ -47,11 +48,24 @@ describe('SpotComposeDraftService.create', () => {
       format: '9:16',
       arrangement: 'blank',
       clientId: null,
-      speech: { opening: { text: '' }, closing: { text: '' } },
+      speech: {
+        opening: { text: '', source: 'suggested' },
+        closing: { text: '', source: 'suggested' },
+      },
       blocks: [
-        { type: 'background', fill: { kind: 'solid', color: '#FFFFFF' }, z: 0, visible: true },
+        {
+          type: 'background',
+          fill: { kind: 'solid', color: '#FFFFFF' },
+          ai: { prompt: '', generatedIds: [] },
+          z: 0,
+          visible: true,
+        },
       ],
     });
+    // A 57 copia esta peça: o descritor devolvido tem de passar pela forma do DTO, ou o primeiro POST dela daria 400.
+    expect(await pipeErrors(ValidateSpotComposeDto, { document: state.draft.document })).toEqual(
+      [],
+    );
     expect(state.draft.document.blocks).toHaveLength(1);
     expect(codes(state)).toEqual([
       'SPOT_COMPOSE_CHARACTER_MISSING',
