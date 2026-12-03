@@ -1,0 +1,41 @@
+import { characterGoneIssue, clientGoneIssue, imageGoneIssue } from './spot-compose-issues-refs';
+import { cardsLimitIssue, spokenLimitIssue } from './spot-compose-issues-limits';
+import {
+  characterHiddenIssue,
+  characterMissingIssue,
+  offersHiddenIssue,
+  spokenOfferMissingIssue,
+} from './spot-compose-issues-presence';
+import { presetUnavailableIssue, tierUnavailableIssue } from './spot-compose-issues-setup';
+import type {
+  SpotComposeIssue,
+  SpotComposeIssueInput,
+  SpotComposeIssueRule,
+} from './spot-compose-issue';
+
+/**
+ * Regras de pendência (ponto de extensão D-24): o que ainda falta para criar o vídeo, sem impedir de guardar o rascunho.
+ * A ordem da lista é a ordem das pendências na resposta; as changes 58 a 61 acrescentam as delas aqui.
+ */
+export const SPOT_COMPOSE_ISSUE_RULES: readonly SpotComposeIssueRule[] = [
+  characterMissingIssue,
+  spokenOfferMissingIssue,
+  characterHiddenIssue,
+  offersHiddenIssue,
+  imageGoneIssue,
+  clientGoneIssue,
+  characterGoneIssue,
+  tierUnavailableIssue,
+  presetUnavailableIssue,
+  cardsLimitIssue,
+  spokenLimitIssue,
+];
+
+/** As pendências do rascunho e se o vídeo pode ser criado (nenhuma pendência bloqueia). Pura. */
+export function composeIssuesOf(input: SpotComposeIssueInput): {
+  issues: SpotComposeIssue[];
+  canCreate: boolean;
+} {
+  const issues = SPOT_COMPOSE_ISSUE_RULES.flatMap((rule) => rule(input));
+  return { issues, canCreate: !issues.some((issue) => issue.blocksCreate) };
+}
