@@ -61,3 +61,17 @@ export const SPOT_COMPOSE_TEXT_MAX = {
 
 /** Textos livres por bloco (topo e rodapé). */
 export const SPOT_COMPOSE_FREE_TEXTS_MAX = 3;
+
+/** Limites de forma do descritor (400), antes de qualquer regra: o 13º card e a 7ª oferta falada não entram aqui (D-29). */
+export const SPOT_COMPOSE_SHAPE_MAX = {
+  blocks: 5,
+  elementsPerBlock: 6,
+  cards: 50,
+  generatedIds: 50,
+} as const;
+
+/** Cor `#RRGGBB` (400 quando fora do padrão); a normalização põe em maiúsculas. */
+export const SPOT_COMPOSE_HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/;
+
+/** Tolerância do "dentro do quadro" (D-17: `SPOT_COMPOSE_OUT_OF_FRAME`). */
+export const SPOT_COMPOSE_FRAME_TOLERANCE = 0.001;

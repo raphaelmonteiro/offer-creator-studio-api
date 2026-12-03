@@ -22,6 +22,7 @@ import { MC_SOURCE_ART_KINDS, McSourceArtKind } from '../../domain/mc-types';
 import {
   SPOT_COVERAGE_KINDS,
   SPOT_PRESETS,
+  SPOT_TIERS,
   SpotCoverageKind,
   SpotPreset,
 } from '../domain/spot-document';
@@ -136,7 +137,7 @@ export class CreateSpotDto {
 
   @ApiProperty() @IsUUID() kitId: string;
   @IsOptional() @IsInt() @Min(1) bibleVersion?: number;
-  @IsOptional() @IsIn(['economico', 'premium']) tier?: 'economico' | 'premium';
+  @IsOptional() @IsIn(SPOT_TIERS) tier?: 'economico' | 'premium';
   @IsOptional() @IsIn(['over_art', 'full_frame']) mode?: 'over_art' | 'full_frame';
   @IsOptional() @IsIn(['art_as_is', 'composite']) contextSource?: 'art_as_is' | 'composite';
   @IsOptional() @ValidateNested() @Type(() => SpotBoxDto) region?: SpotBoxDto;

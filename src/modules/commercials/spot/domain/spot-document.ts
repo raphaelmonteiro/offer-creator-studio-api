@@ -6,6 +6,9 @@ import { offerSpokenText } from './spot-beats';
 /** Versão atual do documento do spot (`mc_spot_versions.schemaVersion`). Migração: `spot-document.migrations.ts`. */
 export const SPOT_DOCUMENT_SCHEMA_VERSION = 2;
 
+/** Qualidades do vídeo (o tipo é `SpotTier`, de `entities/mc-spot.entity.ts`). */
+export const SPOT_TIERS = ['economico', 'premium'] as const;
+
 export const SPOT_PRESETS = ['apresenta', 'aponta', 'comemora'] as const;
 export type SpotPreset = (typeof SPOT_PRESETS)[number];
 

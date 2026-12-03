@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsInt, IsString, Length, Max, Min } from 'class-validator';
 import { FLYER_PRO_LIMITS } from '../domain/flyer-pro.limits';
-import { ValidateIfDefined } from './validate-if-defined.decorator';
+import { ValidateIfDefined } from '../../../common/decorators/validate-if-defined.decorator';
 
 const LIMITS = FLYER_PRO_LIMITS;
 

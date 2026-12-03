@@ -17,7 +17,7 @@ import { FlyerProImportDto } from './flyer-pro-import.dto';
 import { FlyerProItemsPatchDto } from './flyer-pro-items-patch.dto';
 import { FlyerProSetupPatchDto } from './flyer-pro-setup-patch.dto';
 import { FlyerProSlicesPatchDto } from './flyer-pro-slices-patch.dto';
-import { ValidateIfDefined } from './validate-if-defined.decorator';
+import { ValidateIfDefined } from '../../../common/decorators/validate-if-defined.decorator';
 
 /**
  * N4: só a forma (400). Os quatro primeiros campos são obrigatórios, mas o pipe global pula o corpo `{}`: o serviço os
