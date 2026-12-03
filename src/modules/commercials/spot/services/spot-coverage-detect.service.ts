@@ -80,7 +80,8 @@ export class SpotCoverageDetectService {
       // peça montada: a cobertura nasce do layout, sem visão e sem custo (design 8)
       return { regions: [], model: '', error: 'ART_GENERATED' };
     }
-    if (document.art.kind !== 'upload') {
+    // arte do Chroma e peça composta: a cobertura nasce do layout, sem visão (D-10 da change 56 para a composta)
+    if (document.art.kind === 'chroma' || document.art.kind === 'composed') {
       return { regions: [], model, error: 'A cobertura desta arte já vem do layout.' };
     }
     if (isSpotVisionMock()) {

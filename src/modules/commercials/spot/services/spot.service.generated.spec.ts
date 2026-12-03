@@ -85,7 +85,7 @@ describe('SpotService.create — peça montada', () => {
     const { service, saved, gallery, products } = build();
     await service.create(USER, body());
     const version = saved[1] as { schemaVersion: number; document: Record<string, any> };
-    expect(version.schemaVersion).toBe(2);
+    expect(version.schemaVersion).toBe(3);
     const doc = version.document;
     expect(doc.art).toMatchObject({
       kind: 'generated',

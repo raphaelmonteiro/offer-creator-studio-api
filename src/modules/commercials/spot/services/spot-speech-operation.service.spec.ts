@@ -118,6 +118,18 @@ describe('SpotSpeechOperationService', () => {
     expect(providers.resolve).toHaveBeenCalledTimes(1);
   });
 
+  it('update_offer no spot composto: 422 SPOT_COMPOSED_ART_LOCKED, sem catálogo, sem versão e sem job', async () => {
+    const { service, ctx, saved, queue, products } = setup();
+    const base = spotDocFixture();
+    const composed = spotDocFixture({ art: { ...base.art, kind: 'composed' } });
+    expect(
+      await fail(service.confirm(ctx('update_offer', { offerBeatId: OFFER_ID }, composed))),
+    ).toMatchObject({ code: 'SPOT_COMPOSED_ART_LOCKED', details: { field: 'offers' } });
+    expect(products.findOne).not.toHaveBeenCalled();
+    expect(saved).toHaveLength(0);
+    expect(queue.publish).not.toHaveBeenCalled();
+  });
+
   it('edit_script: troca só o texto pedido e cobra a cotação; texto com preço é recusado antes de criar nada', async () => {
     const ok = setup();
     await ok.service.confirm(ctx0(ok, 'edit_script', { opening: 'Boas ofertas hoje!' }));

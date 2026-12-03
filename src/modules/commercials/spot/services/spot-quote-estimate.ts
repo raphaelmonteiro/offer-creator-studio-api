@@ -22,6 +22,7 @@ import {
 import { isRegionScaleCompatible } from '../domain/spot-region';
 import { assertRegionFree, assertWindowCoversInitial } from '../domain/spot-region-guard';
 import { freeTextBeat } from '../domain/spot-document.builder';
+import { assertOfferEditable } from '../domain/spot-composed-art-locked';
 import { updateOfferInDocument } from '../domain/spot-operations';
 
 /** Catálogo (injetado para o teste não precisar de banco): produto por id ou erro 422 já traduzido. */
@@ -205,6 +206,7 @@ export async function estimateOperation(ctx: EstimateContext): Promise<QuoteEsti
   let audioMs = compiled.totalMs;
   let speechChars = 0;
   if (params.operation === 'update_offer') {
+    assertOfferEditable(document);
     const { old, next } = await replacementOffer(ctx, params);
     // recusa já na cotação (422) quando não há região da oferta para redesenhar
     if (document.art.kind !== 'generated') {

@@ -63,9 +63,12 @@ function hashableDocument(document: SpotDocument): Record<string, unknown> {
   // do roteiro: fora do hash, o `prepare` repetido segue idempotente depois da detecção.
   const coverage = { ...document.coverage };
   delete coverage.characterBox;
-  const plain = { ...document, coverage } as unknown as Record<string, unknown>;
+  // a migração v2 → v3 só troca a versão: os documentos que já existiam seguem com o hash de quando foram compilados
+  const schemaVersion =
+    document.art.kind === 'composed' ? document.schemaVersion : Math.min(document.schemaVersion, 2);
+  const plain = { ...document, schemaVersion, coverage } as unknown as Record<string, unknown>;
   const legacy =
-    document.art.kind !== 'generated' &&
+    (document.art.kind === 'upload' || document.art.kind === 'chroma') &&
     document.beats.every((b) => b.kind !== 'offer' || b.source === 'catalog');
   if (!legacy) return plain;
   return {

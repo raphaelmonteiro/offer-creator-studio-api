@@ -60,7 +60,7 @@ function input(count = 3): BuildSpotDocumentInput {
 describe('buildSpotDocument — peça montada', () => {
   it('art.kind generated com o descritor, cobertura layout confirmada e janela do layout', () => {
     const doc = buildSpotDocument(input(3));
-    expect(doc.schemaVersion).toBe(2);
+    expect(doc.schemaVersion).toBe(3);
     expect(doc.art.kind).toBe('generated');
     expect(doc.art.sourceArt).toBeNull();
     expect(doc.art.piece).toEqual({
