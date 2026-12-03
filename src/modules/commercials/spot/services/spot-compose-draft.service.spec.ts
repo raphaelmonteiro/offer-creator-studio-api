@@ -195,6 +195,10 @@ describe('SpotComposeDraftService.create', () => {
       [404, 'CLIENT_NOT_FOUND'],
       [404, 'BIBLE_NOT_FOUND'],
     ]);
+    expect(failures.slice(1).map((failure) => failure.body.message)).toEqual([
+      'Cliente não encontrado.',
+      'Personagem não encontrado.',
+    ]);
     expect(failures[0].body.details).toMatchObject({ elementId: COMPOSE_IDS.card(1) });
     expect(failures[1].body.details).toMatchObject({ clientId: COMPOSE_IDS.client });
     expect(failures[2].body.details).toMatchObject({ kitId: COMPOSE_IDS.kit });
@@ -212,7 +216,7 @@ describe('SpotComposeDraftService.create', () => {
       await httpFailure(other.service.create(USER, asDto(createBody()), other.config)),
     ).toMatchObject({
       status: 404,
-      body: { code: 'BIBLE_NOT_FOUND' },
+      body: { code: 'BIBLE_NOT_FOUND', message: 'Personagem não encontrado.' },
     });
     const accepted = await superseded.service.create(USER, asDto(createBody()), superseded.config);
     expect(accepted.state.issues).toEqual([]);

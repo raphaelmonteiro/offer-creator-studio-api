@@ -14,7 +14,12 @@ import { SPOT_STATUSES } from '../domain/spot-state-machine';
 import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 import { McSpot, SpotMode, SpotTier } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
-import { bibleNotApproved, findOwnedKit, findOwnedSpot } from './spot-lookup';
+import {
+  BIBLE_NOT_FOUND_ERROR,
+  bibleNotApproved,
+  findOwnedKit,
+  findOwnedSpot,
+} from './spot-lookup';
 import { spotDocumentInput } from './spot-create-input';
 import { SpotCreateSourceService } from './spot-create-source.service';
 import { SpotViewService } from './spot-view.service';
@@ -50,7 +55,7 @@ export class SpotService {
     await this.commercials.assertRenderAvailable('spot');
     if (dto.offers) assertOfferCount(dto.offers.length, parseSpotConfig().offersMax);
     const kit = await findOwnedKit(this.dataSource, userId, dto.kitId);
-    if (!kit) throw notFound('BIBLE_NOT_FOUND', 'Personagem não encontrado.');
+    if (!kit) throw new NotFoundException({ ...BIBLE_NOT_FOUND_ERROR });
     const bible = await this.approvedBible(kit.id, dto.bibleVersion);
     const origin = kit.source === 'logo' ? 'logo' : 'mascot';
     const tier = dto.tier ?? 'economico';

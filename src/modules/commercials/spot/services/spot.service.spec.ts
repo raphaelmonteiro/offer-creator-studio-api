@@ -176,6 +176,7 @@ describe('SpotService.create', () => {
       expect(await codeOf(service.create(USER, dto()))).toMatchObject({
         status: 404,
         code: 'BIBLE_NOT_FOUND',
+        message: 'Personagem não encontrado.',
       });
     }
   });

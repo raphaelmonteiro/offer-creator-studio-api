@@ -52,6 +52,12 @@ export async function initialRegionOf(
   return first ? (first.document as unknown as SpotDocument).region : baseRegion;
 }
 
+/** Código e texto do 404 de kit ou ficha de personagem inexistente (ou de outro usuário): o mesmo em todos os fluxos do spot. */
+export const BIBLE_NOT_FOUND_ERROR = {
+  code: 'BIBLE_NOT_FOUND',
+  message: 'Personagem não encontrado.',
+} as const;
+
 /** Kit do usuário; de outro usuário ou inexistente responde igual (`null`, sem revelar existência). */
 export async function findOwnedKit(
   dataSource: DataSource,

@@ -4,6 +4,7 @@ import type { SpotComposeDescriptor } from '../domain/spot-compose-descriptor';
 import type { SpotComposeMissingRef } from '../domain/spot-compose-missing-ref';
 import type { SpotComposeRuleContext } from '../domain/spot-compose-rule-context';
 import type { SpotComposeReferenceCheck } from './spot-compose-tokens';
+import { CLIENT_NOT_FOUND_ERROR } from './spot-piece-client';
 
 /**
  * O cliente da peça existe: com `clientId` e `loaded.client` nulo, falta o cliente (a consulta é do carregador, não
@@ -25,7 +26,7 @@ export class SpotComposeClientRefCheck implements SpotComposeReferenceCheck {
         id: clientId,
         blockId: header?.id ?? null,
         elementId: logo?.id ?? null,
-        notFound: { code: 'CLIENT_NOT_FOUND', message: 'Cliente não encontrado.' },
+        notFound: CLIENT_NOT_FOUND_ERROR,
       },
     ];
   }

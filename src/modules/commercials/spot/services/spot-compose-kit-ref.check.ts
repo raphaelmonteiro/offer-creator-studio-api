@@ -6,7 +6,7 @@ import type { SpotComposeDescriptor } from '../domain/spot-compose-descriptor';
 import type { SpotComposeMissingRef } from '../domain/spot-compose-missing-ref';
 import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 import type { SpotComposeReferenceCheck } from './spot-compose-tokens';
-import { bibleNotApproved, findOwnedKit } from './spot-lookup';
+import { BIBLE_NOT_FOUND_ERROR, bibleNotApproved, findOwnedKit } from './spot-lookup';
 
 /**
  * O kit do personagem é do usuário e a versão da ficha fixada existe. `approved` e `superseded` servem; só `draft` é
@@ -36,7 +36,7 @@ export class SpotComposeKitRefCheck implements SpotComposeReferenceCheck {
         id: character.kitId,
         blockId: character.id,
         elementId: null,
-        notFound: { code: 'BIBLE_NOT_FOUND', message: 'Personagem não encontrado.' },
+        notFound: BIBLE_NOT_FOUND_ERROR,
       },
     ];
   }

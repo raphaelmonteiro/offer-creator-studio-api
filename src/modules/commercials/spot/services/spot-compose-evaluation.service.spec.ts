@@ -163,7 +163,10 @@ describe('pontos de extensão do modo "Compor a peça" (D-24, D-31)', () => {
     gone.clients.clear();
     const failure = await httpFailure(gone.service.create(USER, asDto(createBody()), gone.config));
 
-    expect(failure).toMatchObject({ status: 404, body: { code: 'CLIENT_NOT_FOUND' } });
+    expect(failure).toMatchObject({
+      status: 404,
+      body: { code: 'CLIENT_NOT_FOUND', message: 'Cliente não encontrado.' },
+    });
     expect(gone.queries.client).toBe(1);
   });
 });
