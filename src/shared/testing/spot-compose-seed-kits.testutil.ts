@@ -103,67 +103,102 @@ async function findOrCreateMascot(
   );
 }
 
+/** O que a ficha do kit e a linha do kit repetem (`canonicalDesc` e `sheet.canonical`). */
+const canonicalOf = (spec: KitSpec) => ({
+  traits: spec.traits,
+  colors: spec.colors,
+  style: spec.style,
+  doNots: [],
+});
+
+/** A ficha (identidade) e a vista mestre do kit: as duas linhas de `animation_assets`. */
+async function insertKitAssets(
+  manager: EntityManager,
+  mascot: Mascot,
+  ctx: KitContext,
+): Promise<[string, string]> {
+  const { userId, files } = ctx;
+  const ficha = await insertAsset(manager, {
+    userId,
+    kind: 'kit_reference',
+    name: `${mascot.name} ficha`,
+    fileUrl: files.ficha,
+  });
+  const masterView = await insertAsset(manager, {
+    userId,
+    kind: 'kit_candidate',
+    name: `${mascot.name} vista mestre`,
+    fileUrl: files.masterView,
+  });
+  return [ficha, masterView];
+}
+
+/** A linha do kit aprovado, com a ficha como identidade e como única referência. */
+async function insertKit(
+  manager: EntityManager,
+  spec: KitSpec,
+  mascot: Mascot,
+  parts: { userId: string; fichaId: string },
+): Promise<McCharacterKit> {
+  const kits = manager.getRepository(McCharacterKit);
+  return kits.save(
+    kits.create({
+      userId: parts.userId,
+      mascotId: mascot.id,
+      style: spec.style,
+      identityAssetId: parts.fichaId,
+      referenceAssetIds: [parts.fichaId],
+      status: McKitStatus.APPROVED,
+      canonicalDesc: JSON.stringify(canonicalOf(spec)),
+      voiceId: `seed-voice-${spec.art}`,
+      approvedAt: new Date(),
+    }),
+  );
+}
+
+/** A versão 1 da ficha do kit, aprovada na mesma hora que o kit, com a vista mestre. */
+async function insertBibleVersion(
+  manager: EntityManager,
+  spec: KitSpec,
+  kit: McCharacterKit,
+  masterViewAssetId: string,
+): Promise<McCharacterBibleVersion> {
+  const bibles = manager.getRepository(McCharacterBibleVersion);
+  return bibles.save(
+    bibles.create({
+      userId: kit.userId,
+      kitId: kit.id,
+      version: 1,
+      status: 'approved',
+      sheet: {
+        canonical: canonicalOf(spec),
+        wardrobe: [{ en: spec.traits[1] }],
+        proportions: null,
+        subject: spec.subject,
+      },
+      voiceId: kit.voiceId,
+      masterViewAssetId,
+      approvedAt: kit.approvedAt,
+    }),
+  );
+}
+
 async function createKit(
   manager: EntityManager,
   spec: KitSpec,
   mascot: Mascot,
   ctx: KitContext,
 ): Promise<SeededSpotKit> {
-  const { userId, files } = ctx;
-  const label = mascot.name;
-  const ficha = await insertAsset(manager, {
-    userId,
-    kind: 'kit_reference',
-    name: `${label} ficha`,
-    fileUrl: files.ficha,
-  });
-  const masterView = await insertAsset(manager, {
-    userId,
-    kind: 'kit_candidate',
-    name: `${label} vista mestre`,
-    fileUrl: files.masterView,
-  });
-  const canonical = { traits: spec.traits, colors: spec.colors, style: spec.style, doNots: [] };
-  const approvedAt = new Date();
-  const kits = manager.getRepository(McCharacterKit);
-  const kit = await kits.save(
-    kits.create({
-      userId,
-      mascotId: mascot.id,
-      style: spec.style,
-      identityAssetId: ficha,
-      referenceAssetIds: [ficha],
-      status: McKitStatus.APPROVED,
-      canonicalDesc: JSON.stringify(canonical),
-      voiceId: `seed-voice-${spec.art}`,
-      approvedAt,
-    }),
-  );
-  const bibles = manager.getRepository(McCharacterBibleVersion);
-  const bible = await bibles.save(
-    bibles.create({
-      userId,
-      kitId: kit.id,
-      version: 1,
-      status: 'approved',
-      sheet: {
-        canonical,
-        wardrobe: [{ en: spec.traits[1] }],
-        proportions: null,
-        subject: spec.subject,
-      },
-      voiceId: kit.voiceId,
-      masterViewAssetId: masterView,
-      approvedAt,
-    }),
-  );
+  const [fichaId, masterViewId] = await insertKitAssets(manager, mascot, ctx);
+  const kit = await insertKit(manager, spec, mascot, { userId: ctx.userId, fichaId });
+  const bible = await insertBibleVersion(manager, spec, kit, masterViewId);
   return {
     art: spec.art,
     mascotName: mascot.name,
     mascotId: mascot.id,
     kitId: kit.id,
     bibleVersionId: bible.id,
-    assetIds: [ficha, masterView],
+    assetIds: [fichaId, masterViewId],
   };
 }
 
