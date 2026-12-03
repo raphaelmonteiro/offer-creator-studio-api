@@ -1,4 +1,4 @@
-import { parseSpotConfig, parseSpotEngine, spotEngines } from './spot-engine-config';
+import { assertSpotEnv, parseSpotConfig, parseSpotEngine, spotEngines } from './spot-engine-config';
 import { defaultSpotEngines } from './spot-engines';
 
 describe('registro de capacidade dos motores do spot', () => {
@@ -92,6 +92,9 @@ describe('parseSpotConfig', () => {
       ],
       alignMinScore: 0.6,
       inspectionEnabled: true,
+      composedEnabled: false,
+      composedCardsMax: 12,
+      backgroundMaxPerPiece: 4,
     });
   });
   it('limiar de alinhamento e inspeção por variável (valor inválido derruba)', () => {
@@ -122,6 +125,53 @@ describe('parseSpotConfig', () => {
     expect(() => parseSpotConfig({ MC_SPOT_OFFERS_MAX: 'x' })).toThrow(/MC_SPOT_OFFERS_MAX/);
     expect(() => parseSpotConfig({ MC_SPOT_TIER_CEILING_PREMIUM_USD: '-2' })).toThrow(
       /CEILING_PREMIUM/,
+    );
+  });
+});
+
+describe('parseSpotConfig: modo "Compor a peça" (change 56)', () => {
+  it('flag ligada e limites válidos entram na configuração', () => {
+    expect(
+      parseSpotConfig({
+        MC_SPOT_COMPOSED_ENABLED: 'true',
+        MC_SPOT_COMPOSED_CARDS_MAX: '8',
+        MC_SPOT_BACKGROUND_MAX_PER_PIECE: '2',
+      }),
+    ).toMatchObject({ composedEnabled: true, composedCardsMax: 8, backgroundMaxPerPiece: 2 });
+    expect(parseSpotConfig({ MC_SPOT_COMPOSED_ENABLED: 'FALSE' }).composedEnabled).toBe(false);
+  });
+
+  it.each(['sim', '1', 'talvez'])(
+    'flag com valor mal escrito (%s) derruba com o nome da variável',
+    (raw) => {
+      expect(() => parseSpotConfig({ MC_SPOT_COMPOSED_ENABLED: raw })).toThrow(
+        /MC_SPOT_COMPOSED_ENABLED/,
+      );
+    },
+  );
+
+  it.each(['MC_SPOT_COMPOSED_CARDS_MAX', 'MC_SPOT_BACKGROUND_MAX_PER_PIECE'])(
+    '%s recusa 0, abc, decimal e negativo e cita a variável',
+    (variable) => {
+      for (const raw of ['0', 'abc', '1.5', '-3']) {
+        expect(() => parseSpotConfig({ [variable]: raw })).toThrow(new RegExp(variable));
+      }
+      expect(parseSpotConfig({ [variable]: '1' })).toBeDefined();
+    },
+  );
+
+  it('variável vazia vale como ausente (padrão)', () => {
+    expect(
+      parseSpotConfig({ MC_SPOT_COMPOSED_CARDS_MAX: '  ', MC_SPOT_COMPOSED_ENABLED: '' }),
+    ).toMatchObject({ composedCardsMax: 12, composedEnabled: false });
+  });
+
+  it('assertSpotEnv derruba o boot com a flag mal escrita', () => {
+    expect(() => assertSpotEnv({ MC_SPOT_COMPOSED_ENABLED: 'sim' })).toThrow(
+      /MC_SPOT_COMPOSED_ENABLED/,
+    );
+    expect(() => assertSpotEnv({ MC_SPOT_BACKGROUND_MAX_PER_PIECE: 'abc' })).toThrow(
+      /MC_SPOT_BACKGROUND_MAX_PER_PIECE/,
     );
   });
 });

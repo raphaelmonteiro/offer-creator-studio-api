@@ -183,6 +183,22 @@ export interface SpotConfig {
   alignMinScore: number;
   /** `MC_SPOT_INSPECTION=off` desliga a inspeção de visão por tomada (a tela mostra "não conferido"). */
   inspectionEnabled: boolean;
+  /** `MC_SPOT_COMPOSED_ENABLED`: liga o modo "Compor a peça" do spot; padrão desligado. */
+  composedEnabled: boolean;
+  /** `MC_SPOT_COMPOSED_CARDS_MAX`: limite de cards da peça composta (inteiro ≥ 1; padrão 12). */
+  composedCardsMax: number;
+  /** `MC_SPOT_BACKGROUND_MAX_PER_PIECE`: limite de fundos gerados por peça composta (inteiro ≥ 1; padrão 4). */
+  backgroundMaxPerPiece: number;
+}
+
+/** Inteiro ≥ `min`: `1.5`, `abc` e vazio derrubam o boot com o nome da variável. */
+function parseInteger(env: Env, variable: string, fallback: number, min: number): number {
+  const raw = env[variable];
+  if (!raw?.trim()) return fallback;
+  const value = parseNumber(variable, 'valor', raw, min);
+  if (!Number.isInteger(value))
+    fail(variable, `valor inválido ("${raw}"): esperado inteiro ≥ ${min}`);
+  return value;
 }
 
 /** Lê e valida as variáveis do `spot`; valor inválido derruba o boot com mensagem legível. */
@@ -215,6 +231,9 @@ export function parseSpotConfig(env: Env = process.env): SpotConfig {
     downloadHosts: parseHosts(env.MC_SPOT_ENGINE_DOWNLOAD_HOSTS),
     alignMinScore: Math.min(1, num('MC_SPOT_ALIGN_MIN_SCORE', 0.6)),
     inspectionEnabled: parseInspection(env.MC_SPOT_INSPECTION),
+    composedEnabled: parseFlag(env, 'MC_SPOT_COMPOSED_ENABLED', false),
+    composedCardsMax: parseInteger(env, 'MC_SPOT_COMPOSED_CARDS_MAX', 12, 1),
+    backgroundMaxPerPiece: parseInteger(env, 'MC_SPOT_BACKGROUND_MAX_PER_PIECE', 4, 1),
   };
 }
 
