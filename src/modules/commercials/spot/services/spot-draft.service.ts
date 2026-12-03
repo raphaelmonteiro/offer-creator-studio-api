@@ -20,15 +20,9 @@ import { UpdateSpotDraftDto, ValidateRegionDto } from '../dto/update-spot-draft.
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { currentVersionOf, findOwnedSpot, initialRegionOf } from './spot-lookup';
+import { revisionConflict } from './spot-revision-conflict';
 import { SpotStateService } from './spot-state.service';
 import { SpotViewService } from './spot-view.service';
-
-const conflict = (currentRevision: number) =>
-  new ConflictException({
-    code: 'REVISION_CONFLICT',
-    message: 'O vídeo foi alterado em outra aba. Recarregue e tente de novo.',
-    details: { currentRevision },
-  });
 
 /** Colunas do spot que acompanham o documento. */
 const spotColumns = (document: SpotDocument, dto: UpdateSpotDraftDto) => ({
@@ -63,7 +57,7 @@ export class SpotDraftService {
         details: { status: version.status, allowed: SPOT_EDITABLE_STATUSES },
       });
     }
-    if (spot.revision !== dto.expectedRevision) throw conflict(spot.revision);
+    if (spot.revision !== dto.expectedRevision) throw revisionConflict(spot.revision);
     let next: SpotDocument;
     try {
       next = applyDraftPatch(
@@ -207,7 +201,7 @@ export class SpotDraftService {
           expectedRevision: dto.expectedRevision,
           patch: { document: raw, compiled: null, compileHash: null },
         });
-        if (!won) throw conflict(spot.revision);
+        if (!won) throw revisionConflict(spot.revision);
         await manager.update(McSpot, { id: spot.id }, spotPatch);
       } else {
         const result = await manager
@@ -220,7 +214,7 @@ export class SpotDraftService {
             status: 'draft',
           })
           .execute();
-        if ((result.affected ?? 0) !== 1) throw conflict(spot.revision);
+        if ((result.affected ?? 0) !== 1) throw revisionConflict(spot.revision);
         await manager.update(McSpotVersion, { id: version.id }, { document: raw });
       }
       await this.commercials.appendEvent(manager, {

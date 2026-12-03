@@ -20,6 +20,7 @@ import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotQuote } from '../entities/mc-spot-quote.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { claimQuote } from './spot-quote-claim';
+import { revisionConflict } from './spot-revision-conflict';
 import { OperationContext, SpotOperationsService } from './spot-operations.service';
 import { SpotSpeechOperationService } from './spot-speech-operation.service';
 import { SpotRoundOpener } from './spot-round-opener';
@@ -33,13 +34,6 @@ import { SpotViewService } from './spot-view.service';
 
 /** Operações cujo `confirm` já roda uma rodada de clipes na MESMA versão (P-53, design 11.1). */
 const ROUND_OPERATIONS = ['produce', 'generate_another'];
-
-const revisionConflict = (currentRevision: number) =>
-  new ConflictException({
-    code: 'REVISION_CONFLICT',
-    message: 'O vídeo foi alterado em outra aba. Recarregue e tente de novo.',
-    details: { currentRevision },
-  });
 
 /**
  * `operations/confirm` (design 7.3 rota 11): consome a cotação UMA vez (CAS em `confirmedAt`;

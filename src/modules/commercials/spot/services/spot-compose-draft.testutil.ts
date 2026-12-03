@@ -14,6 +14,7 @@ import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.
 import { McSpotComposeDraft } from '../entities/mc-spot-compose-draft.entity';
 import { SpotComposeClientContextLoader } from './spot-compose-client-context.loader';
 import { SpotComposeClientRefCheck } from './spot-compose-client-ref.check';
+import { SpotComposeDraftSaveService } from './spot-compose-draft-save.service';
 import { SpotComposeDraftService } from './spot-compose-draft.service';
 import { SpotComposeEvaluationService } from './spot-compose-evaluation.service';
 import { SpotComposeGalleryRefCheck } from './spot-compose-gallery-ref.check';
@@ -57,6 +58,11 @@ function draftRepository(rows: McSpotComposeDraft[]) {
       );
       return [all.slice(opts.skip, opts.skip + opts.take), all.length];
     },
+    update: async (where: Record<string, unknown>, patch: Partial<McSpotComposeDraft>) => {
+      const row = rows.find((other) => matches(other as never, where));
+      if (row) Object.assign(row, patch);
+      return { affected: row ? 1 : 0 };
+    },
     create: (fields: Partial<McSpotComposeDraft>) =>
       ({ id: randomUUID(), ...fields }) as McSpotComposeDraft,
     save: async (row: McSpotComposeDraft) => {
@@ -85,6 +91,7 @@ export interface ComposeWorld {
   dataSource: DataSource;
   evaluation: SpotComposeEvaluationService;
   service: SpotComposeDraftService;
+  saver: SpotComposeDraftSaveService;
   config: ReturnType<typeof composeConfigFixture>;
 }
 
@@ -189,6 +196,7 @@ export function composeWorld(
     ],
   );
   const service = new SpotComposeDraftService(dataSource, evaluation, extra.afterDelete ?? []);
+  const saver = new SpotComposeDraftSaveService(dataSource, service, evaluation);
   return {
     drafts,
     images,
@@ -200,6 +208,7 @@ export function composeWorld(
     dataSource,
     evaluation,
     service,
+    saver,
     config: composeConfigFixture(),
   };
 }

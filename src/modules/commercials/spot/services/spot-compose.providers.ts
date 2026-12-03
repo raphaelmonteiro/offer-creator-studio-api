@@ -1,6 +1,7 @@
 import type { Provider } from '@nestjs/common';
 import { SpotComposeClientContextLoader } from './spot-compose-client-context.loader';
 import { SpotComposeClientRefCheck } from './spot-compose-client-ref.check';
+import { SpotComposeDraftSaveService } from './spot-compose-draft-save.service';
 import { SpotComposeDraftService } from './spot-compose-draft.service';
 import { SpotComposeEvaluationService } from './spot-compose-evaluation.service';
 import { SpotComposeGalleryRefCheck } from './spot-compose-gallery-ref.check';
@@ -38,4 +39,5 @@ export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
   { provide: SPOT_COMPOSE_DRAFT_AFTER_DELETE, useValue: [] },
   SpotComposeEvaluationService,
   SpotComposeDraftService,
+  SpotComposeDraftSaveService,
 ];

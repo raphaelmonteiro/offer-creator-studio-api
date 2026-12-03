@@ -4,7 +4,6 @@ import { DataSource, IsNull } from 'typeorm';
 import type { SpotComposedConfig } from '../domain/spot-compose-config';
 import type { SpotComposeDescriptor } from '../domain/spot-compose-descriptor';
 import { composeErrorToHttp } from '../domain/spot-compose-errors';
-import { composeIssuesOf } from '../domain/spot-compose-issue-rules';
 import { newComposeDescriptor, SPOT_COMPOSE_DEFAULT_TITLE } from '../domain/spot-compose-new-piece';
 import { normalizeComposeDescriptor } from '../domain/spot-compose-normalize';
 import { assertComposeStructure } from '../domain/spot-compose-structure';
@@ -14,7 +13,7 @@ import {
   ListSpotComposeDraftsQueryDto,
 } from '../dto/spot-compose-draft.dto';
 import { McSpotComposeDraft } from '../entities/mc-spot-compose-draft.entity';
-import type { SpotComposeDraftState } from './spot-compose-draft-state';
+import { composeDraftState, type SpotComposeDraftState } from './spot-compose-draft-state';
 import { SpotComposeEvaluationService } from './spot-compose-evaluation.service';
 import {
   SPOT_COMPOSE_DRAFT_AFTER_DELETE,
@@ -69,15 +68,7 @@ export class SpotComposeDraftService {
       saved: draft.document,
       config,
     });
-    const result = composeIssuesOf({
-      ...loaded,
-      document: draft.document,
-      tier: draft.tier,
-      preset: draft.preset,
-      config,
-      missingRefs,
-    });
-    return { draft, ...result };
+    return composeDraftState(draft, loaded, config, missingRefs);
   }
 
   /**
@@ -102,15 +93,7 @@ export class SpotComposeDraftService {
       });
       const draft = await this.insert(userId, dto, document);
       if (!draft.created) return { state: await this.stateOf(draft.row, config), created: false };
-      const result = composeIssuesOf({
-        ...loaded,
-        document,
-        tier: draft.row.tier,
-        preset: draft.row.preset,
-        config,
-        missingRefs: [],
-      });
-      return { state: { draft: draft.row, ...result }, created: true };
+      return { state: composeDraftState(draft.row, loaded, config), created: true };
     } catch (err) {
       throw composeErrorToHttp(err);
     }
