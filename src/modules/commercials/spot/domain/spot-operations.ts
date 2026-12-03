@@ -7,6 +7,7 @@ import {
   SpotDocument,
   SpotTextStyle,
 } from './spot-document';
+import { cardStrip, NAME_STRIP, PRICE_STRIP } from './spot-card-strips';
 import { SpotRuleError } from './spot-errors';
 
 /** Estilo fixo de texto por código em arte enviada (D38): DejaVu Sans escuro sobre branco. */
@@ -17,19 +18,6 @@ export const DEFAULT_TEXT_STYLE: SpotTextStyle = {
   bgHex: '#FFFFFF',
   align: 'center',
 };
-
-/** Faixas do cartão inteiro (D37): preço = 30 % de baixo; nome = a faixa logo acima (25 %). */
-const PRICE_STRIP = { from: 0.7, to: 1 } as const;
-const NAME_STRIP = { from: 0.45, to: 0.7 } as const;
-
-function strip(card: SpotBox, band: { from: number; to: number }): SpotBox {
-  return {
-    x: card.x,
-    y: card.y + card.h * band.from,
-    w: card.w,
-    h: card.h * (band.to - band.from),
-  };
-}
 
 function textRegion(
   kind: 'price' | 'name',
@@ -68,12 +56,12 @@ export function updateOfferInDocument(
   if (price)
     price.layer = { source: 'text', textStyle: price.layer.textStyle ?? DEFAULT_TEXT_STYLE };
   else if (card)
-    added.push(textRegion('price', strip(card.box, PRICE_STRIP), args.offerBeatId, newId()));
+    added.push(textRegion('price', cardStrip(card.box, PRICE_STRIP), args.offerBeatId, newId()));
   if (args.productChanged) {
     if (name)
       name.layer = { source: 'text', textStyle: name.layer.textStyle ?? DEFAULT_TEXT_STYLE };
     else if (card)
-      added.push(textRegion('name', strip(card.box, NAME_STRIP), args.offerBeatId, newId()));
+      added.push(textRegion('name', cardStrip(card.box, NAME_STRIP), args.offerBeatId, newId()));
     if (card) card.layer = { source: 'image' };
   }
   return {

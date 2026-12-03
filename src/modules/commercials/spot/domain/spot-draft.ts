@@ -8,6 +8,7 @@ import {
   SpotCoverageInput,
 } from './spot-document.builder';
 import { SpotBeat, SpotBox, SpotCatalogProduct, SpotDocument, SpotPreset } from './spot-document';
+import { assertPatchKeepsComposedArt } from './spot-composed-art-locked';
 import { assertTierAndMode } from './spot-planner';
 import { assertRegionFree } from './spot-region-guard';
 
@@ -81,6 +82,8 @@ function nextCoverage(
   patch: SpotDraftPatch,
   beats: SpotBeat[],
 ): SpotDocument['coverage'] {
+  // peça composta: a cobertura é a do descritor (D-10), nunca religada pelo produto (P-76)
+  if (document.art.kind === 'composed') return document.coverage;
   if (patch.coverage) {
     const built = buildCoverage(patch.coverage, beats, document.art.kind === 'chroma');
     return document.coverage.characterBox === undefined
@@ -142,6 +145,7 @@ export function applyDraftPatch(
   offersMax: number,
 ): SpotDocument {
   assertPatchFitsGeneratedArt(document, patch);
+  assertPatchKeepsComposedArt(document, patch);
   const beats = nextBeats(document, patch);
   assertOfferCount(beats.filter((b) => b.kind === 'offer').length, offersMax);
   const next: SpotDocument = {
