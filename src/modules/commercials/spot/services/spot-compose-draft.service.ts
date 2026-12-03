@@ -4,15 +4,23 @@ import { DataSource, IsNull } from 'typeorm';
 import type { SpotComposedConfig } from '../domain/spot-compose-config';
 import type { SpotComposeDescriptor } from '../domain/spot-compose-descriptor';
 import { composeErrorToHttp } from '../domain/spot-compose-errors';
-import { newComposeDescriptor, SPOT_COMPOSE_DEFAULT_TITLE } from '../domain/spot-compose-new-piece';
+import { composeIssuesOf } from '../domain/spot-compose-issue-rules';
+import {
+  newComposeDescriptor,
+  SPOT_COMPOSE_DEFAULT_PRESET,
+  SPOT_COMPOSE_DEFAULT_TIER,
+  SPOT_COMPOSE_DEFAULT_TITLE,
+} from '../domain/spot-compose-new-piece';
 import { normalizeComposeDescriptor } from '../domain/spot-compose-normalize';
 import { assertComposeStructure } from '../domain/spot-compose-structure';
 import { isUniqueViolation } from '../domain/spot-errors';
 import {
   CreateSpotComposeDraftDto,
   ListSpotComposeDraftsQueryDto,
+  ValidateSpotComposeDto,
 } from '../dto/spot-compose-draft.dto';
 import { McSpotComposeDraft } from '../entities/mc-spot-compose-draft.entity';
+import type { SpotTier } from '../entities/mc-spot.entity';
 import { composeDraftState, type SpotComposeDraftState } from './spot-compose-draft-state';
 import { SpotComposeEvaluationService } from './spot-compose-evaluation.service';
 import {
@@ -99,6 +107,41 @@ export class SpotComposeDraftService {
     }
   }
 
+  /**
+   * `POST /validate`: as pendências do descritor sem gravar nada. O corpo não traz a qualidade nem o gesto, então vale o
+   * padrão da criação (PV-9); com `draftId: null`, o excesso de fundos gerados é qualquer um.
+   */
+  async validate(
+    userId: string,
+    dto: ValidateSpotComposeDto,
+    config: SpotComposedConfig,
+  ): Promise<
+    { document: SpotComposeDescriptor; tier: SpotTier } & ReturnType<typeof composeIssuesOf>
+  > {
+    try {
+      const document = parseComposeDocument(dto.document);
+      const loaded = await this.evaluation.assertValid({
+        userId,
+        draftId: null,
+        document,
+        saved: null,
+        config,
+      });
+      const tier = SPOT_COMPOSE_DEFAULT_TIER;
+      const result = composeIssuesOf({
+        ...loaded,
+        document,
+        tier,
+        preset: SPOT_COMPOSE_DEFAULT_PRESET,
+        config,
+        missingRefs: [],
+      });
+      return { document, tier, ...result };
+    } catch (err) {
+      throw composeErrorToHttp(err);
+    }
+  }
+
   async get(
     userId: string,
     id: string,
@@ -168,8 +211,8 @@ export class SpotComposeDraftService {
         repo.create({
           userId,
           title: dto.title?.trim() || SPOT_COMPOSE_DEFAULT_TITLE,
-          tier: dto.tier ?? 'economico',
-          preset: dto.preset ?? 'apresenta',
+          tier: dto.tier ?? SPOT_COMPOSE_DEFAULT_TIER,
+          preset: dto.preset ?? SPOT_COMPOSE_DEFAULT_PRESET,
           format: document.format,
           document,
           revision: 1,

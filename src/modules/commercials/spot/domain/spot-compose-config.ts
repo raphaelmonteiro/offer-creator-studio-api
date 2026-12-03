@@ -20,6 +20,19 @@ export interface SpotComposedConfig extends SpotComposedConfigView {
   presets: readonly string[];
 }
 
+/**
+ * A configuração do modo para uma rota que já passou pelo `SpotComposedEnabledGuard` (que recusa sem o token `spot`):
+ * chegar aqui sem ela é erro de montagem das rotas, não resposta ao operador.
+ */
+export function requireSpotComposedConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): SpotComposedConfig {
+  const config = spotComposedConfig(env);
+  if (!config)
+    throw new Error('Rota do modo "Compor a peça" sem o guard SpotComposedEnabledGuard.');
+  return config;
+}
+
 /** Monta a configuração do modo a partir do ambiente; `null` quando o token `spot` não está em `MC_FORMATS`. */
 export function spotComposedConfig(
   env: NodeJS.ProcessEnv = process.env,

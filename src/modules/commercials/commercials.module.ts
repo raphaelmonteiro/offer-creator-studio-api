@@ -61,6 +61,8 @@ import { FalFlareCharacterImage } from './services/fal-flare-character-image';
 import { GeminiCharacterImage } from './services/gemini-character-image';
 import { ProductsModule } from '../products/products.module';
 import { SpotController } from './spot/spot.controller';
+import { SpotComposeController } from './spot/spot-compose.controller';
+import { SPOT_COMPOSE_PROVIDERS } from './spot/services/spot-compose.providers';
 import { GeneratedArtController } from './spot/generated-art.controller';
 import { SpotGalleryItemsService } from './spot/services/spot-gallery-items.service';
 import { SpotCharacterCutoutService } from './spot/services/spot-character-cutout.service';
@@ -194,6 +196,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     McPieceProjectController,
     // spot-ator-unico (1.6): criação e leitura do spot.
     SpotController,
+    // 56: modo "Compor a peça" (rascunho do descritor por blocos), atrás de MC_SPOT_COMPOSED_ENABLED.
+    SpotComposeController,
     GeneratedArtController,
     // spot-ator-unico (1.19): Bíblia do Personagem v0.
     BibleController,
@@ -297,6 +301,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotCharacterCutoutService,
     SpotTextVisionService,
     SpotCoverageDetectService,
+    ...SPOT_COMPOSE_PROVIDERS,
     ElevenLabsSttProvider,
     SpotSpokenCheckService,
     SpotQuoteService,
