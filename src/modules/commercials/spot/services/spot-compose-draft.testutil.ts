@@ -95,38 +95,40 @@ export interface ComposeWorld {
   config: ReturnType<typeof composeConfigFixture>;
 }
 
-/**
- * O mundo do rascunho em memória: o `DataSource` simulado (repositórios por entidade, `transaction` que repassa o
- * `manager`), o descritor de teste com tudo o que ele referencia existindo (as 6 fotos, o cliente com logo, o kit do
- * usuário com a ficha 3 `approved`) e os serviços reais por cima. `extra` acrescenta carregadores, checagens e
- * provedores de "depois de apagar".
- */
-export function composeWorld(
-  extra: {
-    loaders?: SpotComposeContextLoader[];
-    checks?: SpotComposeReferenceCheck[];
-    afterDelete?: SpotComposeDraftAfterDelete[];
-  } = {},
-): ComposeWorld {
+/** O que o teste lê e muda no mundo; os repositórios simulados e o `DataSource` leem o mesmo estado. */
+type ComposeWorldData = Pick<
+  ComposeWorld,
+  'drafts' | 'images' | 'clients' | 'kits' | 'bibles' | 'queries' | 'events'
+>;
+
+/** O estado inicial: nenhum rascunho e tudo o que o descritor de teste referencia existindo. */
+function initialWorldData(): ComposeWorldData {
   const fixture = composeDescriptorFixture();
   const character = composeBlock(fixture, 'character');
-  const drafts: McSpotComposeDraft[] = [];
-  const images = new Set(composeBlock(fixture, 'offers').cards.map((card) => card.galleryImageId));
-  const clients = new Map([
-    [COMPOSE_IDS.client, { id: COMPOSE_IDS.client, logoUrl: 'http://cdn/logo.png' }],
-  ]);
-  const kits = new Map([[character.kitId, { id: character.kitId, userId: USER }]]);
-  const bibles = [
-    {
-      id: randomUUID(),
-      kitId: character.kitId,
-      version: character.bibleVersion,
-      status: 'approved',
-    },
-  ];
-  const queries = { client: 0, gallery: 0, kit: 0, bible: 0 };
-  const events: string[] = [];
-  const repos = new Map<unknown, unknown>([
+  return {
+    drafts: [],
+    images: new Set(composeBlock(fixture, 'offers').cards.map((card) => card.galleryImageId)),
+    clients: new Map([
+      [COMPOSE_IDS.client, { id: COMPOSE_IDS.client, logoUrl: 'http://cdn/logo.png' }],
+    ]),
+    kits: new Map([[character.kitId, { id: character.kitId, userId: USER }]]),
+    bibles: [
+      {
+        id: randomUUID(),
+        kitId: character.kitId,
+        version: character.bibleVersion,
+        status: 'approved',
+      },
+    ],
+    queries: { client: 0, gallery: 0, kit: 0, bible: 0 },
+    events: [],
+  };
+}
+
+/** Os repositórios por entidade (rascunho, galeria, cliente, kit e ficha), que contam as consultas em `queries`. */
+function lookupRepositories(data: ComposeWorldData): Map<unknown, unknown> {
+  const { drafts, images, clients, kits, bibles, queries } = data;
+  return new Map<unknown, unknown>([
     [McSpotComposeDraft, draftRepository(drafts)],
     [
       GalleryImage,
@@ -171,7 +173,14 @@ export function composeWorld(
       },
     ],
   ]);
-  const dataSource = {
+}
+
+/** O `DataSource` simulado: `getRepository` por entidade e `transaction`, que repassa um `manager` com `delete`. */
+function fakeDataSource(
+  repos: Map<unknown, unknown>,
+  { drafts, events }: Pick<ComposeWorldData, 'drafts' | 'events'>,
+): DataSource {
+  return {
     getRepository: (entity: unknown) => repos.get(entity),
     transaction: async (fn: (manager: unknown) => unknown) => {
       const result = await fn({
@@ -186,6 +195,23 @@ export function composeWorld(
       return result;
     },
   } as unknown as DataSource;
+}
+
+/**
+ * O mundo do rascunho em memória: o `DataSource` simulado (repositórios por entidade, `transaction` que repassa o
+ * `manager`), o descritor de teste com tudo o que ele referencia existindo (as 6 fotos, o cliente com logo, o kit do
+ * usuário com a ficha 3 `approved`) e os serviços reais por cima. `extra` acrescenta carregadores, checagens e
+ * provedores de "depois de apagar".
+ */
+export function composeWorld(
+  extra: {
+    loaders?: SpotComposeContextLoader[];
+    checks?: SpotComposeReferenceCheck[];
+    afterDelete?: SpotComposeDraftAfterDelete[];
+  } = {},
+): ComposeWorld {
+  const data = initialWorldData();
+  const dataSource = fakeDataSource(lookupRepositories(data), data);
   const evaluation = new SpotComposeEvaluationService(
     [new SpotComposeClientContextLoader(dataSource), ...(extra.loaders ?? [])],
     [
@@ -197,20 +223,7 @@ export function composeWorld(
   );
   const service = new SpotComposeDraftService(dataSource, evaluation, extra.afterDelete ?? []);
   const saver = new SpotComposeDraftSaveService(dataSource, service, evaluation);
-  return {
-    drafts,
-    images,
-    clients,
-    kits,
-    bibles,
-    queries,
-    events,
-    dataSource,
-    evaluation,
-    service,
-    saver,
-    config: composeConfigFixture(),
-  };
+  return { ...data, dataSource, evaluation, service, saver, config: composeConfigFixture() };
 }
 
 /** O corpo de criar com o descritor de teste, como a tela o manda (campos opcionais já com valor). */
