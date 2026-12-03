@@ -191,19 +191,43 @@ describe('qualidade, gesto e limites (D-22, D-29)', () => {
     expect(issuesOf(nothing, { config: composeConfigFixture({ cardsMax: 6 }) }).issues).toEqual([]);
   });
 
-  it('cada card falado além de spokenMax é uma pendência, na ordem da fala', () => {
+  it('falados além de spokenMax dão uma só pendência por bloco, no card de ordem spokenMax + 1 (PV-7)', () => {
     const config = composeConfigFixture({ spokenMax: 3 });
+    // Cards na ordem inversa: a pendência segue a ordem da fala, não a posição no bloco.
     const { issues } = issuesOf((d) => offers(d).cards.reverse(), { config });
-    expect(issues.map((issue) => [issue.code, issue.elementId, issue.field])).toEqual([
-      ['SPOT_OFFER_COUNT_INVALID', COMPOSE_IDS.card(4), 'spokenOrder'],
-      ['SPOT_OFFER_COUNT_INVALID', COMPOSE_IDS.card(5), 'spokenOrder'],
+    expect(issues).toEqual([
+      {
+        code: 'SPOT_OFFER_COUNT_INVALID',
+        part: 3,
+        blockId: COMPOSE_IDS.offers,
+        elementId: COMPOSE_IDS.card(4),
+        field: 'spokenOrder',
+        message:
+          'O personagem fala no máximo 3 ofertas. Para falar esta, marque outra como "só na tela".',
+        blocksCreate: true,
+      },
     ]);
-    expect(issues[0]).toMatchObject({
-      part: 3,
-      blockId: COMPOSE_IDS.offers,
-      message:
-        'O personagem fala no máximo 3 ofertas. Para falar esta, marque outra como "só na tela".',
-    });
+  });
+
+  it('com 8 falados e máximo 6, a pendência é uma só, no card de ordem 7 (o oitavo do bloco)', () => {
+    const config = composeConfigFixture({ spokenMax: 6, cardsMax: 8 });
+    const mutate: Mutation = (d) => {
+      const { cards } = offers(d);
+      cards[5].spokenOrder = 6;
+      cards.push(
+        { ...cards[0], id: COMPOSE_IDS.card(7), spokenOrder: 8 },
+        { ...cards[1], id: COMPOSE_IDS.card(8), spokenOrder: 7 },
+      );
+    };
+    const { issues } = issuesOf(mutate, { config });
+    expect(issues.map((issue) => [issue.code, issue.elementId, issue.field])).toEqual([
+      ['SPOT_OFFER_COUNT_INVALID', COMPOSE_IDS.card(8), 'spokenOrder'],
+    ]);
+  });
+
+  it('falados dentro de spokenMax não geram a pendência', () => {
+    const config = composeConfigFixture({ spokenMax: 5 });
+    expect(issuesOf(nothing, { config }).issues).toEqual([]);
   });
 
   it('com várias pendências, a ordem é a da lista e canCreate é false', () => {
