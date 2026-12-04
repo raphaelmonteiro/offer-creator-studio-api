@@ -8,7 +8,9 @@ import { SpotCompiled } from '../domain/spot-compiled';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
 import { parseSpotConfig } from '../domain/spot-engine-config';
 import { SpotRuleError, spotErrorToHttp } from '../domain/spot-errors';
+import { composedCeilingBlock } from '../domain/spot-composed-ceiling-block';
 import { assertComposedOperationAllowed } from '../domain/spot-composed-operations';
+import { composedQuoteUsd } from '../domain/spot-composed-quote-usd';
 import { parseOperationParams } from '../domain/spot-operation-params';
 import {
   assertGenerateAnotherCap,
@@ -45,6 +47,9 @@ export interface SpotQuoteView {
   expectedRevision: number;
   breakdown: QuoteEstimate['breakdown'];
   blocked: QuoteEstimate['blocked'];
+  /** Só no spot composto (change 62, D-17): o valor da cotação e a estimativa guardada no spot, em US$. */
+  estimateUsd?: number;
+  composedEstimateUsd?: number;
 }
 
 /** Estado da versão base: 422 `SPOT_NOT_COMPILED` antes do `prepare`; fora do permitido, 409. */
@@ -101,7 +106,11 @@ export class SpotQuoteService {
       assertBaseState(dto.operation, version.status);
       const params = parseOperationParams(dto.operation, dto.params);
       const estimate = await this.estimate(spot, version, params);
-      return quoteView(await this.persist({ spot, version, dto, estimate }));
+      const view = quoteView(await this.persist({ spot, version, dto, estimate }));
+      return {
+        ...view,
+        ...composedQuoteUsd(migrateSpotDocument(version.document), estimate.estimatedUsd),
+      };
     } catch (err) {
       throw spotErrorToHttp(err);
     }
@@ -135,7 +144,7 @@ export class SpotQuoteService {
         roundUsd: estimate.roundUsd,
       });
     }
-    return estimate;
+    return { ...estimate, blocked: composedCeilingBlock(document, estimate.blocked) };
   }
 
   private persist(args: {
