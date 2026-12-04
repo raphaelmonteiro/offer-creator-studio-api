@@ -1,4 +1,5 @@
 import type { Provider } from '@nestjs/common';
+import { SpotComposeBackgroundRefCheck } from './spot-compose-background-ref.check';
 import { SpotComposeClientContextLoader } from './spot-compose-client-context.loader';
 import { SpotComposeClientRefCheck } from './spot-compose-client-ref.check';
 import { SpotComposeDraftSaveService } from './spot-compose-draft-save.service';
@@ -22,6 +23,7 @@ export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
   SpotComposeGalleryRefCheck,
   SpotComposeClientRefCheck,
   SpotComposeKitRefCheck,
+  SpotComposeBackgroundRefCheck,
   {
     provide: SPOT_COMPOSE_CONTEXT_LOADERS,
     useFactory: (client: SpotComposeClientContextLoader) => [client],
@@ -33,8 +35,14 @@ export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
       gallery: SpotComposeGalleryRefCheck,
       client: SpotComposeClientRefCheck,
       kit: SpotComposeKitRefCheck,
-    ) => [gallery, client, kit],
-    inject: [SpotComposeGalleryRefCheck, SpotComposeClientRefCheck, SpotComposeKitRefCheck],
+      background: SpotComposeBackgroundRefCheck,
+    ) => [gallery, client, kit, background],
+    inject: [
+      SpotComposeGalleryRefCheck,
+      SpotComposeClientRefCheck,
+      SpotComposeKitRefCheck,
+      SpotComposeBackgroundRefCheck,
+    ],
   },
   { provide: SPOT_COMPOSE_DRAFT_AFTER_DELETE, useValue: [] },
   SpotComposeEvaluationService,

@@ -6,6 +6,7 @@ import {
   offersHiddenIssue,
   spokenOfferMissingIssue,
 } from './spot-compose-issues-presence';
+import { backgroundGoneIssue } from './spot-compose-issues-background';
 import { presetUnavailableIssue, tierUnavailableIssue } from './spot-compose-issues-setup';
 import type {
   SpotComposeIssue,
@@ -29,6 +30,7 @@ export const SPOT_COMPOSE_ISSUE_RULES: readonly SpotComposeIssueRule[] = [
   presetUnavailableIssue,
   cardsLimitIssue,
   spokenLimitIssue,
+  backgroundGoneIssue,
 ];
 
 /** As pendências do rascunho e se o vídeo pode ser criado (nenhuma pendência bloqueia). Pura. */
