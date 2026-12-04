@@ -156,6 +156,9 @@ function assertElement(element: SpotComposeElementDto, path: string): void {
       );
     }
   }
+  if (hasControlChar(element.text)) {
+    composeInvalid(`${path}.text`, 'O texto não pode ter quebra de linha.');
+  }
   const max = TEXT_KINDS_MAX[element.kind];
   if (element.text.length > max) {
     composeInvalid(`${path}.text`, `O texto do tipo "${element.kind}" vai até ${max} caracteres.`);
@@ -169,6 +172,11 @@ function assertElement(element: SpotComposeElementDto, path: string): void {
       'O alinhamento vale left, center ou right, ou fica de fora para usar o padrão.',
     );
   }
+}
+
+/** Texto de uma linha só (requisito "Textos de uma linha só" da 59): quebra de linha, tabulação e qualquer outro controle (U+0000 a U+001F e U+007F). */
+function hasControlChar(text: string): boolean {
+  return [...text].some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f);
 }
 
 /** `spokenOrder` vai de 1 a n, sem repetir nem pular (os `null` ficam de fora da conta). */
