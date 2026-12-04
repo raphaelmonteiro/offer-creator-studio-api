@@ -1,5 +1,6 @@
 import { characterGoneIssue, clientGoneIssue, imageGoneIssue } from './spot-compose-issues-refs';
 import { cardsLimitIssue, spokenLimitIssue } from './spot-compose-issues-limits';
+import { emptyTextIssues, headerLogoIssues } from './spot-compose-header-footer-issues';
 import {
   characterHiddenIssue,
   characterMissingIssue,
@@ -25,6 +26,8 @@ export const SPOT_COMPOSE_ISSUE_RULES: readonly SpotComposeIssueRule[] = [
   offersHiddenIssue,
   imageGoneIssue,
   clientGoneIssue,
+  headerLogoIssues,
+  emptyTextIssues,
   characterGoneIssue,
   tierUnavailableIssue,
   presetUnavailableIssue,

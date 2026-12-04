@@ -7,7 +7,7 @@ import type { SpotComposeSeedIds } from './spot-compose-seed.testutil';
 
 /**
  * Apaga só pelos ids que a semente devolveu (L-33), na ordem das FKs: versões da ficha, kits, linhas de
- * `animation_assets`, mascotes, fotos, clientes e, se a semente criou o próprio usuário, o usuário. Depois os arquivos.
+ * `animation_assets`, mascotes, fotos, lojas, clientes e, se a semente criou o próprio usuário, o usuário. Depois os arquivos.
  */
 export async function cleanupSpotComposeSeed(
   dataSource: DataSource,
@@ -21,6 +21,7 @@ export async function cleanupSpotComposeSeed(
   await remove('animation_assets', ids.assetIds);
   await remove('mascots', ids.mascotIds);
   await remove('gallery_images', ids.photoIds);
+  await remove('client_stores', ids.storeIds);
   await remove('clients', ids.clientIds);
   if (ids.ownUserId) await remove('users', [ids.ownUserId]);
   await Promise.all(

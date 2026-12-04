@@ -181,9 +181,8 @@ describe('SpotComposeDescriptorDto: forma do descritor (400)', () => {
     expect(await errorsOf((d) => (element(d, 'validity').text = null))).toEqual([
       expect.stringContaining('text'),
     ]);
-    expect(await errorsOf((d) => (element(d, 'validity').text = 'bom\x01dia'))).toEqual([
-      expect.stringContaining('text'),
-    ]);
+    // caractere de controle no texto é da estrutura (400 SPOT_COMPOSE_DOCUMENT_INVALID, spot-compose-structure.spec.ts)
+    expect(await errorsOf((d) => (element(d, 'validity').text = 'bom\x01dia'))).toEqual([]);
   });
 
   it('align passa pela forma de propósito (null, valor e logo): quem recusa é a estrutura, com o código do modo', async () => {

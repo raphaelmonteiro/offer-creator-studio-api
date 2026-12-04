@@ -1,6 +1,7 @@
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
+import * as sharp from 'sharp';
 import { DataSource } from 'typeorm';
 import { fileExists } from './e2e-seed-scenes';
 import { describeIfE2eDb, openE2eDb } from './e2e-test-db';
@@ -39,6 +40,7 @@ async function rowsOf(dataSource: DataSource, seed: SpotComposeSeed) {
       'clients',
       seed.clients.map((client) => client.id),
     ),
+    stores: await count('client_stores', seed.ids.storeIds),
     users: await count('users', [seed.user.id]),
   };
 }
@@ -60,7 +62,7 @@ describeIfE2eDb('Semente do Compor a peça (banco chroma_x_e2e)', () => {
     await fs.rm(dir, { recursive: true, force: true });
   });
 
-  it('roda duas vezes e deixa 3 kits, 12 fotos e 2 clientes, com os mesmos ids', async () => {
+  it('roda duas vezes e deixa 3 kits, 12 fotos, 3 clientes e 1 loja, com os mesmos ids', async () => {
     const first = await applySpotComposeSeed(dataSource, { uploadsDir: dir, suffix });
     seed = first;
     const second = await applySpotComposeSeed(dataSource, { uploadsDir: dir, suffix });
@@ -86,15 +88,17 @@ describeIfE2eDb('Semente do Compor a peça (banco chroma_x_e2e)', () => {
         second.ids.mascotIds,
         second.ids.photoIds,
         second.ids.clientIds,
+        second.ids.storeIds,
       ].map((list) => list.length),
-    ).toEqual([3, 3, 6, 3, 12, 2]);
+    ).toEqual([3, 3, 6, 3, 12, 3, 1]);
     expect(await rowsOf(dataSource, second)).toEqual({
       kits: 3,
       bibles: 3,
       assets: 6,
       mascots: 3,
       photos: 12,
-      clients: 2,
+      clients: 3,
+      stores: 1,
       users: 1,
     });
   });
@@ -117,15 +121,46 @@ describeIfE2eDb('Semente do Compor a peça (banco chroma_x_e2e)', () => {
     expect(applied.photos.map((photo) => photo.name)).toEqual(
       expect.arrayContaining(['Papel Higiênico 12 rolos', 'Café Torrado 500g']),
     );
-    const [withLogo, withoutLogo] = applied.clients;
+    const [withLogo, withoutLogo, square] = applied.clients;
     expect(withLogo.name.startsWith('Mercado Bom Preço')).toBe(true);
     expect(withLogo.logoUrl).toMatch(/spot-compose-seed\/bom-preco-logo.*\.png$/);
     expect(withoutLogo.logoUrl).toBeNull();
+    expect(square.logoUrl).toMatch(/spot-compose-seed\/emporio-logo-quadrado.*\.png$/);
     expect(
       await fileExists(
         path.join(dir, 'spot-compose-seed', path.basename(withLogo.logoUrl as string)),
       ),
     ).toBe(true);
+  });
+
+  it('os clientes têm o endereço, o telefone e a loja da semente, e o quadrado tem logo 400 x 400', async () => {
+    const applied = seed as SpotComposeSeed;
+    const [bomPreco, padaria, square] = applied.clients;
+    expect(
+      [bomPreco, padaria, square].map(({ address, phoneFixed }) => [address, phoneFixed]),
+    ).toEqual([
+      ['Rua das Flores, 120 · Centro', '(11) 3333-4444'],
+      [null, null],
+      [null, null],
+    ]);
+    const stores = await dataSource.query(
+      `SELECT id, "clientId", name, address, "phoneFixed", "phoneMobile" FROM client_stores WHERE "clientId" = ANY($1::uuid[])`,
+      [applied.ids.clientIds],
+    );
+    expect(stores).toEqual([
+      {
+        id: applied.ids.storeIds[0],
+        clientId: padaria.id,
+        name: 'Loja Centro',
+        address: 'Av. Brasil, 100',
+        phoneFixed: null,
+        phoneMobile: null,
+      },
+    ]);
+    const size = await sharp(
+      path.join(dir, 'spot-compose-seed', path.basename(square.logoUrl as string)),
+    ).metadata();
+    expect([size.width, size.height]).toEqual([400, 400]);
   });
 
   it('a limpeza apaga só pelos ids devolvidos, com os arquivos', async () => {
@@ -138,6 +173,7 @@ describeIfE2eDb('Semente do Compor a peça (banco chroma_x_e2e)', () => {
       mascots: 0,
       photos: 0,
       clients: 0,
+      stores: 0,
       users: 0,
     });
     expect(await fileExists(path.join(dir, 'spot-compose-seed'))).toBe(false);

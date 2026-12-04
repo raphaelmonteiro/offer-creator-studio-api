@@ -21,13 +21,13 @@ import {
   SPOT_COMPOSE_TEXT_SIZES,
   SpotComposeTextSize,
 } from '../domain/spot-compose-limits';
-import { NoControlChars } from './typed-offer.dto';
 import { SpotComposeRectDto } from './spot-compose-rect.dto';
 
 /**
  * Elemento do topo ou do rodapé. O DTO só confere a forma de cada campo; o que depende do `kind` (o logo não tem texto
  * nem `align`, o limite de texto de cada tipo, quantos de cada tipo) é checagem de estrutura, 400
- * `SPOT_COMPOSE_DOCUMENT_INVALID` com `details.path`. `align` fica sem validador aqui de propósito: `null`, valor
+ * `SPOT_COMPOSE_DOCUMENT_INVALID` com `details.path`. O texto de uma linha só (sem quebra de linha nem controle) também é da
+ * estrutura, e não do DTO: o pipe não dá `code` nem `details.path`. `align` fica sem validador aqui de propósito: `null`, valor
  * desconhecido e `align` no logo respondem esse código (D-26), e `@IsOptional()` deixaria o `null` passar (L-24).
  */
 export class SpotComposeElementDto {
@@ -39,7 +39,6 @@ export class SpotComposeElementDto {
   @ValidateIfDefined()
   @IsString()
   @MaxLength(SPOT_COMPOSE_TEXT_MAX.address)
-  @NoControlChars()
   text?: string;
 
   @ValidateIfDefined()

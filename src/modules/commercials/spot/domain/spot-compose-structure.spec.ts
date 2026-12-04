@@ -211,6 +211,27 @@ describe('assertComposeStructure (400 SPOT_COMPOSE_DOCUMENT_INVALID)', () => {
     it(`recusa em ${path}`, () => expect(refusedPath(mutate)).toBe(path));
   });
 
+  it.each([
+    ['quebra de linha', 'Ofertas que\ncabem'],
+    ['retorno de carro', 'Ofertas\rque'],
+    ['tabulação', 'Ofertas\tque'],
+    ['o caractere nulo', 'Ofertas\x00que'],
+    ['o controle U+007F', 'Ofertas\x7fque'],
+  ])('o slogan com %s é recusado no texto do slogan', (_name, text) => {
+    expect(refusedPath((d) => Object.assign(slogan(d), { text }))).toBe(
+      'blocks[1].elements[1].text',
+    );
+  });
+
+  it.each([
+    ['endereço', 0],
+    ['telefone', 1],
+    ['validade', 2],
+  ])('o %s com quebra de linha é recusado no texto dele', (_name, index) => {
+    const path = refusedPath((d) => Object.assign(footer(d).elements[index], { text: 'a\nb' }));
+    expect(path).toBe(`blocks[3].elements[${index}].text`);
+  });
+
   it('endereço de 80 caracteres, slogan de 60 e align ausente passam', () => {
     const path = refusedPath((d) => {
       Object.assign(address(d), { text: 'a'.repeat(80) });
