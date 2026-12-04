@@ -14,7 +14,11 @@ export interface SpotComposedUploadMeta {
   /** O descritor novo, normalizado, já conferido contra o atual. */
   descriptor: SpotComposeDescriptor;
   descriptorHash: string;
+  /** Os planos da arte recapturada (o `uploadId` é o `backAssetId`). */
+  backAssetId: string;
   foregroundAssetId: string | null;
   flatAssetId: string;
+  /** sha-256 da arte achatada (`art.hash` do documento da versão nova). */
+  flatHash: string;
   usedAt: string | null;
 }

@@ -90,6 +90,7 @@ export function setup(opts: Opts = {}) {
   const regions = { setRegion: jest.fn(async () => true) };
   const speech = { confirm: jest.fn(async () => true) };
   const coverage = { assertSpotUncovered: jest.fn(async () => undefined) };
+  const composedOffer = { confirm: jest.fn(async () => true) };
   const service = new SpotConfirmService(
     dataSource as never,
     state as never,
@@ -100,8 +101,20 @@ export function setup(opts: Opts = {}) {
     regions as never,
     speech as never,
     coverage as never,
+    composedOffer as never,
   );
-  return { service, state, queue, saved, manager, resolver, regions, speech, coverage };
+  return {
+    service,
+    state,
+    queue,
+    saved,
+    manager,
+    resolver,
+    regions,
+    speech,
+    coverage,
+    composedOffer,
+  };
 }
 
 export const dto = { quoteId: 'q1', expectedRevision: 4 };

@@ -11,7 +11,9 @@ import { SpotRuleError, spotErrorToHttp } from '../domain/spot-errors';
 import { composedCeilingBlock } from '../domain/spot-composed-ceiling-block';
 import { assertComposedOperationAllowed } from '../domain/spot-composed-operations';
 import { composedQuoteUsd } from '../domain/spot-composed-quote-usd';
-import { parseOperationParams } from '../domain/spot-operation-params';
+import { parseOperationParams, SpotOperationParams } from '../domain/spot-operation-params';
+import { planComposedOffer } from '../domain/spot-composed-offer-plan';
+import { SpotDocument } from '../domain/spot-document';
 import {
   assertGenerateAnotherCap,
   assertVersionCostCeiling,
@@ -26,6 +28,8 @@ import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { currentVersionOf, findOwnedSpot, initialRegionOf } from './spot-lookup';
 import { SpotCharacterCoverageService } from './spot-character-coverage.service';
 import { SpotLedgerService } from './spot-ledger.service';
+import { estimateComposedOffer } from './spot-composed-offer-estimate';
+import { findComposedUpload } from './spot-composed-upload-lookup';
 import { catalogLookup, estimateOperation } from './spot-quote-estimate';
 
 /** Estados da versão base em que cada operação pode ser cotada (design 7.5). */
@@ -132,7 +136,35 @@ export class SpotQuoteService {
     if (!compiled) throw new SpotRuleError('SPOT_NOT_COMPILED', 'Prepare o roteiro primeiro.');
     if (params.operation === 'generate_another') assertGenerateAnotherCap(version.rounds);
     await this.coverage.assertSpotUncovered(spot.userId, document);
-    const estimate = await estimateOperation({
+    const estimate = await this.estimateOf(spot, version, { document, compiled, params });
+    if (estimate.roundUsd > 0) {
+      assertVersionCostCeiling({
+        tier: spot.tier,
+        spentUsd: await this.ledger.versionSpentUsd(version.id),
+        roundUsd: estimate.roundUsd,
+      });
+    }
+    return { ...estimate, blocked: composedCeilingBlock(document, estimate.blocked) };
+  }
+
+  /** O custo da operação; o `update_offer` do spot composto vem da arte recapturada, o resto da cotação de hoje. */
+  private async estimateOf(
+    spot: McSpot,
+    version: McSpotVersion,
+    ctx: { document: SpotDocument; compiled: SpotCompiled; params: SpotOperationParams },
+  ): Promise<QuoteEstimate> {
+    const { document, compiled, params } = ctx;
+    if (document.art.kind === 'composed' && params.operation === 'update_offer') {
+      const upload = await findComposedUpload(
+        this.dataSource,
+        spot.userId,
+        spot.id,
+        params.composedArtUploadId,
+      );
+      const plan = planComposedOffer(document, upload, params.offerBeatId);
+      return estimateComposedOffer({ document, compiled, plan });
+    }
+    return estimateOperation({
       document,
       initialRegion:
         params.operation === 'set_region'
@@ -142,14 +174,6 @@ export class SpotQuoteService {
       params,
       products: catalogLookup(this.products),
     });
-    if (estimate.roundUsd > 0) {
-      assertVersionCostCeiling({
-        tier: spot.tier,
-        spentUsd: await this.ledger.versionSpentUsd(version.id),
-        roundUsd: estimate.roundUsd,
-      });
-    }
-    return { ...estimate, blocked: composedCeilingBlock(document, estimate.blocked) };
   }
 
   private persist(args: {

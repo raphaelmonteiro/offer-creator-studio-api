@@ -135,7 +135,7 @@ export function offerIdentityChanged(old: SpotBeat, next: SpotBeat): boolean {
   return old.productId !== next.productId;
 }
 
-function beatDurationMs(compiled: SpotCompiled, beatId: string): number | null {
+export function beatDurationMs(compiled: SpotCompiled, beatId: string): number | null {
   return compiled.beats.find((b) => b.beatId === beatId)?.durationMs ?? null;
 }
 

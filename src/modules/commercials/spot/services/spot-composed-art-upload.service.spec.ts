@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { composeBlock, composeDescriptorFixture } from '../domain/spot-compose-descriptor.testutil';
 import { composedSpotDocument } from '../domain/spot-composed-document.testutil';
 import { composeDescriptorHash } from '../domain/spot-compose-descriptor-hash';
@@ -63,8 +64,9 @@ describe('SpotComposedArtUploadService: a arte recapturada (D-19)', () => {
   it('o metadado do plano de trás guarda o descritor novo, o hash, o card, os planos e o uso único em aberto', async () => {
     const world = uploadWorld();
     const next = macaroniAt('3,99');
+    const request = await uploadRequest(next);
 
-    const { uploadId, cardId } = await uploaded(world, await uploadRequest(next));
+    const { uploadId, cardId } = await uploaded(world, request);
 
     const meta = (world.inserted[0].metadata as { composedUpload: SpotComposedUploadMeta })
       .composedUpload;
@@ -74,8 +76,10 @@ describe('SpotComposedArtUploadService: a arte recapturada (D-19)', () => {
       spoken: true,
       descriptor: next,
       descriptorHash: composeDescriptorHash(next),
+      backAssetId: uploadId,
       foregroundAssetId: null,
       flatAssetId: uploadId,
+      flatHash: createHash('sha256').update(request.art).digest('hex'),
       usedAt: null,
     });
     expect(world.inserted[0].metadata).toMatchObject({

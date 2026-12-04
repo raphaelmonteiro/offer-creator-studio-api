@@ -1,13 +1,18 @@
 import { compiledFixture, spotDocFixture } from './spot-ops.fixture';
 import { SpotQuoteService } from './spot-quote.service';
+import { assetRepository } from './spot-composed-offer.testutil';
 
 process.env.MC_FORMATS = 'spot';
 
+interface QuoteSetupOptions {
+  spentUsd?: number;
+  product?: Record<string, unknown> | null;
+  /** Linhas de `animation_assets` (o plano de trás da arte recapturada, `video_art`). */
+  assets?: Array<Record<string, unknown>>;
+}
+
 /** Montagem comum dos specs do `SpotQuoteService`: o spot, a versão e a cotação em memória, o catálogo e o ledger simulados. */
-export function setup(
-  version: Record<string, unknown> = {},
-  opts: { spentUsd?: number; product?: Record<string, unknown> | null } = {},
-) {
+export function setup(version: Record<string, unknown> = {}, opts: QuoteSetupOptions = {}) {
   const spot = { id: 's1', userId: 'u1', tier: 'economico', revision: 4, currentVersionId: 'v1' };
   const row = {
     id: 'v1',
@@ -23,6 +28,7 @@ export function setup(
   const repos = new Map<string, unknown>([
     ['McSpot', { findOneBy: jest.fn().mockResolvedValue(spot) }],
     ['McSpotVersion', { findOneBy: jest.fn().mockResolvedValue(row) }],
+    ['AnimationAsset', assetRepository(opts.assets ?? [])],
     [
       'McSpotQuote',
       {

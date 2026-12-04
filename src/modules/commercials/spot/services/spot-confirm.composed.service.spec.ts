@@ -40,3 +40,70 @@ describe('SpotConfirmService: guarda do personagem no spot composto (C-6)', () =
     expect(resolver.resolve).not.toHaveBeenCalled();
   });
 });
+
+describe('SpotConfirmService: update_offer do spot composto vai para o serviço da arte recapturada (D-19)', () => {
+  const finalized = { status: 'finalized', rounds: 1 };
+
+  it('spot composto: o serviço do composto cuida; o de fala, o de região e o catálogo não são chamados', async () => {
+    const { service, composedOffer, speech, regions } = setup({
+      quote: { operation: 'update_offer' },
+      version: { ...finalized, document: composedSpotDocument() },
+    });
+
+    const result = await service.confirm('u1', 's1', dto);
+
+    expect(result.replayed).toBe(false);
+    expect(composedOffer.confirm).toHaveBeenCalledTimes(1);
+    expect(speech.confirm).not.toHaveBeenCalled();
+    expect(regions.setRegion).not.toHaveBeenCalled();
+  });
+
+  it('spot de hoje: segue pelo serviço de fala, sem o do composto', async () => {
+    const { service, composedOffer, speech } = setup({
+      quote: { operation: 'update_offer' },
+      version: finalized,
+    });
+
+    await service.confirm('u1', 's1', dto);
+
+    expect(speech.confirm).toHaveBeenCalledTimes(1);
+    expect(composedOffer.confirm).not.toHaveBeenCalled();
+  });
+
+  it('edit_script no spot composto segue pelo serviço de fala (só o update_offer muda de caminho)', async () => {
+    const { service, composedOffer, speech } = setup({
+      quote: { operation: 'edit_script' },
+      version: { ...finalized, document: composedSpotDocument() },
+    });
+
+    await service.confirm('u1', 's1', dto);
+
+    expect(speech.confirm).toHaveBeenCalledTimes(1);
+    expect(composedOffer.confirm).not.toHaveBeenCalled();
+  });
+
+  it('perdeu a corrida do CAS da cotação: devolve o replay', async () => {
+    const { service, composedOffer } = setup({
+      quote: { operation: 'update_offer' },
+      version: { ...finalized, document: composedSpotDocument() },
+    });
+    composedOffer.confirm.mockResolvedValueOnce(false);
+
+    await expect(service.confirm('u1', 's1', dto)).resolves.toMatchObject({ replayed: true });
+  });
+
+  it('recusa do serviço do composto (arte já usada) sai como 422 do mesmo jeito que as outras regras', async () => {
+    const { service, composedOffer } = setup({
+      quote: { operation: 'update_offer' },
+      version: { ...finalized, document: composedSpotDocument() },
+    });
+    composedOffer.confirm.mockRejectedValueOnce(
+      new SpotRuleError('SPOT_COMPOSED_ART_USED', 'Esta arte já foi usada. Mude o preço de novo.'),
+    );
+
+    expect(await fail(service.confirm('u1', 's1', dto))).toEqual({
+      status: 422,
+      code: 'SPOT_COMPOSED_ART_USED',
+    });
+  });
+});

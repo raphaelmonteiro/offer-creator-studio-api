@@ -116,6 +116,7 @@ import { SpotRefundService } from './spot/services/spot-refund.service';
 import { SpotRoundFinisher } from './spot/services/spot-round-finisher';
 import { SpotRoundWatchdog } from './spot/services/spot-round-watchdog';
 import { SpotRoundOpener } from './spot/services/spot-round-opener';
+import { SpotComposedOfferService } from './spot/services/spot-composed-offer.service';
 import { SpotOperationsService } from './spot/services/spot-operations.service';
 import { SpotSpeechOperationService } from './spot/services/spot-speech-operation.service';
 import { SpotAutoProduceService } from './spot/services/spot-auto-produce.service';
@@ -308,6 +309,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotReviewService,
     SpotAutoProduceService,
     SpotOperationsService,
+    SpotComposedOfferService,
     SpotSpeechOperationService,
     SpotRoundOpener,
     SpotRoundFinisher,

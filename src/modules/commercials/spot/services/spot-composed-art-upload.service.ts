@@ -2,10 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { SpotComposedConfig } from '../domain/spot-compose-config';
+import type { SpotComposeDescriptor } from '../domain/spot-compose-descriptor';
 import { composeDescriptorHash } from '../domain/spot-compose-descriptor-hash';
 import { composeErrorToHttp } from '../domain/spot-compose-errors';
 import type { SpotComposedArtRequest } from '../domain/spot-composed-art-body';
-import { composedCardChange } from '../domain/spot-composed-card-change';
+import { composedCardChange, SpotComposedCardChange } from '../domain/spot-composed-card-change';
 import { composedOnly } from '../domain/spot-composed-recapture-errors';
 import {
   SPOT_COMPOSED_UPLOAD_META_KEY,
@@ -27,6 +28,27 @@ export interface SpotComposedArtUploadResult {
   uploadId: string;
   cardId: string;
   spoken: boolean;
+}
+
+/** O metadado do plano de trás: o descritor novo e o hash, o card, os planos gravados e o uso único em aberto. */
+function uploadMetaOf(args: {
+  spotId: string;
+  change: SpotComposedCardChange;
+  descriptor: SpotComposeDescriptor;
+  stored: SpotComposedStoredArt;
+}): SpotComposedUploadMeta {
+  const { spotId, change, descriptor, stored } = args;
+  return {
+    spotId,
+    ...change,
+    descriptor,
+    descriptorHash: composeDescriptorHash(descriptor),
+    backAssetId: stored.back.assetId,
+    foregroundAssetId: stored.front?.assetId ?? null,
+    flatAssetId: stored.flat.assetId,
+    flatHash: stored.flat.hash,
+    usedAt: null,
+  };
 }
 
 /**
@@ -69,21 +91,12 @@ export class SpotComposedArtUploadService {
       await checkComposedArt(descriptor, request);
       const stored = await this.art.write(userId, request);
       written.stored = stored;
-      const descriptorHash = composeDescriptorHash(descriptor);
-      const meta: SpotComposedUploadMeta = {
-        spotId,
-        ...change,
-        descriptor,
-        descriptorHash,
-        foregroundAssetId: stored.front?.assetId ?? null,
-        flatAssetId: stored.flat.assetId,
-        usedAt: null,
-      };
+      const meta = uploadMetaOf({ spotId, change, descriptor, stored });
       const origin = {
         userId,
         draftId: composed.draftId,
         format: descriptor.format,
-        descriptorHash,
+        descriptorHash: meta.descriptorHash,
       };
       await this.dataSource.transaction((manager) =>
         this.art.register(
