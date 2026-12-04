@@ -14,6 +14,7 @@ import { spotEngines } from '../domain/spot-engine-config';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { composedArtView, type SpotComposedView } from './spot-composed-view';
 
 export type SpotDocumentView = Omit<SpotDocument, 'art' | 'character' | 'coverage'> & {
   art: {
@@ -25,6 +26,8 @@ export type SpotDocumentView = Omit<SpotDocument, 'art' | 'character' | 'coverag
     aspectRatio: string;
     /** Só em `kind: 'generated'`: o que a tela precisa para rotular a peça (sem ids internos). */
     piece?: Omit<NonNullable<SpotDocument['art']['piece']>, 'itemBeatIds'>;
+    /** Só em `kind: 'composed'`: o descritor congelado, o rascunho de origem e as artes, sem ids de asset (62, 1.18). */
+    composed?: SpotComposedView;
   };
   character: {
     kitId: string;
@@ -80,9 +83,14 @@ export class SpotViewService {
     return new Map(rows.map((row) => [row.id, row.fileUrl ?? '']));
   }
 
-  async documentView(raw: unknown): Promise<SpotDocumentView> {
+  async documentView(raw: unknown, spotId: string): Promise<SpotDocumentView> {
     const doc = migrateSpotDocument(raw);
-    const urls = await this.assetUrls([doc.art.assetId, doc.character.masterViewAssetId]);
+    const { composed } = doc.art;
+    const urls = await this.assetUrls([
+      doc.art.assetId,
+      doc.character.masterViewAssetId,
+      composed?.flatAssetId ?? '',
+    ]);
     const voice = await this.dataSource
       .getRepository(VoiceCatalogEntry)
       .findOneBy({ providerVoiceId: doc.character.voiceId });
@@ -100,6 +108,15 @@ export class SpotViewService {
         heightPx: art.heightPx,
         aspectRatio: art.aspectRatio,
         ...(art.piece ? { piece: pieceView(art.piece) } : {}),
+        ...(art.kind === 'composed' && composed
+          ? {
+              composed: await this.composedOf(
+                spotId,
+                composed,
+                urls.get(composed.flatAssetId) ?? '',
+              ),
+            }
+          : {}),
       },
       character: {
         ...character,
@@ -108,6 +125,16 @@ export class SpotViewService {
       },
       coverage: doc.coverage,
     };
+  }
+
+  /** `art.composed` da vista: o dono do spot decide se o rascunho de origem ainda está à disposição. */
+  private async composedOf(
+    spotId: string,
+    composed: NonNullable<SpotDocument['art']['composed']>,
+    flatUrl: string,
+  ): Promise<SpotComposedView> {
+    const spot = await this.dataSource.getRepository(McSpot).findOneByOrFail({ id: spotId });
+    return composedArtView(this.dataSource, spot.userId, composed, flatUrl);
   }
 
   /** `compiled` da seção 7.2: URL do áudio, beats com o texto MOSTRADO (sem léxico) e avisos pt-BR. */
@@ -176,7 +203,7 @@ export class SpotViewService {
       version: version.version,
       status: version.status as SpotStatus,
       origin: version.origin,
-      document: await this.documentView(version.document),
+      document: await this.documentView(version.document, version.spotId),
       compiled: await this.compiledView(version, migrateSpotDocument(version.document)),
       rounds: version.rounds,
       generateAnotherLeft: Math.max(
