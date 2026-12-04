@@ -17,6 +17,7 @@ import {
 } from '../../domain/mc-talk-conform-graph';
 import { McStorageService } from '../../services/mc-storage.service';
 import { parseSpotConfig } from '../domain/spot-engine-config';
+import { composedOpenEdges } from '../domain/spot-clip-composed';
 import { FramingResult, judgeFraming, motionBox, regionFrameEdges } from '../domain/spot-framing';
 import { estimateWindow, GrayImage, windowToPlacement } from '../domain/spot-window';
 import { CandidateInspection } from '../domain/spot-inspection';
@@ -221,6 +222,7 @@ export class SpotIngestService {
       edgesOnFrame: regionFrameEdges(document.region, fullFrame),
       score: placement.score,
       lowScore: placement.lowScore,
+      openEdges: composedOpenEdges(ctx.composed),
     });
     const { lowScore: _low, ...window } = placement;
     return { window, framing };

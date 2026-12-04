@@ -10,6 +10,7 @@ import {
   imageClip,
 } from '../../domain/__fixtures__/mc-ffmpeg-fixture.helpers';
 import { McCutoutQualityService } from '../../services/mc-cutout-quality.service';
+import type { SpotDocument } from '../domain/spot-document';
 import type { SpotClipComposed } from '../domain/spot-clip-composed';
 import { ClipContext } from './spot-clip-candidate.service';
 import { SpotComposedClipService } from './spot-composed-clip.service';
@@ -34,6 +35,8 @@ describeIf('SpotIngestService, matte do clipe no modo novo (MC_TEST_FFMPEG=1)', 
   let dir: string;
   let audio: Buffer;
   let sent: Buffer;
+  /** O que o motor recebeu, igual ao primeiro quadro de cada clipe móvel: o alinhamento passa (sem `LOW_ALIGN_SCORE`). */
+  const sentFor: Record<string, Buffer> = {};
   const clips: Record<string, Buffer> = {};
 
   async function clipOn(name: string, background: string): Promise<Buffer> {
@@ -45,6 +48,46 @@ describeIf('SpotIngestService, matte do clipe no modo novo (MC_TEST_FFMPEG=1)', 
     await imageClip(mp4, png, 2);
     return fs.readFile(mp4);
   }
+
+  /** Retângulo branco que balança sobre a chave verde, de 360 × 720, com o topo em `top` (o retângulo tem 360 de altura). */
+  async function movingClip(name: string, top: number): Promise<Buffer> {
+    const mp4 = path.join(dir, `${name}.mp4`);
+    await ffmpeg([
+      '-y',
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=0x00B140:size=360x720:rate=30',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=white:size=120x360:rate=30',
+      '-filter_complex',
+      `[0:v][1:v]overlay=x='120+60*sin(t*3)':y=${top}:eval=frame:shortest=1,format=yuv420p`,
+      '-t',
+      '2',
+      '-c:v',
+      'libx264',
+      mp4,
+    ]);
+    return fs.readFile(mp4);
+  }
+
+  /** A entrada do motor que casa com o primeiro quadro de `movingClip`: o retângulo branco no mesmo lugar, em 720 × 1440. */
+  const sentWithRect = (top: number) =>
+    sharp({ create: { width: 720, height: 1440, channels: 3, background: '#00B140' } })
+      .composite([
+        {
+          input: { create: { width: 240, height: 720, channels: 3, background: '#FFFFFF' } },
+          left: 240,
+          top: top * 2,
+        },
+      ])
+      .png()
+      .toBuffer();
 
   beforeAll(async () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), 'spot-ingest-composed-'));
@@ -65,6 +108,10 @@ describeIf('SpotIngestService, matte do clipe no modo novo (MC_TEST_FFMPEG=1)', 
       .toBuffer();
     clips.clean = await clipOn('clean', '#00B140');
     clips.sky = await clipOn('sky', SUNSET_SKY);
+    clips.shoulders = await movingClip('shoulders', 360); // encosta na borda de baixo
+    clips.cropped = await movingClip('cropped', 0); // encosta na borda de cima
+    sentFor.shoulders = await sentWithRect(360);
+    sentFor.cropped = await sentWithRect(0);
   });
   afterAll(() => fs.rm(dir, { recursive: true, force: true }));
   beforeEach(() => {
@@ -72,7 +119,7 @@ describeIf('SpotIngestService, matte do clipe no modo novo (MC_TEST_FFMPEG=1)', 
     verify.mockClear();
   });
 
-  function service() {
+  function service(modelImage: Buffer = sent) {
     const dataSource = {
       getRepository: () => ({
         findOneBy: async ({ id }: { id: string }) => ({ fileUrl: `/uploads/${id}` }),
@@ -81,7 +128,7 @@ describeIf('SpotIngestService, matte do clipe no modo novo (MC_TEST_FFMPEG=1)', 
     const storage = {
       readUploadsFile: async (url: string) => (url.endsWith('audio-1') ? audio : sent),
     };
-    const modelFacing = { build: async () => ({ image: sent, width: 720, height: 1440 }) };
+    const modelFacing = { build: async () => ({ image: modelImage, width: 720, height: 1440 }) };
     const inspection = {
       needsFrames: () => false,
       inspect: jest.fn(async () => ({ status: 'ok', notes: [] as string[] })),
@@ -96,12 +143,12 @@ describeIf('SpotIngestService, matte do clipe no modo novo (MC_TEST_FFMPEG=1)', 
     );
   }
 
-  const ctx = (composed?: SpotClipComposed) =>
+  const ctx = (composed?: SpotClipComposed, region?: SpotDocument['region']) =>
     ({
       spot: { id: 's', userId: 'u' },
       version: { id: 'v' },
       compiled: compiledFixture(2000),
-      document: spotDocFixture(),
+      document: spotDocFixture(region ? { region } : {}),
       candidate: { id: 'c' },
       execution: { id: 'e', attempt: 1 },
       engine: { aspectRatios: ['9:16'] },
@@ -137,7 +184,10 @@ describeIf('SpotIngestService, matte do clipe no modo novo (MC_TEST_FFMPEG=1)', 
     frame.data[(y * frame.width + x) * 4 + 3];
 
   it('clipe limpo: o clipe salvo é WebM com alfa, os pixels da chave ficam transparentes e a tomada passa', async () => {
-    const result = await service().ingest(ctx({ keyColor: '#00B140' }), clips.clean);
+    const result = await service().ingest(
+      ctx({ keyColor: '#00B140', framing: 'full' }),
+      clips.clean,
+    );
     expect(result).toMatchObject({ extension: 'webm', mimeType: 'video/webm' });
     expect(result.measured).toMatchObject({ alpha: true, keyColor: '#00B140' });
     expect(result.framing.ok).toBe(true);
@@ -149,7 +199,7 @@ describeIf('SpotIngestService, matte do clipe no modo novo (MC_TEST_FFMPEG=1)', 
   });
 
   it('resto de fundo (um céu atrás do personagem): a tomada fica vetada com CUTOUT_LEFTOVER', async () => {
-    const result = await service().ingest(ctx({ keyColor: '#00B140' }), clips.sky);
+    const result = await service().ingest(ctx({ keyColor: '#00B140', framing: 'full' }), clips.sky);
     expect(result.framing).toMatchObject({ ok: false, reason: 'CUTOUT_LEFTOVER' });
     expect(result.framing.cutoutReasons).toEqual(['matte_full']); // o céu fica opaco: o recorte pegou o quadro inteiro
   });
@@ -161,5 +211,31 @@ describeIf('SpotIngestService, matte do clipe no modo novo (MC_TEST_FFMPEG=1)', 
     expect(result.framing.reason).not.toBe('CUTOUT_LEFTOVER');
     expect(matte).not.toHaveBeenCalled();
     expect(verify).not.toHaveBeenCalled();
+  });
+
+  describe('borda do corte (task 1.10, D-20)', () => {
+    /** A região no meio da arte: nenhuma borda dela coincide com a do quadro, então só `openEdges` libera uma. */
+    const framed = (framing: SpotClipComposed['framing']) =>
+      ctx({ keyColor: '#00B140', framing }, { x: 0.1, y: 0.1, w: 0.5, h: 0.8 });
+
+    it('busto com ombros na base: a borda de baixo é livre e a tomada não recebe CROPPED_EDGE', async () => {
+      const result = await service(sentFor.shoulders).ingest(framed('bust'), clips.shoulders);
+      expect(result.framing.ok).toBe(true);
+      expect(result.framing.reason).toBeUndefined();
+    });
+
+    it('busto cortado em cima: a borda de cima não é livre e a tomada recebe CROPPED_EDGE', async () => {
+      const result = await service(sentFor.cropped).ingest(framed('bust'), clips.cropped);
+      expect(result.framing).toMatchObject({ ok: false, reason: 'CROPPED_EDGE', edges: ['top'] });
+    });
+
+    it('personagem inteiro com o movimento na base: nenhuma borda livre, como hoje (CROPPED_EDGE)', async () => {
+      const result = await service(sentFor.shoulders).ingest(framed('full'), clips.shoulders);
+      expect(result.framing).toMatchObject({
+        ok: false,
+        reason: 'CROPPED_EDGE',
+        edges: ['bottom'],
+      });
+    });
   });
 });
