@@ -7,7 +7,8 @@ import {
 import type { SpotComposeDescriptor } from './spot-compose-descriptor';
 import type { SpotComposeIssueInput } from './spot-compose-issue';
 import { emptyTextIssues, headerLogoIssues } from './spot-compose-header-footer-issues';
-import { composeIssuesOf } from './spot-compose-issue-rules';
+import { composeIssuesOf, SPOT_COMPOSE_ISSUE_RULES } from './spot-compose-issue-rules';
+import { characterGoneIssue, clientGoneIssue } from './spot-compose-issues-refs';
 import { composeIssueInput } from './spot-compose-rules.testutil';
 
 type Mutation = (descriptor: SpotComposeDescriptor) => void;
@@ -199,5 +200,84 @@ describe('emptyTextIssues (D-7)', () => {
         }),
       ).map((issue) => issue.elementId),
     ).toEqual([COMPOSE_IDS.slogan, COMPOSE_IDS.address, COMPOSE_IDS.validity]);
+  });
+});
+
+describe('ordem em SPOT_COMPOSE_ISSUE_RULES (design.md, "Regras de cálculo")', () => {
+  const position = (rule: Parameters<typeof SPOT_COMPOSE_ISSUE_RULES.indexOf>[0]) =>
+    SPOT_COMPOSE_ISSUE_RULES.indexOf(rule);
+
+  it('headerLogoIssues antes de emptyTextIssues, as duas depois de clientGoneIssue e antes de characterGoneIssue', () => {
+    expect(position(clientGoneIssue)).toBeGreaterThanOrEqual(0);
+    expect(position(clientGoneIssue)).toBeLessThan(position(headerLogoIssues));
+    expect(position(headerLogoIssues)).toBeLessThan(position(emptyTextIssues));
+    expect(position(emptyTextIssues)).toBeLessThan(position(characterGoneIssue));
+  });
+
+  const emptySloganAndAddress: Mutation = (d) => {
+    Object.assign(header(d).elements[1], { text: '' });
+    Object.assign(footer(d).elements[0], { text: '' });
+  };
+  const pairsOf = (input: SpotComposeIssueInput) =>
+    composeIssuesOf(input).issues.map((issue) => [issue.code, issue.elementId]);
+
+  it('sem cliente, com o slogan e o endereço vazios: o logo, o slogan e o endereço, nessa ordem', () => {
+    const input = inputOf((d) => (withoutClientId(d), emptySloganAndAddress(d)), { client: null });
+
+    expect(pairsOf(input)).toEqual([
+      ['SPOT_COMPOSE_LOGO_CLIENT_MISSING', COMPOSE_IDS.logo],
+      ['SPOT_COMPOSE_TEXT_EMPTY', COMPOSE_IDS.slogan],
+      ['SPOT_COMPOSE_TEXT_EMPTY', COMPOSE_IDS.address],
+    ]);
+  });
+
+  it('cliente e personagem apagados, com o slogan vazio: cliente, texto vazio e personagem, nessa ordem', () => {
+    const gone = (kind: 'client' | 'kit', elementId: string) => ({
+      kind,
+      id: COMPOSE_IDS.client,
+      blockId: null,
+      elementId,
+      notFound: { code: 'X', message: 'x' },
+    });
+    const input = inputOf((d) => Object.assign(header(d).elements[1], { text: '' }), {
+      client: null,
+      missingRefs: [gone('kit', COMPOSE_IDS.logo), gone('client', COMPOSE_IDS.logo)],
+    });
+
+    expect(pairsOf(input)).toEqual([
+      ['SPOT_COMPOSE_CLIENT_GONE', COMPOSE_IDS.logo],
+      ['SPOT_COMPOSE_TEXT_EMPTY', COMPOSE_IDS.slogan],
+      ['SPOT_COMPOSE_CHARACTER_GONE', COMPOSE_IDS.logo],
+    ]);
+  });
+
+  it('um descritor com o logo sem cliente, o texto vazio, o cliente e o personagem apagados: as quatro, na ordem da lista', () => {
+    const input = inputOf((d) => (withoutClientId(d), emptySloganAndAddress(d)), {
+      client: null,
+      missingRefs: [
+        {
+          kind: 'kit',
+          id: COMPOSE_IDS.client,
+          blockId: null,
+          elementId: COMPOSE_IDS.slogan,
+          notFound: { code: 'X', message: 'x' },
+        },
+        {
+          kind: 'client',
+          id: COMPOSE_IDS.client,
+          blockId: null,
+          elementId: COMPOSE_IDS.logo,
+          notFound: { code: 'X', message: 'x' },
+        },
+      ],
+    });
+
+    expect(composeIssuesOf(input).issues.map((issue) => issue.code)).toEqual([
+      'SPOT_COMPOSE_CLIENT_GONE',
+      'SPOT_COMPOSE_LOGO_CLIENT_MISSING',
+      'SPOT_COMPOSE_TEXT_EMPTY',
+      'SPOT_COMPOSE_TEXT_EMPTY',
+      'SPOT_COMPOSE_CHARACTER_GONE',
+    ]);
   });
 });
