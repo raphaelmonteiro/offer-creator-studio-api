@@ -98,7 +98,7 @@ export function backgroundWorld(draft: Partial<McSpotComposeDraft> = {}): Backgr
         find: async (opts: { where: Where }) =>
           backgrounds
             .filter((row) => matches(row as never, opts.where))
-            .map((row) => ({ id: row.id, status: row.status })),
+            .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
         create: (fields: Partial<McSpotComposeBackground>) => backgroundRow({ draftId, ...fields }),
         save: async (row: McSpotComposeBackground) => {
           backgrounds.push(row);
@@ -118,6 +118,8 @@ export function backgroundWorld(draft: Partial<McSpotComposeDraft> = {}): Backgr
   };
   let turn: Promise<unknown> = Promise.resolve();
   const dataSource = {
+    manager,
+    getRepository: (entity: unknown) => repositories.get(entity),
     transaction: (fn: (m: unknown) => Promise<unknown>) => {
       const run = turn.then(async () => {
         const before = backgrounds.map((row) => ({ ...row }));

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -15,6 +16,10 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { McEnabledGuard } from '../mc-enabled.guard';
 import { parseBackgroundRequest } from './domain/spot-background-request';
 import { requireSpotComposedConfig } from './domain/spot-compose-config';
+import {
+  SpotBackgroundListService,
+  SpotBackgroundList,
+} from './services/spot-background-list.service';
 import { SpotBackgroundRequestService } from './services/spot-background-request.service';
 import { backgroundView, SpotBackgroundView } from './services/spot-background-view';
 import { SpotComposedEnabledGuard } from './spot-composed-enabled.guard';
@@ -29,7 +34,10 @@ import { SpotComposedEnabledGuard } from './spot-composed-enabled.guard';
 @UseGuards(JwtAuthGuard, McEnabledGuard, SpotComposedEnabledGuard)
 @Controller('commercials/spots/compose')
 export class SpotComposeBackgroundsController {
-  constructor(private readonly requests: SpotBackgroundRequestService) {}
+  constructor(
+    private readonly requests: SpotBackgroundRequestService,
+    private readonly lists: SpotBackgroundListService,
+  ) {}
 
   /** O corpo chega como `unknown` de propósito: o pipe global responderia só `BAD_REQUEST`, e o contrato pede o código do fundo. */
   @Post('drafts/:id/backgrounds')
@@ -81,5 +89,21 @@ export class SpotComposeBackgroundsController {
     );
     if (replayed) res.status(200);
     return { ...backgroundView(background), replayed };
+  }
+
+  @Get('drafts/:id/backgrounds')
+  @ApiOperation({
+    summary:
+      'Compor a peça: lista as tentativas de fundo por IA do rascunho, com o resumo (count, remaining, spentUsd...). Expira a geração presa há mais de 5 min',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'MC_DISABLED, SPOT_COMPOSED_DISABLED ou SPOT_COMPOSE_DRAFT_NOT_FOUND',
+  })
+  list(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<SpotBackgroundList> {
+    return this.lists.list({ userId: user.id, draftId: id }, requireSpotComposedConfig());
   }
 }
