@@ -60,6 +60,7 @@ maybe('SpotIngestService — ffmpeg real (MC_TEST_FFMPEG=1)', () => {
         modelFacing as never,
         inspection as never,
         new SpotComposedClipService(ffmpeg, {} as never),
+        {} as never,
       ),
     };
   }

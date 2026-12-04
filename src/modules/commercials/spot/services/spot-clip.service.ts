@@ -13,6 +13,7 @@ import { SpotCompiled } from '../domain/spot-compiled';
 import { SpotDocument } from '../domain/spot-document';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
 import { spotEngines } from '../domain/spot-engine-config';
+import { composedClipOf } from '../domain/spot-composed-clip-of';
 import { roundCost } from '../domain/spot-quote';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
@@ -28,6 +29,7 @@ import {
   savedInputsOf,
   SubmitRound,
   uploadsOf,
+  withComposed,
 } from './spot-clip-round-meta';
 import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
 import { SpotExecutionService } from './spot-execution.service';
@@ -161,6 +163,7 @@ export class SpotClipService {
         provider: this.providers.resolve(candidate.engineKey),
         engine: spotEngines()[candidate.engineKey],
         requestAudioMs,
+        composed: composedClipOf(document, savedInputsOf(execution)),
       });
     }
     return out;
@@ -196,7 +199,10 @@ export class SpotClipService {
     const saved = uploadsOf(first.execution);
     const savedInputs = savedInputsOf(first.execution);
     // reentrega: URLs e leitura da entrada já guardadas, nenhuma conferência de visão paga de novo (R33)
-    if (saved && savedInputs) return { inputs: savedInputs, uploads: saved };
+    if (saved && savedInputs) {
+      withComposed(todo, document, savedInputs);
+      return { inputs: savedInputs, uploads: saved };
+    }
     const inputs = await this.inputs.build({
       userId: first.spot.userId,
       spotId: first.spot.id,
@@ -207,6 +213,7 @@ export class SpotClipService {
     });
     const uploads =
       saved ?? (await first.provider.upload({ image: inputs.image, audio: inputs.audio }));
+    withComposed(todo, document, roundMetaOf(inputs));
     for (const ctx of todo) {
       ctx.execution.meta = { ...ctx.execution.meta, uploads, roundInputs: roundMetaOf(inputs) };
       await this.executions.patch(ctx.execution.id, { meta: ctx.execution.meta });

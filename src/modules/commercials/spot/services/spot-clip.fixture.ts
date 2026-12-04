@@ -14,6 +14,9 @@ export function setup(
     candidates?: Cand[];
     uploads?: boolean;
     executionMeta?: Record<string, unknown>;
+    /** O documento da versão (padrão: o spot de hoje) e o que a entrada do motor devolve a mais (a cor-chave do spot composto). */
+    document?: unknown;
+    roundInputs?: Record<string, unknown>;
   } = {},
 ) {
   const version = {
@@ -21,7 +24,7 @@ export function setup(
     spotId: 's1',
     version: 1,
     status: opts.versionStatus ?? 'generating',
-    document: spotDocFixture(),
+    document: opts.document ?? spotDocFixture(),
     compiled: compiledFixture(18_181),
   };
   const spot = { id: 's1', userId: 'u1', title: 'Spot' };
@@ -112,6 +115,7 @@ export function setup(
       background: 'plain',
       side: 'right',
       checkedByVision: true,
+      ...opts.roundInputs,
     })),
   };
   const state = {
