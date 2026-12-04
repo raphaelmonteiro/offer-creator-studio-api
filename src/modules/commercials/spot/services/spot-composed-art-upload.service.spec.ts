@@ -167,7 +167,11 @@ describe('SpotComposedArtUploadService: a arte recapturada (D-19)', () => {
 
     const refusal = await refusedWith(uploaded(world, await uploadRequest(macaroniAt('3,99'))));
 
-    expect(refusal).toMatchObject({ status: 422, code: 'SPOT_OFFER_UNCHANGED' });
+    expect(refusal).toMatchObject({
+      status: 422,
+      code: 'SPOT_OFFER_UNCHANGED',
+      message: 'Nada mudou na peça. Mude o nome, os preços ou a unidade de um card.',
+    });
   });
 
   it('a regra da 56 vê o descritor normalizado, o usuário do token e o descritor atual como o salvo, e nenhuma checagem de referência roda (sem rascunho)', async () => {

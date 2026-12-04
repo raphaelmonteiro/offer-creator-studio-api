@@ -121,6 +121,22 @@ describe('SpotQuoteService: as recusas do update_offer composto, na ordem', () =
     expect(saved).toHaveLength(0);
   });
 
+  it('3b. a recusa do upload de outro spot diz "Esta arte não foi encontrada. Mude o preço de novo." e nada é gravado', async () => {
+    const other = uploadRow(macaroniAt('3,99'), { meta: { spotId: 's9' } });
+    const { service, saved } = setup(finalized(), { assets: [other] });
+
+    const refusal = await service.quote('u1', 's1', body(OFFER_CARDS.macaroni)).then(
+      () => null,
+      (e) => e.response,
+    );
+
+    expect(refusal).toMatchObject({
+      code: 'SPOT_COMPOSED_ART_NOT_FOUND',
+      message: 'Esta arte não foi encontrada. Mude o preço de novo.',
+    });
+    expect(saved).toHaveLength(0);
+  });
+
   it('4. upload já usado: 422 SPOT_COMPOSED_ART_USED, antes de conferir o descritor', async () => {
     const used = uploadRow(
       changedDescriptor((d) => {

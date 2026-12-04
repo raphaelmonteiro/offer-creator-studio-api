@@ -87,10 +87,12 @@ describeIfE2eDb('Compor a peça: criar o vídeo e o preço mudou (e2e)', () => {
   const quoteOf = async (spotId: string, params: object) =>
     (await api.operation(spotId, 'quote', { operation: 'update_offer', params })).body.data;
 
-  it('sem token: 401; com o modo desligado: 404 SPOT_COMPOSED_DISABLED; nenhum spot criado', async () => {
+  it('sem token: 401 nas duas rotas multipart; com o modo desligado: 404 SPOT_COMPOSED_DISABLED; nenhum spot criado', async () => {
     const url = `${SPOT_COMPOSE_BASE}/drafts/${randomUUID()}/video`;
     const anonymous = await h.http().post(url);
     expect(anonymous.status).toBe(401);
+    const anonymousArt = await h.http().post(`/v1/commercials/spots/${randomUUID()}/composed-art`);
+    expect(anonymousArt.status).toBe(401);
 
     const restore = overrideEnv({ MC_SPOT_COMPOSED_ENABLED: 'false' });
     try {
