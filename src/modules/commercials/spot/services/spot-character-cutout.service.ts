@@ -6,9 +6,8 @@ import { AnimationAsset } from '../../../../shared/media-assets/animation-asset.
 import { TerminalProviderError } from '../../../../shared/providers/provider-errors';
 import { assertBorder, keyBackground, RawImage, readRaw } from '../../services/mc-body-tile-image';
 import { McStorageService } from '../../services/mc-storage.service';
+import { SPOT_CHARACTER_OPAQUE_ALPHA } from '../domain/spot-character-figure';
 import { SpotRuleError } from '../domain/spot-errors';
-
-const OPAQUE_ALPHA = 16;
 
 /** Menor retângulo que contém a figura (alfa > 16); `null` quando não sobra nada. */
 export function figureBounds(raw: RawImage): sharp.Region | null {
@@ -18,7 +17,7 @@ export function figureBounds(raw: RawImage): sharp.Region | null {
   let maxY = -1;
   for (let y = 0; y < raw.height; y += 1) {
     for (let x = 0; x < raw.width; x += 1) {
-      if (raw.data[(y * raw.width + x) * 4 + 3] <= OPAQUE_ALPHA) continue;
+      if (raw.data[(y * raw.width + x) * 4 + 3] <= SPOT_CHARACTER_OPAQUE_ALPHA) continue;
       minX = Math.min(minX, x);
       maxX = Math.max(maxX, x);
       minY = Math.min(minY, y);
