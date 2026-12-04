@@ -17,6 +17,7 @@ import { emptyTextIssues, headerLogoIssues } from './spot-compose-header-footer-
 import { characterGoneIssue, clientGoneIssue, imageGoneIssue } from './spot-compose-issues-refs';
 import { backgroundGoneIssue } from './spot-compose-issues-background';
 import { cardCoveredIssue } from './spot-compose-issues-covered';
+import { tierCeilingIssue } from './spot-compose-issues-video';
 import { durationOutOfRangeIssue } from './spot-compose-issues-speech';
 import { cardsLimitIssue, spokenLimitIssue } from './spot-compose-issues-limits';
 import {
@@ -61,14 +62,16 @@ const RULES_59 = [headerLogoIssues, emptyTextIssues];
 const RULES_60 = [durationOutOfRangeIssue, cardCoveredIssue];
 /** As da change 61, no fim da lista, na ordem das tasks. */
 const RULES_61 = [cutLooseIssue, characterCoversIssue, characterCutoutFailedIssue];
+/** A da change 62 (teto da qualidade), no fim da lista. */
+const RULES_62 = [tierCeilingIssue];
 
 describe('SPOT_COMPOSE_ISSUE_RULES', () => {
   it('o descritor de teste não tem pendência', () => {
     expect(composeIssuesOf(composeIssueInput())).toEqual({ issues: [], canCreate: true });
   });
 
-  it('a lista tem as regras das changes 56, 58, 59, 60 e 61, cada uma uma vez, na ordem das pendências da resposta', () => {
-    // as da 59 entram depois da pendência do cliente (6.ª da 56); as da 58, da 60 e da 61 entram no fim, nessa ordem
+  it('a lista tem as regras das changes 56, 58, 59, 60, 61 e 62, cada uma uma vez, na ordem das pendências da resposta', () => {
+    // as da 59 entram depois da pendência do cliente (6.ª da 56); as da 58, da 60, da 61 e da 62 entram no fim, nessa ordem
     const expected = [
       ...RULES_56.slice(0, 6),
       ...RULES_59,
@@ -76,6 +79,7 @@ describe('SPOT_COMPOSE_ISSUE_RULES', () => {
       ...RULES_58,
       ...RULES_60,
       ...RULES_61,
+      ...RULES_62,
     ];
     expect(SPOT_COMPOSE_ISSUE_RULES).toEqual(expected);
   });
@@ -267,6 +271,8 @@ describe('qualidade, gesto e limites (D-22, D-29)', () => {
       spokenMax: 6,
       cardsMax: 8,
       durationS: { min: 1, max: 99 },
+      // o teto da qualidade fora do caminho: com 8 falados a estimativa passa de US$ 3 e a pendência do teto é da 62
+      tierCeilingUsd: { economico: 99, premium: 99 },
     });
     const mutate: Mutation = (d) => {
       const { cards } = offers(d);
