@@ -75,12 +75,12 @@ type CardRow = [
 
 /** nome, preço, preço "de", unidade, selo, ordem da fala, x e y do card (todos com w 0,42 e h 0,18). */
 const CARD_ROWS: CardRow[] = [
-  ['Papel Higiênico 12 rolos', '18,90', '22,90', 'pct', null, 1, 0.06, 0.15],
-  ['Macarrão Espaguete 500g', '4,99', null, null, 'Oferta', 2, 0.52, 0.15],
+  ['Papel Higiênico 12 rolos', '18,90', '22,90', 'pct', null, 1, 0.06, 0.12],
+  ['Macarrão Espaguete 500g', '4,99', null, null, 'Oferta', 2, 0.52, 0.12],
   ['Frango Assado', '29,90', null, 'un', null, 3, 0.52, 0.3],
   ['Leite Integral 1L', '5,49', null, null, null, 4, 0.06, 0.3],
-  ['Arroz Tipo 1 5kg', '24,90', null, 'pct', null, 5, 0.06, 0.45],
-  ['Café Torrado 500g', '14,90', null, null, null, null, 0.52, 0.45],
+  ['Arroz Tipo 1 5kg', '24,90', null, 'pct', null, 5, 0.06, 0.48],
+  ['Café Torrado 500g', '14,90', null, null, null, null, 0.52, 0.48],
 ];
 
 function fixtureCards(): SpotComposeCard[] {

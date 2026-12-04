@@ -22,9 +22,9 @@ const offers = (d: SpotComposeDescriptor) => composeBlock(d, 'offers');
 const nothing: Mutation = () => undefined;
 
 describe('SPOT_COMPOSE_ISSUE_RULES', () => {
-  it('o descritor de teste não tem pendência, e a lista tem as onze da change 56 mais a da duração da fala da 60', () => {
+  it('o descritor de teste não tem pendência, e a lista tem as onze da change 56 mais a da duração da fala e a do card coberto da 60', () => {
     expect(composeIssuesOf(composeIssueInput())).toEqual({ issues: [], canCreate: true });
-    expect(SPOT_COMPOSE_ISSUE_RULES).toHaveLength(12);
+    expect(SPOT_COMPOSE_ISSUE_RULES).toHaveLength(13);
   });
 
   it('falta o personagem (parte 5)', () => {
@@ -219,8 +219,18 @@ describe('qualidade, gesto e limites (D-22, D-29)', () => {
       const { cards } = offers(d);
       cards[5].spokenOrder = 6;
       cards.push(
-        { ...cards[0], id: COMPOSE_IDS.card(7), spokenOrder: 8 },
-        { ...cards[1], id: COMPOSE_IDS.card(8), spokenOrder: 7 },
+        {
+          ...cards[0],
+          id: COMPOSE_IDS.card(7),
+          spokenOrder: 8,
+          rect: { x: 0.06, y: 0.66, w: 0.42, h: 0.1 },
+        },
+        {
+          ...cards[1],
+          id: COMPOSE_IDS.card(8),
+          spokenOrder: 7,
+          rect: { x: 0.52, y: 0.66, w: 0.42, h: 0.1 },
+        },
       );
     };
     const { issues } = issuesOf(mutate, { config });
