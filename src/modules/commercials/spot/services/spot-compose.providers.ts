@@ -1,4 +1,5 @@
 import type { Provider } from '@nestjs/common';
+import { SpotBackgroundAfterDelete } from './spot-background-after-delete';
 import { SpotComposeBackgroundRefCheck } from './spot-compose-background-ref.check';
 import { SpotComposeClientContextLoader } from './spot-compose-client-context.loader';
 import { SpotComposeClientRefCheck } from './spot-compose-client-ref.check';
@@ -16,7 +17,7 @@ import {
 /**
  * Os provedores do modo "Compor a peça" e os três tokens de extensão (D-24). Cada token é uma lista, e a ordem da lista é
  * a ordem de execução: as changes 58 a 61 acrescentam o provedor delas à classe e ao `inject` do token que usam.
- * A 56 não registra nenhum "depois de apagar" (a 58 registra a remoção da pasta de imagens).
+ * A 56 não registra nenhum "depois de apagar"; a 58 registra a remoção da pasta de imagens dos fundos gerados.
  */
 export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
   SpotComposeClientContextLoader,
@@ -44,7 +45,12 @@ export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
       SpotComposeBackgroundRefCheck,
     ],
   },
-  { provide: SPOT_COMPOSE_DRAFT_AFTER_DELETE, useValue: [] },
+  SpotBackgroundAfterDelete,
+  {
+    provide: SPOT_COMPOSE_DRAFT_AFTER_DELETE,
+    useFactory: (background: SpotBackgroundAfterDelete) => [background],
+    inject: [SpotBackgroundAfterDelete],
+  },
   SpotComposeEvaluationService,
   SpotComposeDraftService,
   SpotComposeDraftSaveService,
