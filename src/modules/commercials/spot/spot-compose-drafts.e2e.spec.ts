@@ -8,12 +8,12 @@ import {
 } from '../../../shared/testing/spot-compose-seed.testutil';
 import { McEnabledGuard } from '../mc-enabled.guard';
 import { composeBlock, composeDescriptorFixture } from './domain/spot-compose-descriptor.testutil';
-import type { SpotComposeDescriptor } from './domain/spot-compose-descriptor';
+import { composeApi, SPOT_COMPOSE_BASE, seededDescriptor } from './spot-compose-e2e.testutil';
 import { SPOT_COMPOSE_PROVIDERS } from './services/spot-compose.providers';
 import { SpotComposeController } from './spot-compose.controller';
 import { SpotComposedEnabledGuard } from './spot-composed-enabled.guard';
 
-const BASE = '/v1/commercials/spots/compose';
+const BASE = SPOT_COMPOSE_BASE;
 const FLAGS = {
   MC_ENABLED: 'true',
   MC_FORMATS: 'spot',
@@ -42,34 +42,12 @@ describeIfE2eDb('Compor a peça: rascunhos (e2e)', () => {
     token = h.app.jwt.sign({ sub: spot.user.id, email: spot.user.email });
   });
 
-  const call = (method: 'get' | 'post' | 'put' | 'delete', path: string, body?: object) =>
-    h.http()[method](`${BASE}${path}`).set('Authorization', `Bearer ${token}`).send(body);
-
-  /** O descritor de teste apontando para a semente: as seis primeiras fotos, o cliente com logo e o kit aprovado. */
-  const descriptor = (firstPhoto = 0): SpotComposeDescriptor => {
-    const document = composeDescriptorFixture();
-    composeBlock(document, 'offers').cards.forEach((card, index) => {
-      card.galleryImageId = spot.photos[(firstPhoto + index) % spot.photos.length].id;
-    });
-    document.clientId = spot.clients[0].id;
-    const character = composeBlock(document, 'character');
-    character.kitId = spot.kits[0].kitId;
-    character.bibleVersion = 1;
-    return document;
-  };
-  const created = async (over: Record<string, unknown> = {}) =>
-    (await call('post', '/drafts', { creationKey: randomUUID(), document: descriptor(), ...over }))
-      .body.data;
-  const save = (draft: { id: string; revision: number }, over: Record<string, unknown> = {}) =>
-    call('put', `/drafts/${draft.id}`, {
-      mutationId: randomUUID(),
-      expectedRevision: draft.revision,
-      title: 'Ofertas da semana 49',
-      tier: 'economico',
-      preset: 'apresenta',
-      document: descriptor(),
-      ...over,
-    });
+  const { call, created, save } = composeApi(
+    h,
+    () => token,
+    () => spot,
+  );
+  const descriptor = (firstPhoto = 0) => seededDescriptor(spot, firstPhoto);
 
   it('sem token: 401 UNAUTHORIZED; com o modo desligado: 404 SPOT_COMPOSED_DISABLED, sem gravar', async () => {
     const anonymous = await h.http().post(`${BASE}/drafts`).send({ creationKey: randomUUID() });
@@ -102,11 +80,7 @@ describeIfE2eDb('Compor a peça: rascunhos (e2e)', () => {
       revision: 1,
       spotId: null,
       canCreate: false,
-      speech: {
-        estimatedS: 0,
-        minS: expect.any(Number),
-        maxS: expect.any(Number),
-      },
+      speech: { estimatedS: 0, minS: expect.any(Number), maxS: expect.any(Number) },
       video: { estimateUsd: null, durationS: null, takes: null, ceilingUsd: 3 },
     });
     const again = await call('post', '/drafts', { creationKey });
