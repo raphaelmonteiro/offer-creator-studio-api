@@ -13,7 +13,7 @@ export const SPOT_CHARACTER_MIN_MARGIN = 0.02;
 /** Folga preferida por lado da janela sugerida em volta do personagem (D53); degrada até o mínimo (D54). */
 export const SPOT_CHARACTER_SUGGEST_MARGIN = 0.04;
 /** Lado em que a caixa encosta na borda da arte (≤ 1 %): a folga não é exigida ali (D54). */
-const EDGE_TOUCH = 0.01;
+export const EDGE_TOUCH = 0.01;
 const EPS = 1e-9;
 
 type Sides = { l: number; t: number; r: number; b: number };
