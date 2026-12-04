@@ -12,7 +12,9 @@ import { composeBlock } from './domain/spot-compose-descriptor.testutil';
 import { backPlane } from './services/spot-composed-art.testutil';
 import { composeApi, SPOT_COMPOSE_BASE } from './spot-compose-e2e.testutil';
 import { spotVideoApi } from './spot-compose-video.e2e.api.testutil';
+import { gcWouldDelete } from './spot-compose-video.e2e.gc.testutil';
 import { holdUploadRow, waitForBlockedWriters } from './spot-compose-video.e2e.lock.testutil';
+import { splitComposedPlanes } from './spot-compose-video.e2e.planes.testutil';
 import { finalizeVersionOne, removeSpotRows } from './spot-compose-video.e2e.rows.testutil';
 import {
   SPOT_VIDEO_E2E_CONTROLLERS,
@@ -22,6 +24,7 @@ import {
 
 /** O café, o 6º card do descritor de teste: o único "só na tela" (sem fala). */
 const COFFEE = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Criação do vídeo, arte recapturada e "o preço mudou" sobre o app montado: guards, multipart, pipe global e SQL real (change 62, task 1.13). */
 describeIfE2eDb('Compor a peça: criar o vídeo e o preço mudou (e2e)', () => {
@@ -198,5 +201,24 @@ describeIfE2eDb('Compor a peça: criar o vídeo e o preço mudou (e2e)', () => {
       [uploadId],
     );
     expect(meta.usedAt).not.toBeNull();
+  });
+
+  it('GC aos 31 dias: as três artes da versão do spot composto ficam e a arte recapturada sem uso sai (video_art_unreferenced)', async () => {
+    const { draft, spotId } = await finalizedSpot();
+    const [{ backId }] = await h.dataSource.query(
+      `SELECT document->'art'->>'assetId' AS "backId" FROM mc_spot_versions WHERE "spotId" = $1`,
+      [spotId],
+    );
+    const { frontId, flatId } = await splitComposedPlanes(h.dataSource, spotId, backId);
+    made.uploads.push(frontId, flatId);
+    const unused = await recapturedCoffee(spotId, draft.document, '11,90');
+    const { uploadId } = unused.upload.body.data;
+
+    const selected = await gcWouldDelete(h.dataSource, new Date(Date.now() + 31 * DAY_MS));
+
+    const mine = new Set([backId, frontId, flatId, uploadId]);
+    expect(selected.filter((item) => mine.has(item.assetId))).toEqual([
+      { assetId: uploadId, reason: 'video_art_unreferenced' },
+    ]);
   });
 });
