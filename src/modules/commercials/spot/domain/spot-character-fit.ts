@@ -1,11 +1,11 @@
 import { SPOT_PIECE_SIZE, SpotPieceFormat } from './spot-piece-layout';
 import type { FigureBand, SpotCharacterFigure } from './spot-character-figure';
 import { SPOT_CHARACTER_BANDS } from './spot-character-figure';
-import type { SpotComposeFraming, SpotComposeRect } from './spot-compose-descriptor';
+import type { SpotComposeFraming } from './spot-compose-descriptor';
 
 /**
- * A figura recortada dentro do retângulo do bloco (change 61, D-2, D-7, D-9): a largura da figura cortada na linha, o
- * tamanho mínimo pela escala do inteiro e a caixa do rosto na peça. Pura; a tela repete a mesma conta.
+ * A figura recortada dentro do retângulo do bloco (change 61, D-2, D-7, D-9): a largura da figura cortada na linha e o
+ * tamanho mínimo pela escala do inteiro. Pura; a tela repete a mesma conta.
  */
 
 /** Meio corpo e busto mostram a figura só até a linha do corte; inteiro e cortado na borda, a figura toda. */
@@ -54,27 +54,4 @@ export function characterMinPct(args: {
   const widthOverHeight = ((span[1] - span[0]) * figure.width) / figure.height;
   const pct = (floorPct * piece.heightPx * widthOverHeight) / piece.widthPx;
   return Math.max(floorPct, Math.round(pct * 1e6) / 1e6);
-}
-
-/**
- * A caixa do rosto em frações da peça, dado o retângulo do bloco. O retângulo cobre a figura inteira (inteiro e
- * cortado) ou só a parte de cima, até a linha do corte, e sem as laterais vazias (meio corpo e busto).
- */
-export function faceRectOf(args: {
-  figure: Pick<SpotCharacterFigure, 'face' | 'bands'>;
-  framing: SpotComposeFraming;
-  cutRatio: number | null;
-  rect: SpotComposeRect;
-}): SpotComposeRect {
-  const { figure, framing, rect } = args;
-  const ratio = isCutFraming(framing) ? args.cutRatio : null;
-  const [left, right] = (ratio !== null && cutSpanOf(figure.bands, ratio)) || [0, 1];
-  const shown = ratio ?? 1;
-  const { face } = figure;
-  return {
-    x: rect.x + ((face.x - left) / (right - left)) * rect.w,
-    y: rect.y + (face.y / shown) * rect.h,
-    w: (face.w / (right - left)) * rect.w,
-    h: (face.h / shown) * rect.h,
-  };
 }

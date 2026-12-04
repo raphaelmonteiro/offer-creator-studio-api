@@ -1,7 +1,7 @@
 import { SpotRuleError } from './spot-errors';
 import { characterCutoutFailed } from './spot-character-cutout-failed';
 import { SPOT_CHARACTER_OPAQUE_ALPHA } from './spot-character-figure';
-import { cutSpanOf, isCutFraming } from './spot-character-fit';
+import { figureWindowOf } from './spot-character-figure-window';
 import {
   isCutoutContextReady,
   SpotCharacterCutoutReadyContext,
@@ -71,22 +71,6 @@ function grown(box: SpotBox): SpotBox {
   return { x: box.x - margin, y: box.y - margin, w: box.w + 2 * margin, h: box.h + 2 * margin };
 }
 
-/** Onde a figura aparece no retângulo do bloco: as frações da largura (`left` a `right`) e da altura (`shown`) da figura. */
-interface FigureWindow {
-  left: number;
-  right: number;
-  shown: number;
-}
-
-function figureWindowOf(
-  figure: SpotCharacterCutoutReadyContext,
-  character: SpotComposeCharacterBlock,
-): FigureWindow {
-  const ratio = isCutFraming(character.framing) ? character.cut.ratio : null;
-  const [left, right] = (ratio !== null && cutSpanOf(figure.bands, ratio)) || [0, 1];
-  return { left, right, shown: ratio ?? 1 };
-}
-
 /** Algum pixel opaco da figura nos pixels `[x0, x1] × [y0, y1]` dela (inclusive). */
 function hasOpaquePixel(
   figure: SpotCharacterCutoutReadyContext,
@@ -114,7 +98,7 @@ function silhouetteIn(
   target: SpotBox,
 ): boolean {
   const rect: SpotComposeRect = character.rect;
-  const view = figureWindowOf(figure, character);
+  const view = figureWindowOf(figure.bands, character.framing, character.cut.ratio);
   const x0 = Math.max(0, target.x, rect.x);
   const x1 = Math.min(1, target.x + target.w, rect.x + rect.w);
   const y0 = Math.max(0, target.y, rect.y);

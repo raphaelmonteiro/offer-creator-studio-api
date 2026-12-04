@@ -19,11 +19,11 @@ const LOOSE_LABEL: Partial<Record<SpotComposeFraming, string>> = {
 
 /**
  * Busto ou meio corpo solto: a linha do corte não encosta numa borda da peça nem na de um bloco visível (D-6). Calculada
- * pela geometria (`cutLineTouchOf`), nunca pelo `cut.touches` gravado, e sem depender da figura: roda também com o
- * recorte em falha.
+ * pela geometria (`cutLineTouchOf`), nunca pelo `cut.touches` gravado. Com o recorte em falha não roda: só a pendência
+ * do recorte aparece (D-22), uma causa e uma ação por vez.
  */
 export const cutLooseIssue: SpotComposeIssueRule = ({ document, character }) =>
-  character
+  character && isCutoutContextReady(character.cutout)
     ? composeBlocksOf(document, 'character')
         .filter((block) => block.visible && isCutFraming(block.framing))
         .filter((block) => cutLineTouchOf(document, block) === null)

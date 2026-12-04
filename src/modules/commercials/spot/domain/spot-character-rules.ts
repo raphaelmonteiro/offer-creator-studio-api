@@ -1,5 +1,6 @@
 import { SpotRuleError } from './spot-errors';
-import { characterMinPct, faceRectOf, isCutFraming } from './spot-character-fit';
+import { faceRectOf } from './spot-character-face-rect';
+import { characterMinPct, isCutFraming } from './spot-character-fit';
 import { cutMinRatioOf } from './spot-character-figure';
 import { isCutoutContextReady, SpotCharacterRuleContext } from './spot-character-rule-context';
 import { composeBlocksOf } from './spot-compose-blocks-of';

@@ -16,6 +16,14 @@ export function centered(width: number, wide: number, count: number): Array<RowS
   return Array.from({ length: count }, () => [left, left + wide] as RowSpan);
 }
 
+/** Figura com uma linha por largura de `widths`, cada uma centrada em `width` px (`null` = linha vazia). */
+export function maskOfWidths(width: number, widths: Array<number | null>): AlphaMask {
+  return maskOfSpans(
+    width,
+    widths.map((wide) => (wide === null ? null : centered(width, wide, 1)[0])),
+  );
+}
+
 /**
  * Figura de 1000 linhas e 600 px de largura: cabeça (linhas 0 a `neckFrom - 1`), pescoço de `neckRows` linhas e corpo
  * até a última. O meio do pescoço cai em `neckFrom + floor((neckRows - 1) / 2)`.

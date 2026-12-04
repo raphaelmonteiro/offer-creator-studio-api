@@ -174,6 +174,11 @@ describe('SpotCharacterCutoutService', () => {
       await expect(fs.access(path.join(cacheDir(), `${hash}.png`))).resolves.toBeUndefined();
     });
 
+    it('a versão 2 do algoritmo (a regra do pescoço da cabeça grande, D-21) deixa o cache da versão 1 de lado', () => {
+      expect(cutoutCacheKey('abc')).toBe(createHash('sha256').update('abc:2').digest('hex'));
+      expect(cutoutCacheKey('abc')).not.toBe(createHash('sha256').update('abc:1').digest('hex'));
+    });
+
     it('o nome do cache leva a versão do algoritmo: subir a versão invalida o cache', () => {
       expect(cutoutCacheKey('abc')).toBe(
         createHash('sha256').update(`abc:${SPOT_CUTOUT_ALGO_VERSION}`).digest('hex'),

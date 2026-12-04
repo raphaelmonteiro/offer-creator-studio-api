@@ -6,7 +6,7 @@ import type { SpotCharacterFigure } from '../domain/spot-character-figure';
 import type { McStorageService } from '../../services/mc-storage.service';
 
 /** Sobe quando o algoritmo do recorte ou das medidas da figura muda: o cache antigo deixa de valer (D-12). */
-export const SPOT_CUTOUT_ALGO_VERSION = 1;
+export const SPOT_CUTOUT_ALGO_VERSION = 2;
 const CACHE_REL_DIR = 'commercials/spot-cutouts';
 
 /** O que o disco guarda por vista mestre: as medidas da figura, ou a recusa do recorte (a falha também fica em cache). */

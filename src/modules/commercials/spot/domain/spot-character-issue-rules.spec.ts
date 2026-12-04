@@ -118,11 +118,12 @@ describe('SPOT_COMPOSE_CUT_LOOSE (busto ou meio corpo solto, D-6)', () => {
     );
   });
 
-  it('com o recorte em falha a geometria continua valendo: solto e recorte, as duas', () => {
-    expect(characterIssues(cut('bust', 0.3, 0.2), FAILED).issues.map((i) => i.code)).toEqual([
-      'SPOT_COMPOSE_CUT_LOOSE',
-      'SPOT_COMPOSE_CHARACTER_CUTOUT_FAILED',
-    ]);
+  it('com o recorte em falha só a pendência do recorte, mesmo com o busto e o meio corpo soltos (D-22)', () => {
+    for (const framing of ['bust', 'half_body'] as const) {
+      const { issues, canCreate } = characterIssues(cut(framing, 0.3, 0.2), FAILED);
+      expect(issues.map((issue) => issue.code)).toEqual(['SPOT_COMPOSE_CHARACTER_CUTOUT_FAILED']);
+      expect(canCreate).toBe(false);
+    }
   });
 });
 

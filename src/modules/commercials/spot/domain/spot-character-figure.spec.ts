@@ -57,18 +57,6 @@ describe('analyzeFigure', () => {
     expect(analyzeFigure(deep).neckRatio).toBe(0.319);
   });
 
-  it('PV-1: silhueta que só estreita dentro da faixa, sem mínimo próprio, não tem pescoço', () => {
-    const spans = Array.from({ length: 1000 }, (_, y) => {
-      const wide = 560 - Math.floor(y / 2);
-      return [Math.floor((600 - wide) / 2), Math.floor((600 - wide) / 2) + wide] as [
-        number,
-        number,
-      ];
-    });
-    expect(neckRowOf(spans)).toBeNull();
-    expect(analyzeFigure(maskOfSpans(600, spans)).neckRatio).toBe(0.25);
-  });
-
   it('a faixa de busca é de 12 % a 55 %: o estreito fora dela não conta', () => {
     const spans = [...centered(600, 100, 80), ...centered(600, 400, 920)];
     expect(neckRowOf(spans)).toBeNull();
@@ -143,12 +131,6 @@ describe('as figuras da semente', () => {
     expect(figure.defaults).toEqual({ bust: 0.6, halfBody: 0.85 });
     expect(figure.face).toEqual({ x: 0, y: 0, w: 1, h: 0.3405 });
     expect(figure.bands).toHaveLength(100);
-  });
-
-  it('Cabeção: a cabeça passa de metade da figura e a silhueta só estreita na faixa, então o pescoço fica em 25 % (PV-1)', async () => {
-    const figure = analyzeFigure(await seedFigureMask('bobblehead'));
-    expect(figure.neckRatio).toBe(0.25);
-    expect(figure.defaults).toEqual({ bust: 0.5, halfBody: 0.8 });
   });
 
   it('Seu Zé (fundo não liso) não chega a ter figura: o recorte recusa', async () => {

@@ -80,31 +80,87 @@ export function bandsOf(spans: ReadonlyArray<RowSpan | null>, width: number): Fi
   });
 }
 
-function median(sorted: number[]): number {
-  return sorted[Math.floor(sorted.length / 2)];
+/** A largura da silhueta numa linha (`null` na linha sem pixel opaco). */
+type WidthAt = (y: number) => number | null;
+
+/** Linhas seguidas de uma mesma largura: da `first` à `last`, ambas incluídas. */
+interface Run {
+  first: number;
+  last: number;
+  width: number;
+}
+
+/** Linha de 85 % da altura: o limite de baixo da procura da junção da cabeça grande com o corpo (D-21). */
+const HEAD_JUNCTION_BOTTOM = 0.85;
+
+/** A linha do meio da sequência. */
+const middleOf = (run: Run): number => run.first + Math.floor((run.last - run.first) / 2);
+
+/** A largura mediana das linhas com pixel entre `from` e `to`; `null` sem nenhuma. */
+function medianWidth(widthAt: WidthAt, from: number, to: number): number | null {
+  const widths: number[] = [];
+  for (let y = from; y <= to; y += 1) widthAt(y) !== null && widths.push(widthAt(y));
+  widths.sort((a, b) => a - b);
+  return widths.length === 0 ? null : widths[Math.floor(widths.length / 2)];
+}
+
+/** A primeira sequência de linhas da menor largura entre `from` e `to`; `null` sem nenhuma linha com pixel. */
+function narrowestRun(widthAt: WidthAt, from: number, to: number): Run | null {
+  let first = -1;
+  for (let y = from; y <= to; y += 1) {
+    if (widthAt(y) !== null && (first < 0 || widthAt(y) < widthAt(first))) first = y;
+  }
+  if (first < 0) return null;
+  let last = first;
+  while (last < to && widthAt(last + 1) === widthAt(first)) last += 1;
+  return { first, last, width: widthAt(first) };
+}
+
+/** Alguma linha acima de `from` é mais larga que `width` (a cabeça pequena que fica acima da faixa). */
+function widerRowAbove(widthAt: WidthAt, from: number, width: number): boolean {
+  for (let y = 0; y < from; y += 1) if (widthAt(y) > width) return true;
+  return false;
+}
+
+/** A última linha da maior largura entre 0 e `to`: onde a cabeça é mais larga (no empate, a mais baixa). */
+function widestRowUpTo(widthAt: WidthAt, to: number): number {
+  let widest = 0;
+  for (let y = 1; y <= to; y += 1)
+    if (widthAt(y) !== null && widthAt(y) >= (widthAt(widest) ?? 0)) widest = y;
+  return widest;
 }
 
 /**
- * O pescoço: a linha mais estreita da silhueta entre 12 % e 55 % da altura, no meio da sequência de linhas dessa
- * largura. `null` quando não há pescoço visível: a mais estreita tem mais de 85 % da largura mediana da faixa, ou a
- * sequência encosta numa ponta da faixa (a silhueta só estreita ou só alarga, sem mínimo dentro dela; PV-1).
+ * A cabeça passa da faixa (D-21): a silhueta alarga até a linha mais larga e estreita depois dela, e o pescoço é a
+ * junção da cabeça com o corpo, o meio da sequência mais estreita entre a linha mais larga e a de 85 % da altura (sem
+ * encostar em nenhuma das duas e com até 85 % da largura da mais larga). Sem junção, o pescoço é o fim da faixa. Se a
+ * linha mais larga é a do fim da faixa (a silhueta só alarga), não há pescoço, mesmo com uma cintura mais abaixo.
+ */
+function bigHeadNeckRow(widthAt: WidthAt, to: number, height: number): number | null {
+  const widest = widestRowUpTo(widthAt, to);
+  if (widest === to) return null;
+  const bottom = Math.floor(height * HEAD_JUNCTION_BOTTOM);
+  const run = narrowestRun(widthAt, widest, bottom);
+  const joins = run && run.first > widest && run.last < bottom;
+  return joins && run.width <= NECK_NARROWNESS * widthAt(widest) ? middleOf(run) : to;
+}
+
+/**
+ * O pescoço (D-2, D-21): a linha do meio da sequência mais estreita da silhueta entre 12 % e 55 % da altura. `null`
+ * quando não há pescoço visível: a mais estreita tem mais de 85 % da largura mediana da faixa, ou a silhueta só
+ * alarga até 55 %. Quando a sequência encosta numa ponta da faixa (a cabeça é maior que ela), vale a regra da
+ * cabeça grande, `bigHeadNeckRow`, exceto no começo da faixa com uma cabeça mais larga acima, que é um pescoço
+ * curto de verdade.
  */
 export function neckRowOf(spans: ReadonlyArray<RowSpan | null>): number | null {
-  const height = spans.length;
-  const from = Math.ceil(height * SPOT_CHARACTER_NECK_WINDOW.from);
-  const to = Math.floor(height * SPOT_CHARACTER_NECK_WINDOW.to);
-  const widthAt = (y: number): number | null => (spans[y] ? spans[y][1] - spans[y][0] : null);
-  const widths: number[] = [];
-  for (let y = from; y <= to; y += 1) widthAt(y) !== null && widths.push(widthAt(y));
-  if (widths.length === 0) return null;
-  const narrowest = Math.min(...widths);
-  if (narrowest > NECK_NARROWNESS * median([...widths].sort((a, b) => a - b))) return null;
-  let first = from;
-  while (widthAt(first) !== narrowest) first += 1;
-  let last = first;
-  while (last < to && widthAt(last + 1) === narrowest) last += 1;
-  if (first === from || last === to) return null;
-  return first + Math.floor((last - first) / 2);
+  const from = Math.ceil(spans.length * SPOT_CHARACTER_NECK_WINDOW.from);
+  const to = Math.floor(spans.length * SPOT_CHARACTER_NECK_WINDOW.to);
+  const widthAt: WidthAt = (y) => (spans[y] ? spans[y][1] - spans[y][0] : null);
+  const run = narrowestRun(widthAt, from, to);
+  if (!run || run.width > NECK_NARROWNESS * medianWidth(widthAt, from, to)) return null;
+  if (run.first > from && run.last < to) return middleOf(run);
+  if (run.first === from && widerRowAbove(widthAt, from, run.width)) return middleOf(run);
+  return bigHeadNeckRow(widthAt, to, spans.length);
 }
 
 /** A caixa do rosto: do alto da figura até a linha do pescoço, com a largura da silhueta nessas linhas. */
@@ -124,11 +180,19 @@ export function cutMinRatioOf(neckRatio: number): number {
   return round(neckRatio + SPOT_CHARACTER_CUT_BELOW_NECK, 4);
 }
 
-/** Linhas padrão do busto e do meio corpo, pelo pescoço (D-2): `min(2 × pescoço; 0,6)` e `min(3,2 × pescoço; 0,85)`. */
+/** Arredonda para cima em 2 casas, sem o erro de ponto flutuante (0,72 × 100 pode dar 72,00000000000001). */
+const ceilTo2 = (value: number): number => Math.ceil(value * 100 - 1e-9) / 100;
+
+/**
+ * Linhas padrão do busto e do meio corpo, pelo pescoço (D-2, D-21): `min(2 × pescoço; 0,6)` e `min(3,2 × pescoço; 0,85)`,
+ * nunca acima de `pescoço + 0,03` (a faixa da linha, `cutMinRatioOf`): quando a conta dá menos, vale esse piso
+ * arredondado para cima em 2 casas, para a linha padrão nunca nascer num valor que o servidor recusa.
+ */
 export function defaultCutRatios(neckRatio: number): SpotCharacterFigure['defaults'] {
+  const floor = ceilTo2(cutMinRatioOf(neckRatio));
   return {
-    bust: round(Math.min(BUST.neckTimes * neckRatio, BUST.max), 2),
-    halfBody: round(Math.min(HALF_BODY.neckTimes * neckRatio, HALF_BODY.max), 2),
+    bust: Math.max(round(Math.min(BUST.neckTimes * neckRatio, BUST.max), 2), floor),
+    halfBody: Math.max(round(Math.min(HALF_BODY.neckTimes * neckRatio, HALF_BODY.max), 2), floor),
   };
 }
 
