@@ -108,7 +108,7 @@ describe('salvar e conferir com o personagem (regras 422 da 61 pelo carregador)'
 
   it('kit apagado: character null, nenhuma regra da 61 responde, e a resposta é o 404 BIBLE_NOT_FOUND da referência da 56', async () => {
     const error: NotFoundException = await world({ kit: false })(
-      descriptorWithCharacter('bust', rect(0.3, 0.5, 0.05, 0.3), 0.1),
+      descriptorWithCharacter('bust', rect(0.3, 0.5, 0.15, 0.3), 0.1),
     ).catch((e) => e);
     expect(error).toBeInstanceOf(NotFoundException);
     expect(error.getResponse()).toMatchObject({ code: 'BIBLE_NOT_FOUND' });

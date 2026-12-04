@@ -1,4 +1,5 @@
 import { withCutoutVerdict } from './spot-clip-cutout-veto';
+import { assertChoosable } from './spot-review';
 import type { FramingResult } from './spot-framing';
 
 const BBOX = { x: 0.3, y: 0.2, w: 0.3, h: 0.6 };
@@ -22,6 +23,23 @@ describe('withCutoutVerdict (veto do resto de fundo no modo novo)', () => {
       score: 0.9,
     });
     expect(OK).toEqual({ ok: true, bbox: BBOX, score: 0.9 });
+  });
+
+  it('escolher a tomada vetada pelo recorte é 422 SPOT_CLIP_CROPPED com a mensagem do resto de fundo e o motivo', () => {
+    const vetoed = {
+      id: 'c',
+      status: 'ready',
+      vetoes: [] as string[],
+      framing: { ...withCutoutVerdict(OK, FAILED) },
+    };
+    expect(() => assertChoosable(vetoed)).toThrow(
+      expect.objectContaining({
+        code: 'SPOT_CLIP_CROPPED',
+        message:
+          'O fundo do personagem não saiu limpo do vídeo (resto de fundo ou halo em volta). Escolha a outra gravação ou peça outra.',
+        details: { reason: 'CUTOUT_LEFTOVER' },
+      }),
+    );
   });
 
   it('o aviso de alinhamento (que não reprova) dá lugar ao veto', () => {

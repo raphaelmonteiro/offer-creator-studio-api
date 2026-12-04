@@ -142,7 +142,7 @@ export class SpotIngestService {
     }
   }
 
-  /** Corte ao áudio (`-t`, recorte para a razão enviada e clone do último quadro (até 300 ms). */
+  /** Corte ao áudio (`-t`), recorte para a razão enviada e clone do último quadro (até 300 ms). */
   private async conform(
     ctx: ClipContext,
     args: { dir: string; source: string; plan: TalkConformPlan },

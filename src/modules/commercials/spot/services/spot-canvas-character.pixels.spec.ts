@@ -7,22 +7,37 @@ import { expectBoxNear, expectNear } from './spot-canvas-frame-expect.testutil';
 import { mockFrameOf } from './spot-canvas-mock-frame.testutil';
 import { pixelDiff } from './spot-canvas-pixel-diff.testutil';
 import { rawFrameOf, rgbAt } from './spot-canvas-raw-frame.testutil';
+import { matchReferenceFrame } from './spot-canvas-reference-frame.testutil';
 import { openSpotCanvasStills, SpotCanvasStills } from './spot-canvas-stills.testutil';
 
 /**
  * Plano da frente e personagem com alfa no `SpotCanvas` do Remotion (change 61, task 1.11, D-10 e D-18), com `renderStill`
  * no container e ffmpeg real. O plano da frente sobre a arte (sem clipe) roda com `SPOT_CANVAS_PIXEL_BROWSER` e
- * `MC_TEST_FFMPEG=1`. Os casos com vídeo (a caixa do personagem passando da borda, o plano da frente sobre ele e o mock na
- * mesma geometria) usam o `OffthreadVideo`, cujo compositor cai com SIGSEGV no container deste Linux (PV-11): só rodam com
- * `SPOT_CANVAS_PIXEL_VIDEO=1`, numa máquina em que o compositor funcione.
+ * `MC_TEST_FFMPEG=1`. Os casos com vídeo (a caixa do personagem passando da borda, o plano da frente sobre ele, o mock na
+ * mesma geometria e o clipe de hoje, sem `alpha`, `box` nem `foreground`, igual pixel a pixel aos PNGs `clip-today-*`
+ * gravados no commit pai) usam o `OffthreadVideo`, cujo compositor cai com SIGSEGV no container deste Linux (PV-11): só
+ * rodam com `SPOT_CANVAS_PIXEL_VIDEO=1`, numa máquina em que o compositor funcione. Sem o PNG de referência o caso do clipe
+ * de hoje falha com a instrução de gravar, nunca passa calado (task 1.16).
  */
 const BROWSER = process.env.SPOT_CANVAS_PIXEL_BROWSER;
 
 const VIDEO = process.env.SPOT_CANVAS_PIXEL_VIDEO === '1';
 const itVideo = VIDEO ? it : it.skip;
 
+/** O quadro do clipe de hoje contra o PNG gravado no commit pai; sem o PNG, falha dizendo como gravá-lo. */
+async function expectClipToday(png: Buffer, name: string): Promise<string | null> {
+  try {
+    return await matchReferenceFrame(png, name);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    throw new Error(
+      `${name}: sem o PNG de referência em __fixtures__/spot-canvas/. Grave-o no commit pai (f215e42) com SPOT_CANVAS_PIXEL_VIDEO=1 SPOT_CANVAS_PIXEL_RECORD=1 (task 1.16)`,
+    );
+  }
+}
+
 (BROWSER && FFMPEG_FIXTURES_ENABLED ? describe : describe.skip)(
-  'SpotCanvas no Remotion: plano da frente sobre a arte (sem vídeo)',
+  'SpotCanvas no Remotion: plano da frente e personagem com alfa',
   () => {
     let scene: CharacterScene;
     let stills: SpotCanvasStills;
@@ -88,6 +103,36 @@ const itVideo = VIDEO ? it : it.skip;
         const fromMock = await mockFrameOf(scene, scene.characterProps());
         const fromRemotion = changedBox(await frameOf(scene.characterProps()), scene.art);
         expectBoxNear(changedBox(fromMock, scene.art), fromRemotion as PxRect);
+      },
+      120_000,
+    );
+
+    itVideo.each([
+      ['region', { x: 0, y: 0, w: 170, h: 153 }, undefined],
+      ['window', { x: 0, y: 0, w: 170, h: 153 }, { x: 4, y: -2, w: 180, h: 160 }],
+    ])(
+      'clipe de hoje (%s, sem alpha, box nem foreground): quadros iguais aos gravados do commit pai',
+      async (name, region, placement) => {
+        const props: SpotCanvasProps = {
+          ...scene.baseProps,
+          clip: {
+            src: scene.url('flat.mp4'),
+            region,
+            placement: placement ?? region,
+            featherPx: 8,
+            feather: { left: false, top: false, right: true, bottom: true },
+          },
+        };
+        const diffs: Array<string | null> = [];
+        for (const frame of [10, 40]) {
+          diffs.push(
+            await expectClipToday(
+              await stills.render(props, frame),
+              `clip-today-${name}-f${frame}`,
+            ),
+          );
+        }
+        expect(diffs).toEqual([null, null]);
       },
       120_000,
     );

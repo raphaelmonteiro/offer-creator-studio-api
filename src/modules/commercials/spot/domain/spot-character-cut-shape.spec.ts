@@ -62,6 +62,9 @@ describe('assertCharacterCutShape (400, D-1 e D-2)', () => {
     valid('full', {});
     valid('edge_cut', { ratio: null, touches: { kind: 'piece_edge', edge: 'left' } });
     valid('full', { ratio: null, touches: { kind: 'piece_edge', edge: 'bottom' } });
+    const blockEdge = { kind: 'block_edge', edge: 'top', blockId: COMPOSE_IDS.offers } as const;
+    valid('full', { ratio: null, touches: blockEdge });
+    valid('edge_cut', { ratio: null, touches: blockEdge });
     expect(invalid('full', { ratio: 0.5 })).toMatchObject({ path: 'blocks[4].cut.ratio' });
     expect(invalid('edge_cut', { ratio: 0.5 })).toMatchObject({ path: 'blocks[4].cut.ratio' });
   });

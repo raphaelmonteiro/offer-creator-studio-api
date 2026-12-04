@@ -28,9 +28,11 @@ const transparentPng = (
     .toBuffer();
 
 /**
- * Mídias de teste do personagem no `SpotCanvas`: um MP4 opaco (clipe de hoje, 2 s), um WebM VP9 com alfa (1 s) com
- * uma figura vermelha opaca em `figure` sobre fundo transparente e o PNG do plano da frente com uma faixa azul em
- * `band` (do tamanho do quadro `frame`). Gerados com ffmpeg real em `dir`, sem versionar nada.
+ * Mídias de teste do personagem no `SpotCanvas`: um WebM VP9 com alfa (1 s) com uma figura vermelha opaca em `figure`
+ * sobre fundo transparente, o PNG do plano da frente com uma faixa azul em `band` (do tamanho do quadro `frame`) e um
+ * MP4 opaco de 2 s (`flat.mp4`, `opaque`), o clipe de hoje, sem alfa: é a entrada do caso "clipe de hoje" de
+ * `spot-canvas-character.pixels.spec.ts`, comparado com os quadros gravados no commit pai, por isso é gerado com uma
+ * thread só. Gerados com ffmpeg real em `dir`, sem versionar nada.
  */
 export async function buildClipMedia(
   dir: string,

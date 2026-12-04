@@ -243,3 +243,15 @@ describe('characterFaceInFrameRule (D-9)', () => {
     expect(error.message).toBe('O personagem ficou todo fora da peça: traga-o para dentro.');
   });
 });
+
+describe('Sem teto no servidor (requisito "Tamanho", cenário "Teto do controle")', () => {
+  it.each([0.9, 1.2])(
+    'a lista inteira de regras aceita um personagem inteiro de rect.h %s, com o rosto dentro (o teto é só do controle)',
+    (h) => {
+      const descriptor = descriptorWithCharacter('full', rect(0.3, 0, 0.2, h));
+      expect(() =>
+        assertComposeRules(descriptor, composeRuleContext({ character: characterContext() })),
+      ).not.toThrow();
+    },
+  );
+});
