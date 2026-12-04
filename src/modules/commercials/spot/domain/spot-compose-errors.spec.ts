@@ -1,4 +1,5 @@
 import { HttpException } from '@nestjs/common';
+import { composeArtInvalid, SpotComposeArtInvalidError } from './spot-compose-art-invalid';
 import { composeErrorToHttp, composeInvalid, SpotComposeInvalidError } from './spot-compose-errors';
 import { SpotRuleError } from './spot-errors';
 
@@ -33,5 +34,17 @@ describe('composeErrorToHttp', () => {
 
   it('composeInvalid lança a recusa de estrutura', () => {
     expect(() => composeInvalid('blocks', 'sem fundo')).toThrow(SpotComposeInvalidError);
+  });
+
+  it('arte que não é PNG do formato vira 400 SPOT_COMPOSE_ART_INVALID, sem details', () => {
+    const http = composeErrorToHttp(
+      new SpotComposeArtInvalidError('A arte precisa ser uma imagem PNG.'),
+    ) as HttpException;
+    expect(http.getStatus()).toBe(400);
+    expect(http.getResponse()).toEqual({
+      code: 'SPOT_COMPOSE_ART_INVALID',
+      message: 'A arte precisa ser uma imagem PNG.',
+    });
+    expect(() => composeArtInvalid('x')).toThrow(SpotComposeArtInvalidError);
   });
 });
