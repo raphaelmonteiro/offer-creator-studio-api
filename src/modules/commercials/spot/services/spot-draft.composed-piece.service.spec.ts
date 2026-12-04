@@ -174,6 +174,30 @@ describe('PATCH draft do spot composto: a troca de qualidade refaz a estimativa 
     },
   );
 
+  it('o spot de 24 s da spec (abertura curta): Econômico de 2,44 passa a 5,08 em Premium, durationS continua 24 e produce traz composedEstimateUsd 5,08', async () => {
+    const descriptor = composeDescriptorFixture();
+    descriptor.speech.opening.text = 'Olá, gente!';
+    const document = composedSpotDocument(descriptor);
+    const world = draftSetup('draft', 3, document);
+
+    await world.service.update('u1', 's1', { expectedRevision: 3, tier: 'premium' });
+
+    const saved = savedDocument(world, 'draft');
+    if (saved.art.kind !== 'composed') throw new Error('o documento perdeu a arte composta');
+    expect(document.art.kind === 'composed' && document.art.composed.estimate).toEqual({
+      usd: 2.44,
+      durationS: 24,
+    });
+    expect(saved.art.composed.estimate).toEqual({ usd: 5.08, durationS: 24 });
+    const quote = composedQuoteUsd({
+      document: saved,
+      operation: 'produce',
+      quoteUsd: 5,
+      totalMs: 24_000,
+    });
+    expect(quote.composedEstimateUsd).toBe(5.08);
+  });
+
   it('o spot e o documento guardam o mesmo tier, e a cotação de produce traz o composedEstimateUsd novo', async () => {
     const world = draftSetup('draft', 3, economyDocument());
 
