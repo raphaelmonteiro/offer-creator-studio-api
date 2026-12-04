@@ -136,3 +136,20 @@ export function uploadWorld(options: UploadSpotOptions = {}) {
 }
 
 export const UPLOAD_CONFIG = {} as SpotComposedConfig;
+
+/** Sobe a arte recapturada do spot de teste pelo serviço do mundo, com o usuário e a configuração de teste. */
+export const uploaded = (
+  world: ReturnType<typeof uploadWorld>,
+  request: Awaited<ReturnType<typeof uploadRequest>>,
+) => world.service.upload(UPLOAD_USER, UPLOAD_SPOT, request, UPLOAD_CONFIG);
+
+/** A recusa HTTP da chamada: o status e o corpo (`code`, `message`); falha se a chamada não for recusada. */
+export async function refusedWith(call: Promise<unknown>) {
+  try {
+    await call;
+  } catch (err) {
+    const error = err as { getStatus(): number; getResponse(): Record<string, unknown> };
+    return { status: error.getStatus(), ...error.getResponse() };
+  }
+  throw new Error('devia ser recusado');
+}
