@@ -36,20 +36,19 @@ function logoPng(top: string | null, bottom?: string | null): Promise<Buffer> {
 }
 
 function setup(
-  clients: Array<{ id: string; logoUrl: string | null }>,
+  clients: Array<{ id: string; logoUrl: string | null; userId?: string }>,
   files: Record<string, Buffer>,
 ) {
-  const dataSource = {
-    getRepository: () => ({
-      findOneBy: async ({ id }: { id: string }) =>
-        clients.find((client) => client.id === id) ?? null,
-    }),
-  } as unknown as DataSource;
+  const findOneBy = jest.fn(
+    async ({ id }: { id: string }) => clients.find((client) => client.id === id) ?? null,
+  );
+  const dataSource = { getRepository: () => ({ findOneBy }) } as unknown as DataSource;
   const storage = {
     readUploadsFile: jest.fn(async (url: string) => files[url] ?? null),
   };
   return {
     storage,
+    findOneBy,
     service: new SpotLogoColorsService(dataSource, storage as unknown as McStorageService),
   };
 }
@@ -111,7 +110,20 @@ describe('SpotLogoColorsService.colorsOf', () => {
     ]);
   });
 
-  it('cliente inexistente ou de outro usuário (a consulta não acha) é 404 CLIENT_NOT_FOUND', async () => {
+  it('Cliente cadastrado por outro usuário: a consulta é só pelo id do cliente, e quem pede recebe as mesmas cores', async () => {
+    const ownerA = randomUUID();
+    const { service, findOneBy } = setup([{ id: ID, logoUrl: URL, userId: ownerA }], {
+      [URL]: await logoPng('#166534', '#D7261E'),
+    });
+
+    const forUserB = await service.colorsOf(ID);
+
+    expect(findOneBy).toHaveBeenCalledWith({ id: ID });
+    expect(forUserB.colors.map((color) => color.color)).toEqual(['#166534', '#D7261E']);
+    expect(await service.colorsOf(ID)).toEqual(forUserB);
+  });
+
+  it('Cliente inexistente ou apagado é 404 CLIENT_NOT_FOUND', async () => {
     const { service, storage } = setup([], {});
 
     expect(await httpFailure(service.colorsOf(ID))).toMatchObject({

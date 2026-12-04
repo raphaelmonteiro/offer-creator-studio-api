@@ -1,6 +1,7 @@
-import { HttpException } from '@nestjs/common';
+import { HttpException, ParseUUIDPipe } from '@nestjs/common';
 import type { Response } from 'express';
 import { randomUUID } from 'crypto';
+import { routeParam } from '../../../shared/testing/route-param.testutil';
 import type { SpotBackgroundListService } from './services/spot-background-list.service';
 import type { SpotLogoColorsService } from './services/spot-logo-colors.service';
 import type { SpotBackgroundRequestService } from './services/spot-background-request.service';
@@ -66,28 +67,59 @@ describe('SpotComposeBackgroundsController', () => {
     expect(result.replayed).toBe(true);
   });
 
-  it('corpo inválido é 400 antes de qualquer serviço, e a resposta não leva campo interno da entidade', async () => {
+  it('corpo inválido é 400 antes de qualquer serviço e nada é pedido', async () => {
     const { controller, res, requests } = setup(false);
 
     await expect(
       controller.request(USER, DRAFT, { ...body(), prompt: '' }, res),
     ).rejects.toBeInstanceOf(HttpException);
+    await expect(
+      controller.request(USER, DRAFT, { ...body(), model: 'x' }, res),
+    ).rejects.toMatchObject({
+      response: { code: 'SPOT_COMPOSE_BACKGROUND_REQUEST_INVALID', details: { field: 'model' } },
+    });
     expect(requests.request).not.toHaveBeenCalled();
-    const ok = await controller.request(USER, DRAFT, body(), res);
-    expect(Object.keys(ok).sort()).toEqual([
-      'createdAt',
-      'failureCode',
-      'failureMessage',
-      'format',
-      'height',
-      'id',
-      'imageUrl',
-      'prompt',
-      'replayed',
-      'status',
-      'thumbUrl',
-      'width',
-    ]);
+  });
+
+  it('Pedido aceito: a resposta é o objeto de geração da lista mais replayed, sem provedor, modelo, custo nem requestKey', async () => {
+    const { controller, res, row } = setup(false);
+
+    const accepted = await controller.request(USER, DRAFT, body(), res);
+
+    expect(accepted).toEqual({
+      id: row.id,
+      status: 'generating',
+      format: '9:16',
+      prompt: 'Raios de sol verdes',
+      imageUrl: null,
+      thumbUrl: null,
+      width: null,
+      height: null,
+      failureCode: null,
+      failureMessage: null,
+      createdAt: row.createdAt,
+      replayed: false,
+    });
+  });
+
+  it('Descrição aparada: o serviço recebe a descrição sem as pontas, e as 300 letras contam depois de aparar', async () => {
+    const { controller, res, requests } = setup(false);
+
+    await controller.request(USER, DRAFT, { ...body(), prompt: '  Raios de sol verdes  ' }, res);
+    await controller.request(USER, DRAFT, { ...body(), prompt: ` ${'a'.repeat(300)} ` }, res);
+
+    expect(requests.request).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      expect.objectContaining({ prompt: 'Raios de sol verdes' }),
+      expect.anything(),
+    );
+    expect(requests.request).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      expect.objectContaining({ prompt: 'a'.repeat(300) }),
+      expect.anything(),
+    );
   });
 
   it('a lista usa o usuário do token e a configuração do modo', async () => {
@@ -108,5 +140,28 @@ describe('SpotComposeBackgroundsController', () => {
     await controller.logoColorsOf(client);
 
     expect(logoColors.colorsOf).toHaveBeenCalledWith(client);
+  });
+
+  describe('Id malformado: as três rotas passam o id pelo ParseUUIDPipe, antes de qualquer serviço', () => {
+    it.each([
+      ['request', 'id'],
+      ['list', 'id'],
+      ['logoColorsOf', 'clientId'],
+    ])('%s: o parâmetro %s', (method, name) => {
+      expect(routeParam(SpotComposeBackgroundsController, method, name)?.pipes).toContain(
+        ParseUUIDPipe,
+      );
+    });
+
+    it('o pipe recusa "3f2a" com o 400 das rotas da 56, sem código do fundo, e deixa passar um uuid', async () => {
+      const pipe = new ParseUUIDPipe();
+      const meta = { type: 'param' as const, metatype: String, data: 'id' };
+
+      await expect(pipe.transform('3f2a', meta)).rejects.toMatchObject({ status: 400 });
+      await expect(pipe.transform('3f2a', meta)).rejects.not.toMatchObject({
+        response: { code: expect.stringContaining('BACKGROUND') },
+      });
+      await expect(pipe.transform(DRAFT, meta)).resolves.toBe(DRAFT);
+    });
   });
 });

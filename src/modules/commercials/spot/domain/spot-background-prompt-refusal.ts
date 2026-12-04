@@ -1,4 +1,4 @@
-import { findPriceInText } from './spot-script-guard';
+import { findPriceValueInText } from './spot-script-guard';
 
 /** O que a descrição do fundo pede e o fundo não leva (change 58, D-7): preço, texto escrito, logo ou pessoa. */
 export type SpotBackgroundRefusalCategory = 'price' | 'text' | 'logo' | 'person';
@@ -144,13 +144,13 @@ const earliest = (a: Found | null, b: Found | null): Found | null => {
 };
 
 /**
- * A recusa da descrição do fundo, ou `null` quando ela passa. A ordem das categorias é a de D-7: preço (o que
- * `findPriceInText` acha, o mesmo de `SPOT_TEXT_HAS_PRICE`), texto, logo e pessoa; dentro de cada uma vale o trecho que
+ * A recusa da descrição do fundo, ou `null` quando ela passa. A ordem das categorias é a de D-7: preço (só o valor com número que
+ * `findPriceValueInText` acha, D-22: "real" ou "centavos" soltos passam), texto, logo e pessoa; dentro de cada uma vale o trecho que
  * aparece primeiro. A comparação ignora acento e maiúsculas, e a palavra que vem até 3 palavras depois de "sem",
  * "nenhum", "nenhuma", "nada de" ou "não" não conta. Preço e texto entre aspas não têm negação.
  */
 export function refuseBackgroundPrompt(prompt: string): SpotBackgroundRefusal | null {
-  const price = findPriceInText(prompt);
+  const price = findPriceValueInText(prompt);
   if (price) return { category: 'price', match: price };
   const text = earliest(findQuoted(prompt), findTerm(prompt, TEXT_TERMS));
   if (text) return { category: 'text', match: text.match };

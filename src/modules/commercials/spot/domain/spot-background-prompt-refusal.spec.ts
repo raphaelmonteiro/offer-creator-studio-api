@@ -11,6 +11,15 @@ describe('refuseBackgroundPrompt: recusa da descrição do fundo (D-7)', () => {
     ['Pedido de logo', 'fundo vermelho com o logo do mercado', 'logo', 'logo'],
     ['Pedido de pessoa', 'feira com um vendedor sorrindo', 'person', 'vendedor'],
     ["marca d'água é logo", "fundo liso com marca d'água", 'logo', 'marca'],
+    ['Plural também conta', 'feira com vendedores sorrindo', 'person', 'vendedores'],
+    ['Plural de logo', 'fundo com os logos dos parceiros', 'logo', 'logos'],
+    ['Plural de texto', 'cartaz com textos grandes', 'text', 'textos'],
+    [
+      'Valor com número continua preço',
+      'bancada de feira com 10 reais na placa',
+      'price',
+      '10 reais',
+    ],
   ])('%s: %p', (_name, prompt, category, match) => {
     expect(refuseBackgroundPrompt(prompt)).toEqual({ category, match });
   });
@@ -27,6 +36,9 @@ describe('refuseBackgroundPrompt: recusa da descrição do fundo (D-7)', () => {
     'textura de papel amassado, supermercado ao fundo',
     'gentileza e marcado por riscos, marcenaria',
     'Fundo verde com degradê, clima de feirão',
+    'Mesa de madeira real, luz de fim de tarde',
+    'estilo real com muitos reais de brilho',
+    'centavos de luz dourada na bancada',
   ])('passa: %p', (prompt) => {
     expect(refuseBackgroundPrompt(prompt)).toBeNull();
   });
@@ -130,10 +142,11 @@ describe('refuseBackgroundPrompt: recusa da descrição do fundo (D-7)', () => {
       });
     });
 
-    it('os preços que o spot já recusa (findPriceInText) valem aqui', () => {
-      for (const prompt of ['fundo com 9,90', 'fundo de 10 reais', 'fundo com centavos']) {
+    it('os valores com número que o spot recusa valem aqui, e a palavra solta de dinheiro não (D-22)', () => {
+      for (const prompt of ['fundo com 9,90', 'fundo de 10 reais', 'fundo com 90 centavos']) {
         expect(refuseBackgroundPrompt(prompt)?.category).toBe('price');
       }
+      expect(refuseBackgroundPrompt('fundo com centavos')).toBeNull();
     });
   });
 });

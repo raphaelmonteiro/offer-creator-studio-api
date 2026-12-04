@@ -57,6 +57,7 @@ describe('parseBackgroundRequest', () => {
     ['prompt null', { prompt: null }, 'prompt'],
     ['prompt número', { prompt: 7 }, 'prompt'],
     ['campo a mais', { extra: 1 }, 'extra'],
+    ['model (o provedor nunca vem do corpo)', { model: 'gpt-image-2' }, 'model'],
   ])('%s é 400 com o campo', (_name, over, field) => {
     expect(failedField(body(over))).toBe(field);
   });

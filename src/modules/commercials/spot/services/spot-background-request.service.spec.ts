@@ -200,15 +200,63 @@ describe('SpotBackgroundRequestService.request', () => {
     expect(world.queue.publish).not.toHaveBeenCalled();
   });
 
-  it('o máximo configurado vale: com 2 e 2 prontas, details { max: 2, count: 2 }', async () => {
+  it('Limite configurado: com 2 e 2 prontas, details { max: 2, count: 2 } e a mensagem com "as 2 imagens"', async () => {
     const { world, ask, seed } = setup();
     world.config.aiBackgroundsMax = 2;
     seed('ready', 'ready');
 
     expect(await httpFailure(ask())).toMatchObject({
       status: 422,
-      body: { code: 'SPOT_COMPOSE_BACKGROUND_LIMIT_REACHED', details: { max: 2, count: 2 } },
+      body: {
+        code: 'SPOT_COMPOSE_BACKGROUND_LIMIT_REACHED',
+        message:
+          'Esta peça já usou as 2 imagens por IA. Escolha um dos fundos gerados, ou use cor ou degradê, que não têm custo.',
+        details: { max: 2, count: 2 },
+      },
     });
+  });
+
+  it('Limite de uma imagem: com o máximo em 1 e 1 pronta, a mensagem diz "1 imagem" e details { max: 1, count: 1 }', async () => {
+    const { world, ask, seed } = setup();
+    world.config.aiBackgroundsMax = 1;
+    seed('ready');
+
+    expect(await httpFailure(ask())).toEqual({
+      status: 422,
+      body: {
+        code: 'SPOT_COMPOSE_BACKGROUND_LIMIT_REACHED',
+        message:
+          'Esta peça já usou 1 imagem por IA. Escolha um dos fundos gerados, ou use cor ou degradê, que não têm custo.',
+        details: { max: 1, count: 1 },
+      },
+    });
+    expect(world.queue.publish).not.toHaveBeenCalled();
+  });
+
+  it('Real sem valor não é preço: a descrição com "real" solto passa e a geração é criada', async () => {
+    const { world, ask } = setup();
+
+    const { background } = await ask({ prompt: 'Mesa de madeira real, luz de fim de tarde' });
+
+    expect(background.status).toBe('generating');
+    expect(world.backgrounds).toHaveLength(1);
+    expect(world.published).toHaveLength(1);
+  });
+
+  it('Valor com número continua preço: "10 reais" é 422 PROMPT_REFUSED com o valor inteiro em match, sem gravar', async () => {
+    const { world, ask } = setup();
+
+    expect(
+      await httpFailure(ask({ prompt: 'bancada de feira com 10 reais na placa' })),
+    ).toMatchObject({
+      status: 422,
+      body: {
+        code: 'SPOT_COMPOSE_BACKGROUND_PROMPT_REFUSED',
+        details: { category: 'price', match: '10 reais' },
+      },
+    });
+    expect(world.backgrounds).toEqual([]);
+    expect(world.queue.publish).not.toHaveBeenCalled();
   });
 
   it('falha não conta: 3 prontas e 2 falhas aceitam o pedido', async () => {

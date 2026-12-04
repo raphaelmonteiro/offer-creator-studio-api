@@ -39,12 +39,15 @@ export const backgroundBusy = (generatingId: string): HttpException =>
     { generatingId },
   );
 
+/** "1 imagem" ou "as N imagens": o número que o limite configurado deixa no texto. */
+const imagesOf = (max: number): string => (max === 1 ? '1 imagem' : `as ${max} imagens`);
+
 /** O limite de imagens da peça (prontas mais em andamento); código próprio, diferente do `SPOT_COMPOSE_BACKGROUNDS_LIMIT` do descritor (56 D-25). */
 export const backgroundLimitReached = (max: number, count: number): HttpException =>
   backgroundError(
     HttpStatus.UNPROCESSABLE_ENTITY,
     'SPOT_COMPOSE_BACKGROUND_LIMIT_REACHED',
-    `Esta peça já usou as ${max} imagens por IA. Escolha um dos fundos gerados, ou use cor ou degradê, que não têm custo.`,
+    `Esta peça já usou ${imagesOf(max)} por IA. Escolha um dos fundos gerados, ou use cor ou degradê, que não têm custo.`,
     { max, count },
   );
 

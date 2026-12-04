@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { settleQuietly } from '../../services/mc-kit-image-ledger';
+import { settleQuietly } from './settle-quietly';
 import type { SpotBackgroundFailureCode } from '../domain/spot-background-status';
 import type { McSpotComposeBackground } from '../entities/mc-spot-compose-background.entity';
 import { SpotLedgerService } from './spot-ledger.service';

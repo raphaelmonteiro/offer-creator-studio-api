@@ -184,7 +184,7 @@ export class AnimationQueueService implements QueuePort, OnModuleInit, OnModuleD
     handler: (data: T, jobId: string) => Promise<void>,
     admit: () => boolean = () => true,
   ): Promise<void> {
-    if (!this.boss) throw new Error('Fila não inicializada');
+    if (!this.boss) throw new Error(QUEUE_NOT_READY_MESSAGE);
     await this.boss.work<T>(
       queue,
       { teamSize: concurrency, teamConcurrency: concurrency, newJobCheckIntervalSeconds: 2 },
