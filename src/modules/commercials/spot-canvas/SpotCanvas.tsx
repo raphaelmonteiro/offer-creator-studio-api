@@ -8,6 +8,8 @@ import {
   useVideoConfig,
 } from 'remotion';
 import { fitTextFontSize, highlightOpacity, PxRect } from './spot-canvas.geometry';
+import { highlightSourceOf } from './spot-canvas.highlight-source';
+import { liftEffect } from './spot-canvas.lift';
 import type { SpotCanvasHighlight, SpotCanvasLayer, SpotCanvasProps } from './spot-canvas.props';
 
 /** Fonte provisória do texto desenhado por código: a DejaVu Sans do contêiner (design D3). */
@@ -143,6 +145,34 @@ const Highlight: React.FC<{ highlight: SpotCanvasHighlight; frame: number }> = (
   );
 };
 
+/**
+ * Destaque `lift` do beat: o recorte da caixa, lido de `highlightSrc ?? artSrc`, cresce pelo centro
+ * com sombra, com a curva da moldura. A imagem é a `Img` do Remotion (o render espera o carregamento).
+ */
+const LiftHighlight: React.FC<{
+  highlight: SpotCanvasHighlight;
+  frame: number;
+  src: string;
+  size: PxRect;
+}> = ({ highlight, frame, src, size }) => {
+  const t = highlightOpacity(frame, highlight.fromFrame, highlight.toFrame);
+  if (t <= 0) return null;
+  return (
+    <div style={{ ...rectStyle(highlight.box), ...liftEffect(t) }}>
+      <Img
+        src={src}
+        style={{
+          position: 'absolute',
+          left: -highlight.box.x,
+          top: -highlight.box.y,
+          width: size.w,
+          height: size.h,
+        }}
+      />
+    </div>
+  );
+};
+
 /** Único preset de fundo (arte do Chroma): um brilho suave que cruza o quadro a cada 4 s. */
 const ChromaSheen: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   const phase = (frame % (fps * 4)) / (fps * 4);
@@ -177,9 +207,19 @@ export const SpotCanvas: React.FC<SpotCanvasProps> = (props) => {
       {props.layers.map((layer) => (
         <CoverageLayer key={layer.id} layer={layer} artSrc={props.artSrc} size={size} />
       ))}
-      {props.highlights.map((h) => (
-        <Highlight key={h.id} highlight={h} frame={frame} />
-      ))}
+      {props.highlights.map((h) =>
+        h.style === 'lift' ? (
+          <LiftHighlight
+            key={h.id}
+            highlight={h}
+            frame={frame}
+            src={highlightSourceOf(props)}
+            size={size}
+          />
+        ) : (
+          <Highlight key={h.id} highlight={h} frame={frame} />
+        ),
+      )}
       {props.vignette ? (
         <AbsoluteFill
           style={{

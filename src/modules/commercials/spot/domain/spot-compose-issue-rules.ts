@@ -1,6 +1,8 @@
 import { characterGoneIssue, clientGoneIssue, imageGoneIssue } from './spot-compose-issues-refs';
 import { cardsLimitIssue, spokenLimitIssue } from './spot-compose-issues-limits';
 import { emptyTextIssues, headerLogoIssues } from './spot-compose-header-footer-issues';
+import { cardCoveredIssue } from './spot-compose-issues-covered';
+import { durationOutOfRangeIssue } from './spot-compose-issues-speech';
 import {
   characterHiddenIssue,
   characterMissingIssue,
@@ -34,6 +36,8 @@ export const SPOT_COMPOSE_ISSUE_RULES: readonly SpotComposeIssueRule[] = [
   cardsLimitIssue,
   spokenLimitIssue,
   backgroundGoneIssue,
+  durationOutOfRangeIssue,
+  cardCoveredIssue,
 ];
 
 /** As pendências do rascunho e se o vídeo pode ser criado (nenhuma pendência bloqueia). Pura. */

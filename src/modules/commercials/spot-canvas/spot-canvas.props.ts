@@ -26,7 +26,14 @@ export interface SpotCanvasHighlight {
   toFrame: number;
   color: string;
   thickness: number;
+  /**
+   * Ausente = `'frame'` (a moldura de hoje). `'lift'`: recorte da arte na caixa que cresce até 1,04×
+   * pelo centro, com sombra (60, D-19); `color` e `thickness` não valem para ele.
+   */
+  style?: 'frame' | 'lift';
 }
+
+const HIGHLIGHT_STYLES: ReadonlyArray<string> = ['frame', 'lift'];
 
 /** Props da composição `SpotCanvas` (JSON puro: vão por `inputProps`). */
 export type SpotCanvasProps = {
@@ -36,6 +43,11 @@ export type SpotCanvasProps = {
   durationInFrames: number;
   /** URL http da arte ORIGINAL (a camada 0 é ela, a 1:1). */
   artSrc: string;
+  /**
+   * Fonte dos pixels do destaque `lift`. Ausente = `artSrc` (os pixels de hoje); presente e vazio é
+   * recusado. A 62 o preenche com a arte achatada no spot composto (o card fica no plano da frente).
+   */
+  highlightSrc?: string;
   /** Clipe do personagem; `null` desenha só a arte (quadro de teste). */
   clip: null | {
     src: string;
@@ -83,6 +95,9 @@ function layerIssues(layer: SpotCanvasLayer, props: SpotCanvasProps): string[] {
 function highlightIssues(h: SpotCanvasHighlight, props: SpotCanvasProps): string[] {
   const issues: string[] = [];
   if (h.toFrame <= h.fromFrame) issues.push(`destaque ${h.id} com intervalo vazio`);
+  if (h.style !== undefined && !HIGHLIGHT_STYLES.includes(h.style)) {
+    issues.push(`destaque ${h.id} com estilo desconhecido (${String(h.style)})`);
+  }
   const box = rectIssue(`destaque ${h.id}`, h.box, props);
   if (box) issues.push(box);
   return issues;
@@ -96,6 +111,12 @@ function clipIssues(clip: NonNullable<SpotCanvasProps['clip']>, props: SpotCanva
   return issues;
 }
 
+function highlightSrcIssues(props: SpotCanvasProps): string[] {
+  return props.highlightSrc !== undefined && !props.highlightSrc
+    ? ['fonte do destaque (highlightSrc) vazia']
+    : [];
+}
+
 /** Validação manual das props (sem `zod` novo, design 10.7): lista de problemas, vazia = válidas. */
 export function spotCanvasPropsIssues(props: SpotCanvasProps): string[] {
   const issues: string[] = [];
@@ -105,6 +126,7 @@ export function spotCanvasPropsIssues(props: SpotCanvasProps): string[] {
   if (props.width % 2 !== 0 || props.height % 2 !== 0) issues.push('dimensões precisam ser pares');
   if (!props.artSrc) issues.push('arte sem URL');
   if (!props.audioSrc) issues.push('áudio sem URL');
+  issues.push(...highlightSrcIssues(props));
   if (props.clip) issues.push(...clipIssues(props.clip, props));
   for (const layer of props.layers) issues.push(...layerIssues(layer, props));
   for (const h of props.highlights) issues.push(...highlightIssues(h, props));

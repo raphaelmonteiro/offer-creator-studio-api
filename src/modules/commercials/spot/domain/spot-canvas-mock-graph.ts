@@ -66,7 +66,8 @@ function overlayFilters(props: SpotCanvasProps, start: string): string[] {
     }
     last = `o${i + 1}`;
   });
-  const marks = props.highlights.map(
+  const framed = props.highlights.filter((h) => h.style !== 'lift');
+  const marks = framed.map(
     (h) =>
       `drawbox=x=${h.box.x}:y=${h.box.y}:w=${h.box.w}:h=${h.box.h}:color=${hex(h.color)}@1:t=${h.thickness}:enable='between(t,${secs(h.fromFrame, props.fps)},${secs(h.toFrame, props.fps)})'`,
   );
@@ -96,8 +97,9 @@ function filterGraph(props: SpotCanvasProps): string[] {
 /**
  * Render mock do spot (`MC_PIPELINE_PROVIDER=mock`): MESMA geometria da composição, em ffmpeg —
  * arte a 1:1, clipe recortado à região com feather, camadas de cobertura por recorte pixel-exato
- * ou retângulo de fundo, moldura do destaque por `drawbox` — e saída SEM perdas
- * (`libx264rgb -crf 0`, rgb24), o que permite provar a diferença zero bit a bit fora da região.
+ * ou retângulo de fundo, moldura do destaque `frame` por `drawbox` (o `lift` não é desenhado no
+ * mock: sem moldura e sem efeito; o aumento e a sombra só existem no render Remotion) — e saída
+ * SEM perdas (`libx264rgb -crf 0`, rgb24), o que permite provar a diferença zero bit a bit fora da região.
  * O destaque do mock é liga/desliga (sem o easing de 4 quadros da composição).
  */
 export function buildSpotMockArgs(
