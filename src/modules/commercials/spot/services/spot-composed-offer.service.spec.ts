@@ -12,8 +12,7 @@ import { changedDescriptor, macaroniAt } from './spot-composed-art-upload.testut
 import { SpotComposedOfferService } from './spot-composed-offer.service';
 
 const CLAIM = jest.fn();
-jest.mock('./spot-composed-upload-lookup', () => ({
-  ...jest.requireActual('./spot-composed-upload-lookup'),
+jest.mock('./spot-composed-upload-claim', () => ({
   claimComposedUpload: (...args: unknown[]) => CLAIM(...args),
 }));
 

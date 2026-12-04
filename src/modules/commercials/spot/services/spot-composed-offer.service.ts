@@ -5,7 +5,8 @@ import { assertComposedOperationAllowed } from '../domain/spot-composed-operatio
 import { planComposedOffer } from '../domain/spot-composed-offer-plan';
 import { composedArtUsed } from '../domain/spot-composed-upload-errors';
 import { parseOperationParams } from '../domain/spot-operation-params';
-import { claimComposedUpload, findComposedUpload } from './spot-composed-upload-lookup';
+import { claimComposedUpload } from './spot-composed-upload-claim';
+import { findComposedUpload } from './spot-composed-upload-lookup';
 import { OperationContext, SpotOperationsService } from './spot-operations.service';
 import { SpotSpeechOperationService } from './spot-speech-operation.service';
 
