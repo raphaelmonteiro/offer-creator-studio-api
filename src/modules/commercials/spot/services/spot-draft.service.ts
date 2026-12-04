@@ -10,7 +10,12 @@ import { migrateSpotDocument } from '../domain/spot-document.migrations';
 import { parseSpotConfig } from '../domain/spot-engine-config';
 import { collectCharacterIssues } from '../domain/spot-character-issues';
 import { assertPatchKeepsComposedArt } from '../domain/spot-composed-art-locked';
-import { assertComposedRegionsFixed } from '../domain/spot-composed-operations';
+import { requireSpotComposedConfig } from '../domain/spot-compose-config';
+import {
+  assertComposedPatchFixed,
+  assertComposedRegionsFixed,
+} from '../domain/spot-composed-operations';
+import { withComposedEstimateOfTier } from '../domain/spot-composed-tier-estimate';
 import { SpotRuleError, spotErrorToHttp } from '../domain/spot-errors';
 import {
   assertInitialWindowCoversCharacter,
@@ -65,7 +70,11 @@ export class SpotDraftService {
       const current = migrateSpotDocument(version.document);
       // antes de ler o catálogo: a oferta do spot composto é um card do descritor
       assertPatchKeepsComposedArt(current, { products: dto.offers, coverage: dto.coverage });
+      assertComposedPatchFixed(current, dto);
       next = applyDraftPatch(current, await this.toPatch(dto), parseSpotConfig().offersMax);
+      if (next.tier !== current.tier) {
+        next = withComposedEstimateOfTier(next, requireSpotComposedConfig());
+      }
     } catch (err) {
       throw spotErrorToHttp(err);
     }
