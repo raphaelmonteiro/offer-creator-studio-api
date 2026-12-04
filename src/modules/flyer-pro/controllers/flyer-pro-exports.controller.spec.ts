@@ -1,12 +1,8 @@
 import { RequestMethod } from '@nestjs/common';
-import {
-  GUARDS_METADATA,
-  METHOD_METADATA,
-  PATH_METADATA,
-  ROUTE_ARGS_METADATA,
-} from '@nestjs/common/constants';
+import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
+import { routeParam } from '../../../shared/testing/route-param.testutil';
 import type { CreateFlyerProExportDto } from '../dto/create-flyer-pro-export.dto';
 import type { FlyerProExportsService } from '../services/flyer-pro-exports.service';
 import { DocumentIdPipe } from './flyer-pro-documents.controller';
@@ -20,14 +16,6 @@ function setup() {
   const controller = new FlyerProExportsController(exports as unknown as FlyerProExportsService);
   return { controller, exports, res: res as unknown as Response & typeof res };
 }
-
-/** Os pipes de cada parâmetro do handler, na ordem dos parâmetros. */
-const pipesOf = (handler: 'register' | 'list'): unknown[][] =>
-  Object.values<{ pipes: unknown[]; index: number }>(
-    Reflect.getMetadata(ROUTE_ARGS_METADATA, FlyerProExportsController, handler),
-  )
-    .sort((a, b) => a.index - b.index)
-    .map((arg) => arg.pipes);
 
 describe('FlyerProExportsController', () => {
   it('é /flyer-pro/documents/:id/exports (o prefixo /v1 vem do app) e exige o guard JWT', () => {
@@ -45,7 +33,9 @@ describe('FlyerProExportsController', () => {
 
     expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe('/');
     expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(RequestMethod.POST);
-    expect(pipesOf('register')[0]).toContain(DocumentIdPipe);
+    expect(routeParam(FlyerProExportsController, 'register', 'id')?.pipes).toContain(
+      DocumentIdPipe,
+    );
     await expect(controller.register('d1', dto, { id: 'u1' }, res)).resolves.toBe(view);
 
     expect(exports.register).toHaveBeenCalledWith('d1', dto, 'u1');
@@ -69,7 +59,7 @@ describe('FlyerProExportsController', () => {
 
     expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe('/');
     expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(RequestMethod.GET);
-    expect(pipesOf('list')[0]).toContain(DocumentIdPipe);
+    expect(routeParam(FlyerProExportsController, 'list', 'id')?.pipes).toContain(DocumentIdPipe);
     await expect(controller.list('d1', { page: 2 })).resolves.toBe(page);
 
     expect(exports.list).toHaveBeenCalledWith('d1', { page: 2 });

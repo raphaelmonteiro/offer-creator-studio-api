@@ -1,12 +1,8 @@
 import { RequestMethod } from '@nestjs/common';
-import {
-  GUARDS_METADATA,
-  METHOD_METADATA,
-  PATH_METADATA,
-  ROUTE_ARGS_METADATA,
-} from '@nestjs/common/constants';
+import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
+import { routeParam } from '../../../shared/testing/route-param.testutil';
 import type { CreateFlyerProDocumentDto } from '../dto/create-flyer-pro-document.dto';
 import type { UpdateFlyerProCursorDto } from '../dto/update-flyer-pro-cursor.dto';
 import type { SaveFlyerProDocumentDto } from '../dto/save-flyer-pro-document.dto';
@@ -136,16 +132,11 @@ describe('FlyerProDocumentsController', () => {
     const page = { data: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } };
     imports.list.mockResolvedValue(page);
     const handler = FlyerProDocumentsController.prototype.listImports;
-    const args = Reflect.getMetadata(
-      ROUTE_ARGS_METADATA,
-      FlyerProDocumentsController,
-      'listImports',
-    );
 
     expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(':id/imports');
     expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(RequestMethod.GET);
     expect(
-      Object.values<{ pipes: unknown[] }>(args).some((a) => a.pipes.includes(DocumentIdPipe)),
+      routeParam(FlyerProDocumentsController, 'listImports', 'id')?.pipes.includes(DocumentIdPipe),
     ).toBe(true);
     await expect(controller.listImports('d1', { fileHash: 'h', page: 2 })).resolves.toBe(page);
     expect(imports.list).toHaveBeenCalledWith('d1', { fileHash: 'h', page: 2 });
