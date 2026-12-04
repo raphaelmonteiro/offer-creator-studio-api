@@ -217,11 +217,11 @@ export function composeDescriptorFixture(): SpotComposeDescriptor {
     arrangement: 'grid_footer',
     speech: {
       opening: {
-        text: 'Olá! Aqui é o Fazendeiro, do Mercado Bom Preço. Olha só as ofertas da semana!',
+        text: 'Olá! Aqui é o Fazendeiro, do Mercado Bom Preço.',
         source: 'operator',
       },
       closing: {
-        text: 'Corre pro Bom Preço! Ofertas válidas até domingo, na Rua das Flores, 120.',
+        text: 'Corre pro Bom Preço!',
         source: 'operator',
       },
     },
