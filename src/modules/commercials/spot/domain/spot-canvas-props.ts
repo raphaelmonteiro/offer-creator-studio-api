@@ -31,6 +31,9 @@ export function layerTextValue(
   return region.kind === 'name' ? beat.snapshot.name : '';
 }
 
+/** Faixas do card que o destaque `lift` do spot composto não desenha: a foto já é o card inteiro (60, D-19). */
+const STRIP_KINDS: ReadonlyArray<string> = ['name', 'price'];
+
 export interface BuildCanvasPropsInput {
   document: SpotDocument;
   compiled: Pick<SpotCompiled, 'totalMs' | 'highlights'>;
@@ -66,7 +69,8 @@ function layersFor(input: BuildCanvasPropsInput, size: { width: number; height: 
 /**
  * Props do `SpotCanvas` a partir do documento e do roteiro compilado (puro). A arte entra a 1:1;
  * o clipe é recortado à região (quadro inteiro em `full_frame`) com feather nas bordas internas;
- * o destaque usa a janela de fala de cada beat (`compiled.highlights`).
+ * o destaque usa a janela de fala de cada beat (`compiled.highlights`). No spot de arte composta o
+ * destaque é `lift` (sem moldura), na foto do card (`:photo`) e não nas faixas `:name` e `:price`.
  */
 export function buildSpotCanvasProps(input: BuildCanvasPropsInput): SpotCanvasProps {
   const { document, compiled } = input;
@@ -76,6 +80,7 @@ export function buildSpotCanvasProps(input: BuildCanvasPropsInput): SpotCanvasPr
     ? { x: 0, y: 0, w: size.width, h: size.height }
     : fractionToPx(document.region, size);
   const byId = new Map(document.coverage.regions.map((r) => [r.id, r]));
+  const composed = document.art.kind === 'composed';
   return {
     width: size.width,
     height: size.height,
@@ -94,7 +99,7 @@ export function buildSpotCanvasProps(input: BuildCanvasPropsInput): SpotCanvasPr
     highlights: compiled.highlights.flatMap((h, i) =>
       h.coverageRegionIds.flatMap((id) => {
         const target = byId.get(id);
-        if (!target) return [];
+        if (!target || (composed && STRIP_KINDS.includes(target.kind))) return [];
         return [
           {
             id: `${id}#${i}`,
@@ -103,6 +108,7 @@ export function buildSpotCanvasProps(input: BuildCanvasPropsInput): SpotCanvasPr
             toFrame: Math.max(msToFrame(h.fromMs) + 1, msToFrame(h.toMs)),
             color: SPOT_HIGHLIGHT_COLOR,
             thickness: highlightThickness(size.width),
+            ...(composed ? { style: 'lift' as const } : {}),
           },
         ];
       }),
