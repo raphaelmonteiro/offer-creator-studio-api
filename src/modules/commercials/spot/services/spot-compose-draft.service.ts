@@ -1,9 +1,9 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, IsNull } from 'typeorm';
 import type { SpotComposedConfig } from '../domain/spot-compose-config';
 import type { SpotComposeDescriptor } from '../domain/spot-compose-descriptor';
-import { composeErrorToHttp } from '../domain/spot-compose-errors';
+import { composeErrorToHttp, composeInvalid } from '../domain/spot-compose-errors';
 import { composeIssuesOf } from '../domain/spot-compose-issue-rules';
 import {
   newComposeDescriptor,
@@ -89,6 +89,9 @@ export class SpotComposeDraftService {
     config: SpotComposedConfig,
   ): Promise<{ state: SpotComposeDraftState; created: boolean }> {
     try {
+      // o pipe global devolve o corpo `{}` sem validar: sem a chave, `findOneBy` ignoraria o `undefined` e acharia outro
+      // rascunho; a recusa é a mesma 400 `BAD_REQUEST` que o pipe dá ao corpo não vazio sem a chave
+      if (!dto.creationKey) throw new BadRequestException(['creationKey must be a UUID']);
       const document = dto.document ? parseComposeDocument(dto.document) : newComposeDescriptor();
       const existing = await this.findByKey(userId, dto.creationKey);
       if (existing) return { state: await this.stateOf(existing, config), created: false };
@@ -231,10 +234,14 @@ export class SpotComposeDraftService {
   }
 }
 
-/** Estrutura (400) e normalização do descritor que chegou no corpo, nesta ordem. */
+/**
+ * Presença (400 no `document`, que o pipe global não confere no corpo `{}`), estrutura (400) e normalização do
+ * descritor que chegou no corpo, nesta ordem.
+ */
 export function parseComposeDocument(
-  body: Parameters<typeof assertComposeStructure>[0],
+  body: Parameters<typeof assertComposeStructure>[0] | null | undefined,
 ): SpotComposeDescriptor {
+  if (!body) composeInvalid('document', 'O descritor da peça é obrigatório.');
   assertComposeStructure(body);
   return normalizeComposeDescriptor(body);
 }
