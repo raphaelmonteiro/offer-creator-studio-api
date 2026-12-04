@@ -1,7 +1,7 @@
 import { compiledFixture, spotDocFixture } from './spot-ops.fixture';
 import { SpotOperationsService } from './spot-operations.service';
 
-export type Row = Record<string, any>;
+export type Row = Record<string, unknown>;
 
 export const NEW_REGION = { x: 0, y: 0.592, w: 0.54, h: 0.408 };
 
@@ -45,7 +45,7 @@ export function setup(
     findOneOrFail: async () => spot,
     create: (e: { name: string }, row: Row) => ({ __e: e.name, ...row }),
     save: jest.fn(async (row: Row) => {
-      saved.push([row.__e, row]);
+      saved.push([row.__e as string, row]);
       return { ...row, id: row.id ?? 'copy-1' };
     }),
     update: jest.fn(async (e: { name: string }, w: unknown, p: Row) => {

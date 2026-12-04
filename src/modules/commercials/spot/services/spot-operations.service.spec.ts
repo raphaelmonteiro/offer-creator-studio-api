@@ -25,7 +25,7 @@ describe('SpotOperationsService.setRegion (D40)', () => {
       status: 'ready',
       measured: { inherited: true, inheritedFrom: 'c0', durationMs: 18_000 },
     });
-    expect(copy.measured.window.scale).toBe(0.98);
+    expect((copy.measured as { window: { scale: number } }).window.scale).toBe(0.98);
     expect(updates).toContainEqual(['McSpot', { id: 's1' }, { currentVersionId: version.id }]);
     expect(moves).toEqual([expect.objectContaining({ from: 'approved', to: 'assembling' })]);
     expect(queue.publish).toHaveBeenCalledWith(
@@ -50,7 +50,9 @@ describe('SpotOperationsService.setRegion (D40)', () => {
       coverage: { status: 'confirmed', source: 'operator', regions: [covered] },
       region: { x: 0.5, y: 0.66, w: 0.45, h: 0.34 },
     });
-    (ctx as Row).quote.params = { region: { x: 0.05, y: 0.62, w: 0.5, h: 0.378 } };
+    (ctx as { quote: { params: unknown } }).quote.params = {
+      region: { x: 0.05, y: 0.62, w: 0.5, h: 0.378 },
+    };
     expect(await fail(service.setRegion(ctx))).toMatchObject({
       code: 'SPOT_REGION_INVALID',
     });

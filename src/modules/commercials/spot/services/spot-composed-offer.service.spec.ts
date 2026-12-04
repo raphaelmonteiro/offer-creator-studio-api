@@ -1,4 +1,5 @@
 import { composedSpotDocument } from '../domain/spot-composed-document.testutil';
+import type { SpotDocument } from '../domain/spot-document';
 import {
   assetRepository,
   coffeeAt,
@@ -70,7 +71,7 @@ describe('SpotComposedOfferService.confirm: o preço mudou no spot composto (D-1
     await expect(service.confirm(ctx(OFFER_CARDS.macaroni))).resolves.toBe(true);
 
     expect(operations.reassemble).not.toHaveBeenCalled();
-    const [, document] = speech.confirmDocument.mock.calls[0] as [unknown, any];
+    const [, document] = speech.confirmDocument.mock.calls[0] as [unknown, SpotDocument];
     expect(document.art.composed.descriptor).toEqual(next);
     expect(document.beats.find((b: { id: string }) => b.id === OFFER_CARDS.macaroni)).toMatchObject(
       {
@@ -88,7 +89,7 @@ describe('SpotComposedOfferService.confirm: o preço mudou no spot composto (D-1
     await expect(service.confirm(current as never)).resolves.toBe(true);
 
     expect(speech.confirmDocument).not.toHaveBeenCalled();
-    const [, document] = operations.reassemble.mock.calls[0] as [unknown, any];
+    const [, document] = operations.reassemble.mock.calls[0] as [unknown, SpotDocument];
     expect(document.art.composed.descriptor).toEqual(next);
     expect(document.beats).toEqual(current.document.beats);
   });

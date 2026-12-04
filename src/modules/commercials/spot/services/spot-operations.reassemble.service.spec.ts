@@ -1,5 +1,5 @@
 import { composedSpotDocument } from '../domain/spot-composed-document.testutil';
-import { fail, Row, setup } from './spot-operations.testutil';
+import { fail, setup } from './spot-operations.testutil';
 
 const nextDocument = () => {
   const document = composedSpotDocument();
@@ -35,7 +35,7 @@ describe('SpotOperationsService.reassemble: só remonta com o documento novo (ca
       measured: { inherited: true, inheritedFrom: 'c0', durationMs: 18_000 },
       framing: { ok: true, score: 0.9 },
     });
-    expect(copy.measured.window).toEqual({ scale: 0.98, dx: 10, dy: -4 });
+    expect((copy.measured as { window: unknown }).window).toEqual({ scale: 0.98, dx: 10, dy: -4 });
     expect(updates).toContainEqual(['McSpot', { id: 's1' }, { currentVersionId: version.id }]);
     expect(moves).toEqual([expect.objectContaining({ from: 'approved', to: 'assembling' })]);
     expect(queue.publish).toHaveBeenCalledWith(
@@ -54,7 +54,7 @@ describe('SpotOperationsService.reassemble: só remonta com o documento novo (ca
     await service.reassemble(ctx, nextDocument());
 
     const copy = saved.find(([e]) => e === 'McSpotCandidate')![1];
-    expect(copy.measured.window).toEqual({ scale: 1.2, dx: 3, dy: -7 });
+    expect((copy.measured as { window: unknown }).window).toEqual({ scale: 1.2, dx: 3, dy: -7 });
   });
 
   it('o gancho do uso único roda depois de a cotação ser consumida e antes de a versão ser criada', async () => {
@@ -106,6 +106,6 @@ describe('SpotOperationsService.reassemble: só remonta com o documento novo (ca
       status: 409,
       code: 'REVISION_CONFLICT',
     });
-    expect(stale.saved as Row[]).toHaveLength(0);
+    expect(stale.saved).toHaveLength(0);
   });
 });
