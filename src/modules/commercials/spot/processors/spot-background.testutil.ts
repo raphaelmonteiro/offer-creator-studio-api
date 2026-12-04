@@ -69,6 +69,35 @@ export interface ProcessorWorld {
   cleanup(): Promise<void>;
 }
 
+/** O repositório das gerações em memória: só o que o processor usa (`findOneBy`, `existsBy` e `update`). */
+function memoryRepository(rows: McSpotComposeBackground[]) {
+  return {
+    findOneBy: async (where: Where) => {
+      const row = rows.find((other) => matches(other as never, where));
+      return row ? { ...row } : null;
+    },
+    existsBy: async (where: Where) => rows.some((other) => matches(other as never, where)),
+    update: async (where: Where, patch: Partial<McSpotComposeBackground>) => {
+      const hit = rows.filter((other) => matches(other as never, where));
+      hit.forEach((row) => Object.assign(row, patch));
+      return { affected: hit.length };
+    },
+  };
+}
+
+/** O mock sem latência (ou o que `wrap` fizer dele), com `generate` espiado. */
+function spiedProvider(
+  wrap?: (mock: SceneImageProvider) => SceneImageProvider,
+): SceneImageProvider {
+  const mock = new MockSceneImageProvider(
+    new ConfigService({ TEMPLATE_SCENE_MOCK_LATENCY_MS: '0' }),
+    async () => undefined,
+  );
+  const provider = wrap ? wrap(mock) : mock;
+  jest.spyOn(provider, 'generate');
+  return provider;
+}
+
 /** O mundo do processor: tabela em memória, ledger em memória, arquivos numa pasta temporária e (por padrão) o mock sem latência. */
 export async function processorWorld(
   options: {
@@ -83,27 +112,12 @@ export async function processorWorld(
   const uploadsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'spot-background-'));
   const rows: McSpotComposeBackground[] = [];
   const ledger: LedgerLine[] = [];
-  const repository = {
-    findOneBy: async (where: Where) => {
-      const row = rows.find((other) => matches(other as never, where));
-      return row ? { ...row } : null;
-    },
-    existsBy: async (where: Where) => rows.some((other) => matches(other as never, where)),
-    update: async (where: Where, patch: Partial<McSpotComposeBackground>) => {
-      const hit = rows.filter((other) => matches(other as never, where));
-      hit.forEach((row) => Object.assign(row, patch));
-      return { affected: hit.length };
-    },
-  };
-  const dataSource = { getRepository: () => repository } as unknown as DataSource;
+  const dataSource = {
+    getRepository: () => memoryRepository(rows),
+  } as unknown as DataSource;
   const storage = new McStorageService(new ConfigService({ UPLOAD_DEST: uploadsDir }));
   const files = options.files ? options.files(storage) : new SpotBackgroundFilesService(storage);
-  const mock = new MockSceneImageProvider(
-    new ConfigService({ TEMPLATE_SCENE_MOCK_LATENCY_MS: '0' }),
-    async () => undefined,
-  );
-  const provider = options.wrap ? options.wrap(mock) : mock;
-  jest.spyOn(provider, 'generate');
+  const provider = spiedProvider(options.wrap);
   const processor = new SpotBackgroundProcessor(
     dataSource,
     provider,

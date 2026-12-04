@@ -60,27 +60,24 @@ export interface BackgroundWorld {
   draftId: string;
 }
 
-/**
- * O mundo do pedido de fundo em memória: um rascunho do usuário, o repositório das gerações, a fila simulada e um
- * `transaction` que serializa as transações (o que o `FOR UPDATE` no rascunho faz) e desfaz as gravações quando a
- * função falha. A corrida real fica para o banco de e2e.
- */
-export function backgroundWorld(draft: Partial<McSpotComposeDraft> = {}): BackgroundWorld {
-  const draftId = randomUUID();
-  const drafts = [{ id: draftId, userId: USER, spotId: null, ...draft }] as McSpotComposeDraft[];
-  const backgrounds: McSpotComposeBackground[] = [];
-  const events: string[] = [];
-  const published: BackgroundWorld['published'] = [];
-  const publishFails: BackgroundWorld['publishFails'] = { message: null };
-  const queue = {
+/** A fila simulada: guarda o job publicado e falha, uma vez que `publishFails.message` esteja posta, com essa mensagem. */
+function fakeQueue(world: Pick<BackgroundWorld, 'events' | 'published' | 'publishFails'>) {
+  return {
     publish: jest.fn(async (name: string, data: unknown, options: Record<string, unknown>) => {
-      if (publishFails.message) throw new Error(publishFails.message);
-      events.push('publish');
-      published.push({ queue: name, data, options });
+      if (world.publishFails.message) throw new Error(world.publishFails.message);
+      world.events.push('publish');
+      world.published.push({ queue: name, data, options });
       return 'job';
     }),
   };
-  const repositories = new Map<unknown, unknown>([
+}
+
+/** Os repositórios em memória do rascunho e das gerações, como o pedido os lê e grava. */
+function fakeRepositories(
+  world: Pick<BackgroundWorld, 'drafts' | 'backgrounds' | 'events' | 'draftId'>,
+) {
+  const { drafts, backgrounds, events, draftId } = world;
+  return new Map<unknown, unknown>([
     [
       McSpotComposeDraft,
       {
@@ -108,6 +105,14 @@ export function backgroundWorld(draft: Partial<McSpotComposeDraft> = {}): Backgr
       },
     ],
   ]);
+}
+
+/** O `DataSource` simulado: o `transaction` serializa as transações (o `FOR UPDATE` no rascunho) e desfaz as gravações quando a função falha. */
+function fakeDataSource(
+  world: Pick<BackgroundWorld, 'backgrounds' | 'events'>,
+  repositories: Map<unknown, unknown>,
+): DataSource {
+  const { backgrounds, events } = world;
   const manager = {
     getRepository: (entity: unknown) => repositories.get(entity),
     update: async (_entity: unknown, where: Where, patch: Partial<McSpotComposeBackground>) => {
@@ -117,7 +122,7 @@ export function backgroundWorld(draft: Partial<McSpotComposeDraft> = {}): Backgr
     },
   };
   let turn: Promise<unknown> = Promise.resolve();
-  const dataSource = {
+  return {
     manager,
     getRepository: (entity: unknown) => repositories.get(entity),
     transaction: (fn: (m: unknown) => Promise<unknown>) => {
@@ -137,15 +142,28 @@ export function backgroundWorld(draft: Partial<McSpotComposeDraft> = {}): Backgr
       return run;
     },
   } as unknown as DataSource;
-  return {
-    drafts,
-    backgrounds,
-    events,
-    published,
-    publishFails,
-    dataSource,
-    queue,
-    config: composeConfigFixture(),
+}
+
+/**
+ * O mundo do pedido de fundo em memória: um rascunho do usuário, o repositório das gerações, a fila simulada e um
+ * `transaction` que serializa as transações (o que o `FOR UPDATE` no rascunho faz) e desfaz as gravações quando a
+ * função falha. A corrida real fica para o banco de e2e.
+ */
+export function backgroundWorld(draft: Partial<McSpotComposeDraft> = {}): BackgroundWorld {
+  const draftId = randomUUID();
+  const state = {
+    drafts: [{ id: draftId, userId: USER, spotId: null, ...draft }] as McSpotComposeDraft[],
+    backgrounds: [] as McSpotComposeBackground[],
+    events: [] as string[],
+    published: [] as BackgroundWorld['published'],
+    publishFails: { message: null } as BackgroundWorld['publishFails'],
     draftId,
+  };
+  const repositories = fakeRepositories(state);
+  return {
+    ...state,
+    dataSource: fakeDataSource(state, repositories),
+    queue: fakeQueue(state),
+    config: composeConfigFixture(),
   };
 }
