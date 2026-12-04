@@ -85,3 +85,14 @@ describe('applyDraftPatch no spot composto (SPOT_COMPOSED_ART_LOCKED)', () => {
     expect(next.coverage.regions.map((region) => region.offerBeatId)).toEqual([null, null, null]);
   });
 });
+
+describe('applyDraftPatch no spot composto: o gesto (set_preset) segue como hoje', () => {
+  it('a janela do personagem sobre um card não impede trocar o gesto: a guarda da silhueta é a da 61', () => {
+    const document = composed();
+    document.region = { x: 0.5, y: 0.05, w: 0.4, h: 0.4 };
+
+    const next = applyDraftPatch(document, { preset: 'comemora' }, 6);
+
+    expect(next.plan.preset).toBe('comemora');
+  });
+});

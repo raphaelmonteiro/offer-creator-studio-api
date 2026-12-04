@@ -48,3 +48,68 @@ describe('SpotQuoteService: guarda do personagem no spot composto (C-6)', () => 
     expect(saved).toEqual([]);
   });
 });
+
+describe('SpotQuoteService: operações no spot composto (D-18)', () => {
+  const code = (call: Promise<unknown>) =>
+    call.then(
+      () => null,
+      (err) => ({ status: err.status, code: err.response?.code, message: err.response?.message }),
+    );
+  const finalizedVersion = () => ({ ...composedVersion(), status: 'finalized', rounds: 1 });
+  const OFFER = '44444444-4444-4444-8444-444444444444';
+
+  it('set_region: 422 SPOT_COMPOSED_OPERATION_UNAVAILABLE com "o personagem fica onde você o pôs", nada cotado e sem conferir a silhueta', async () => {
+    const { service, saved, coverage } = setup(finalizedVersion());
+
+    expect(
+      await code(
+        service.quote('u1', 's1', {
+          operation: 'set_region',
+          params: { region: { x: 0.5, y: 0.5, w: 0.3, h: 0.3 } },
+        }),
+      ),
+    ).toEqual({
+      status: 422,
+      code: 'SPOT_COMPOSED_OPERATION_UNAVAILABLE',
+      message: 'Na peça composta, o personagem fica onde você o pôs na peça e não muda aqui.',
+    });
+    expect(saved).toEqual([]);
+    expect(coverage.assertSpotUncovered).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, null])(
+    'update_offer com composedArtUploadId %p: 422 SPOT_COMPOSED_ART_REQUIRED, sem ler o catálogo e sem cotar',
+    async (upload) => {
+      const { service, saved, products } = setup(finalizedVersion());
+
+      expect(
+        await code(
+          service.quote('u1', 's1', {
+            operation: 'update_offer',
+            params: { offerBeatId: OFFER, price: '19,90', composedArtUploadId: upload },
+          }),
+        ),
+      ).toEqual({
+        status: 422,
+        code: 'SPOT_COMPOSED_ART_REQUIRED',
+        message:
+          'Na peça composta, o preço muda pelo "O preço mudou" desta tela, que refaz a arte.',
+      });
+      expect(products.findOne).not.toHaveBeenCalled();
+      expect(saved).toEqual([]);
+    },
+  );
+
+  it('edit_script no spot composto: cotado como hoje (fala nova), com a silhueta conferida', async () => {
+    const { service, saved, coverage } = setup(finalizedVersion());
+
+    const view = await service.quote('u1', 's1', {
+      operation: 'edit_script',
+      params: { opening: 'Olha as ofertas da semana!' },
+    });
+
+    expect(view).toMatchObject({ operation: 'edit_script' });
+    expect(saved).toHaveLength(1);
+    expect(coverage.assertSpotUncovered).toHaveBeenCalledTimes(1);
+  });
+});

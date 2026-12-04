@@ -21,6 +21,8 @@ export type SpotOperationParams =
       name?: string;
       price?: string;
       unit?: string;
+      /** Só no spot composto: o upload da arte recapturada (`POST /spots/:id/composed-art`); `null` vale como ausente. */
+      composedArtUploadId?: string;
     }
   | { operation: 'edit_script'; opening?: string; closing?: string }
   | { operation: 'set_region'; region: SpotBox }
@@ -73,6 +75,12 @@ function typedField(
   return { [field]: trimmed };
 }
 
+/** `composedArtUploadId` do `update_offer`: `null` vale como ausente (L-24); o que não for uuid é 400. */
+function composedArtUploadOf(value: unknown): { composedArtUploadId?: string } {
+  if (value === undefined || value === null) return {};
+  return { composedArtUploadId: uuidOf(value, 'composedArtUploadId') };
+}
+
 /** Validação da forma de `params` por operação; forma errada é 400 (regra de negócio vem depois, 422). */
 export function parseOperationParams(operation: SpotOperation, raw: unknown): SpotOperationParams {
   const params = isRecord(raw) ? raw : {};
@@ -87,6 +95,7 @@ export function parseOperationParams(operation: SpotOperation, raw: unknown): Sp
         ...typedField(params.name, 'name'),
         ...typedField(params.price, 'price'),
         ...typedField(params.unit, 'unit'),
+        ...composedArtUploadOf(params.composedArtUploadId),
       };
     case 'edit_script': {
       const opening = text(params.opening, 'opening');

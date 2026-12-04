@@ -10,6 +10,7 @@ import { migrateSpotDocument } from '../domain/spot-document.migrations';
 import { parseSpotConfig } from '../domain/spot-engine-config';
 import { collectCharacterIssues } from '../domain/spot-character-issues';
 import { assertPatchKeepsComposedArt } from '../domain/spot-composed-art-locked';
+import { assertComposedRegionsFixed } from '../domain/spot-composed-operations';
 import { SpotRuleError, spotErrorToHttp } from '../domain/spot-errors';
 import {
   assertInitialWindowCoversCharacter,
@@ -77,6 +78,11 @@ export class SpotDraftService {
     const spot = await findOwnedSpot(this.dataSource, userId, spotId);
     const version = await currentVersionOf(this.dataSource, spot);
     const document = migrateSpotDocument(version.document);
+    try {
+      assertComposedRegionsFixed(document);
+    } catch (err) {
+      throw spotErrorToHttp(err);
+    }
     // em `full_frame` a região é o quadro inteiro: não há área livre a validar (O1)
     if (document.mode === 'full_frame') return { valid: true, issues: [], warnings: [] };
     const regions = dto.coverage

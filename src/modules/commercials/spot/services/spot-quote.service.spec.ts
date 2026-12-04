@@ -150,22 +150,6 @@ describe('SpotQuoteService', () => {
     ).toBe('SPOT_OFFER_PRODUCT_NOT_FOUND');
   });
 
-  it('update_offer no spot composto: 422 SPOT_COMPOSED_ART_LOCKED antes de ler o catálogo, nada cotado', async () => {
-    const composed = { ...withCard, art: { ...withCard.art, kind: 'composed' } };
-    const { service, saved, products } = setup({
-      status: 'finalized',
-      rounds: 1,
-      document: composed,
-    });
-    expect(
-      await code(
-        service.quote('u1', 's1', { operation: 'update_offer', params: { offerBeatId: OFFER_ID } }),
-      ),
-    ).toBe('SPOT_COMPOSED_ART_LOCKED');
-    expect(products.findOne).not.toHaveBeenCalled();
-    expect(saved).toHaveLength(0);
-  });
-
   it('update_offer sem região da oferta marcada: 422 SPOT_OFFER_REGION_MISSING, nada cotado', async () => {
     const { service, saved } = setup({ status: 'finalized', rounds: 1 });
     expect(

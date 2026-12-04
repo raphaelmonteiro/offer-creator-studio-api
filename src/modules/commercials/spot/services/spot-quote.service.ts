@@ -8,6 +8,7 @@ import { SpotCompiled } from '../domain/spot-compiled';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
 import { parseSpotConfig } from '../domain/spot-engine-config';
 import { SpotRuleError, spotErrorToHttp } from '../domain/spot-errors';
+import { assertComposedOperationAllowed } from '../domain/spot-composed-operations';
 import { parseOperationParams } from '../domain/spot-operation-params';
 import {
   assertGenerateAnotherCap,
@@ -112,6 +113,7 @@ export class SpotQuoteService {
     params: ReturnType<typeof parseOperationParams>,
   ): Promise<QuoteEstimate> {
     const document = migrateSpotDocument(version.document);
+    assertComposedOperationAllowed(document, params);
     const compiled = version.compiled as unknown as SpotCompiled | null;
     if (!compiled) throw new SpotRuleError('SPOT_NOT_COMPILED', 'Prepare o roteiro primeiro.');
     if (params.operation === 'generate_another') assertGenerateAnotherCap(version.rounds);
