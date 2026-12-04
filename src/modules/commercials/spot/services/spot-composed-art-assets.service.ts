@@ -1,0 +1,132 @@
+import { Injectable } from '@nestjs/common';
+import { createHash, randomUUID } from 'crypto';
+import { EntityManager } from 'typeorm';
+import { AnimationAsset } from '../../../../shared/media-assets/animation-asset.entity';
+import { McStorageService } from '../../services/mc-storage.service';
+import { SPOT_PIECE_SIZE, SpotPieceFormat } from '../domain/spot-piece-layout';
+import { SpotBackgroundFilesService } from './spot-background-files.service';
+import { flattenComposedArt } from './spot-composed-art-flatten';
+
+/** Um plano gravado em disco, ainda sem a linha de `animation_assets`. */
+export interface SpotComposedStoredPlane {
+  assetId: string;
+  url: string;
+  /** sha-256 do arquivo. */
+  hash: string;
+  bytes: number;
+  plane: 'back' | 'front' | 'flat';
+}
+
+/** Os planos da arte de uma criação: `front` é `null` sem bloco na frente do personagem, e então `flat` é o próprio `back`. */
+export interface SpotComposedStoredArt {
+  back: SpotComposedStoredPlane;
+  front: SpotComposedStoredPlane | null;
+  flat: SpotComposedStoredPlane;
+}
+
+export interface SpotComposedArtOrigin {
+  userId: string;
+  draftId: string;
+  format: SpotPieceFormat;
+  descriptorHash: string;
+}
+
+const planeOf = (
+  plane: SpotComposedStoredPlane['plane'],
+  url: string,
+  id: string,
+  file: Buffer,
+) => ({
+  assetId: id,
+  url,
+  hash: createHash('sha256').update(file).digest('hex'),
+  bytes: file.length,
+  plane,
+});
+
+/**
+ * Os arquivos da arte do spot composto (D-13): o plano de trás, o da frente e a arte achatada, gravados em
+ * `uploads/commercials/art/<usuário>/` com a escrita atômica do `McStorageService` e registrados em `animation_assets`
+ * como `video_art` `imported` (a arte do Chroma capturada no navegador), cada um com o sha-256 do arquivo. A criação do
+ * vídeo grava os arquivos antes da transação (`write`), insere as linhas dentro dela (`register`) e apaga os arquivos
+ * se ela falhar (`discard`): nunca asset sem arquivo, e nunca arquivo de outra criação (o nome leva o id do asset).
+ */
+@Injectable()
+export class SpotComposedArtAssetsService {
+  constructor(
+    private readonly storage: McStorageService,
+    private readonly files: SpotBackgroundFilesService,
+  ) {}
+
+  /**
+   * Achata os planos e grava os arquivos; sem plano da frente grava só o de trás. Se um arquivo falha, os que já
+   * estavam gravados são apagados e o erro segue.
+   */
+  async write(
+    userId: string,
+    planes: { art: Buffer; foreground: Buffer | null },
+  ): Promise<SpotComposedStoredArt> {
+    const dir = `commercials/art/${userId}`;
+    const written: string[] = [];
+    const save = async (plane: SpotComposedStoredPlane['plane'], file: Buffer) => {
+      const id = randomUUID();
+      const url = await this.storage.saveFile(dir, `compose-${plane}-${id}.png`, file);
+      written.push(url);
+      return planeOf(plane, url, id, file);
+    };
+    try {
+      const back = await save('back', planes.art);
+      if (!planes.foreground) return { back, front: null, flat: back };
+      const front = await save('front', planes.foreground);
+      const flat = await save('flat', await flattenComposedArt(planes.art, planes.foreground));
+      return { back, front, flat };
+    } catch (err) {
+      await this.files.remove(written);
+      throw err;
+    }
+  }
+
+  /** Insere as linhas dos planos gravados, no `manager` da transação da criação. */
+  async register(
+    manager: EntityManager,
+    origin: SpotComposedArtOrigin,
+    stored: SpotComposedStoredArt,
+  ): Promise<void> {
+    const { widthPx, heightPx } = SPOT_PIECE_SIZE[origin.format];
+    const planes = [stored.back, ...(stored.front ? [stored.front, stored.flat] : [])];
+    await manager.insert(
+      AnimationAsset,
+      planes.map((plane) => ({
+        id: plane.assetId,
+        userId: origin.userId,
+        kind: 'video_art' as const,
+        status: 'ready' as const,
+        name: `compose-${plane.plane}-${origin.draftId.slice(0, 8)}.png`,
+        origin: 'imported' as const,
+        fileUrl: plane.url,
+        mimeType: 'image/png',
+        width: widthPx,
+        height: heightPx,
+        fileSize: String(plane.bytes),
+        hasAlpha: plane.plane === 'front',
+        contentHash: plane.hash,
+        metadata: {
+          aspectRatio: origin.format,
+          composedPlane: plane.plane,
+          composedDraftId: origin.draftId,
+          composedDescriptorHash: origin.descriptorHash,
+        },
+      })),
+    );
+  }
+
+  /** Apaga os arquivos de uma criação que não chegou ao commit; o que já não existe não é erro. */
+  async discard(stored: SpotComposedStoredArt): Promise<void> {
+    const urls = new Set([
+      stored.back.url,
+      stored.flat.url,
+      ...(stored.front ? [stored.front.url] : []),
+    ]);
+    await this.files.remove([...urls]);
+  }
+}
