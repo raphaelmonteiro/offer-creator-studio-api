@@ -1,12 +1,16 @@
 import { HttpException, ParseUUIDPipe } from '@nestjs/common';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
 import type { Response } from 'express';
 import { randomUUID } from 'crypto';
+import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { routeParam } from '../../../shared/testing/route-param.testutil';
+import { McEnabledGuard } from '../mc-enabled.guard';
 import type { SpotBackgroundListService } from './services/spot-background-list.service';
 import type { SpotLogoColorsService } from './services/spot-logo-colors.service';
 import type { SpotBackgroundRequestService } from './services/spot-background-request.service';
 import { backgroundRow } from './services/spot-background.testutil';
 import { SpotComposeBackgroundsController } from './spot-compose-backgrounds.controller';
+import { SpotComposedEnabledGuard } from './spot-composed-enabled.guard';
 
 const USER = { id: randomUUID() };
 const DRAFT = randomUUID();
@@ -42,6 +46,22 @@ describe('SpotComposeBackgroundsController', () => {
   afterEach(() => {
     delete process.env.MC_FORMATS;
     delete process.env.MC_SPOT_COMPOSED_ENABLED;
+  });
+
+  it('Modo desligado: as três rotas ficam atrás de JWT, MC e do modo composto, nessa ordem, e o modo desligado é 404 SPOT_COMPOSED_DISABLED', () => {
+    expect(Reflect.getMetadata(GUARDS_METADATA, SpotComposeBackgroundsController)).toEqual([
+      JwtAuthGuard,
+      McEnabledGuard,
+      SpotComposedEnabledGuard,
+    ]);
+    process.env.MC_SPOT_COMPOSED_ENABLED = 'false';
+
+    expect(() => new SpotComposedEnabledGuard().canActivate()).toThrow(
+      expect.objectContaining({
+        status: 404,
+        response: { code: 'SPOT_COMPOSED_DISABLED', message: 'Recurso não disponível' },
+      }),
+    );
   });
 
   it('pedido novo: devolve a geração com replayed false e deixa o 202 do decorador', async () => {

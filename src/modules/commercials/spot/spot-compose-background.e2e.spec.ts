@@ -134,6 +134,14 @@ describeIfE2eDb('Compor a peça: fundo por IA (e2e)', () => {
       [draftId],
     );
 
+  /** Quantas linhas as tabelas do Template Pro e dos ativos de animação têm agora. */
+  const templateProRows = async (): Promise<number[]> =>
+    Promise.all(
+      ['template_scenes', 'template_scene_assets', 'animation_assets'].map(async (table) =>
+        Number((await h.dataSource.query(`SELECT count(*) AS n FROM ${table}`))[0].n),
+      ),
+    );
+
   let first: { draftId: string; generation: Generation; requestKey: string };
 
   it('sem token: 401 UNAUTHORIZED, nas três rotas', async () => {
@@ -153,6 +161,7 @@ describeIfE2eDb('Compor a peça: fundo por IA (e2e)', () => {
   it('pede com o mock até ready: 202, fila real, arquivo de 1080 × 1920 em uploads, uma linha no ledger fora dos custos do spot', async () => {
     const draft = await newDraft();
     const requestKey = randomUUID();
+    const templateProBefore = await templateProRows();
 
     const accepted = await ask(draft.id, { requestKey });
     expect(accepted.status).toBe(202);
@@ -193,6 +202,7 @@ describeIfE2eDb('Compor a peça: fundo por IA (e2e)', () => {
     expect(costs.map((row: { providerRequestId: string }) => row.providerRequestId)).not.toContain(
       line.providerRequestId,
     );
+    expect(await templateProRows()).toEqual(templateProBefore);
     first = { draftId: draft.id, generation, requestKey };
   });
 
