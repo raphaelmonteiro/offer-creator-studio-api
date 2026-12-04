@@ -95,6 +95,8 @@ describe('parseSpotConfig', () => {
       composedEnabled: false,
       composedCardsMax: 12,
       backgroundMaxPerPiece: 4,
+      backgroundProvider: 'mock',
+      backgroundEstimateUsd: 0.13,
     });
   });
   it('limiar de alinhamento e inspeção por variável (valor inválido derruba)', () => {

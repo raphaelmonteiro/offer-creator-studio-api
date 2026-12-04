@@ -189,7 +189,35 @@ export interface SpotConfig {
   composedCardsMax: number;
   /** `MC_SPOT_BACKGROUND_MAX_PER_PIECE`: limite de fundos gerados por peça composta (inteiro ≥ 1; padrão 4). */
   backgroundMaxPerPiece: number;
+  /** `MC_SPOT_BACKGROUND_PROVIDER`: `mock` (padrão; sem custo) ou `scene` (segue o provedor do Template Pro). */
+  backgroundProvider: SpotBackgroundProviderKind;
+  /** `MC_SPOT_BACKGROUND_ESTIMATE_USD`: US$ estimados por fundo gerado por IA (número ≥ 0; padrão 0,13). */
+  backgroundEstimateUsd: number;
 }
+
+export const SPOT_BACKGROUND_PROVIDERS = ['mock', 'scene'] as const;
+export type SpotBackgroundProviderKind = (typeof SPOT_BACKGROUND_PROVIDERS)[number];
+
+/** `MC_SPOT_BACKGROUND_PROVIDER`: `mock` (padrão e valor ausente) ou `scene`; outro valor derruba o boot citando os aceitos. */
+function parseBackgroundProvider(env: Env): SpotBackgroundProviderKind {
+  const variable = 'MC_SPOT_BACKGROUND_PROVIDER';
+  const raw = env[variable]?.trim();
+  if (!raw) return 'mock';
+  const found = SPOT_BACKGROUND_PROVIDERS.find((kind) => kind === raw.toLowerCase());
+  if (!found)
+    fail(variable, `valor inválido ("${raw}"; aceitos: ${SPOT_BACKGROUND_PROVIDERS.join(', ')})`);
+  return found;
+}
+
+/** `MC_SPOT_BACKGROUND_ESTIMATE_USD`: número ≥ 0; `abc`, `-1` e infinito derrubam o boot com o nome da variável. */
+function parseBackgroundEstimate(env: Env): number {
+  const variable = 'MC_SPOT_BACKGROUND_ESTIMATE_USD';
+  const raw = env[variable];
+  return raw?.trim() ? parseNumber(variable, 'valor', raw, 0) : DEFAULT_BACKGROUND_ESTIMATE_USD;
+}
+
+/** Origem do 0,13: o comentário de `TEMPLATE_SCENE_IMAGE_QUALITY` em `.env.example` (qualidade high, tamanho nativo). */
+const DEFAULT_BACKGROUND_ESTIMATE_USD = 0.13;
 
 /** Inteiro ≥ `min`: `1.5`, `abc` e vazio derrubam o boot com o nome da variável. */
 function parseInteger(env: Env, variable: string, fallback: number, min: number): number {
@@ -234,6 +262,8 @@ export function parseSpotConfig(env: Env = process.env): SpotConfig {
     composedEnabled: parseFlag(env, 'MC_SPOT_COMPOSED_ENABLED', false),
     composedCardsMax: parseInteger(env, 'MC_SPOT_COMPOSED_CARDS_MAX', 12, 1),
     backgroundMaxPerPiece: parseInteger(env, 'MC_SPOT_BACKGROUND_MAX_PER_PIECE', 4, 1),
+    backgroundProvider: parseBackgroundProvider(env),
+    backgroundEstimateUsd: parseBackgroundEstimate(env),
   };
 }
 
