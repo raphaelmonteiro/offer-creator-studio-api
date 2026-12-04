@@ -1,4 +1,4 @@
-import { SpotRuleError } from './spot-errors';
+import { composeNotReady } from './spot-compose-video-errors';
 import { freeTextBeat } from './spot-document.builder';
 import { composeBlocksOf } from './spot-compose-blocks-of';
 import { composeCoverageRegions } from './spot-compose-coverage';
@@ -79,10 +79,7 @@ function visibleCharacterRegion(descriptor: SpotComposeDescriptor): SpotBox {
     const bottom = Math.min(1, y + h);
     if (right > left && bottom > top) return { x: left, y: top, w: right - left, h: bottom - top };
   }
-  throw new SpotRuleError(
-    'SPOT_COMPOSE_NOT_READY',
-    'A peça tem pendências. Resolva-as para criar o vídeo.',
-  );
+  throw composeNotReady();
 }
 
 /**

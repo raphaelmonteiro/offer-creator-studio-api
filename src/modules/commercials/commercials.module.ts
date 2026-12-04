@@ -65,9 +65,11 @@ import { SpotController } from './spot/spot.controller';
 import { SpotCharacterCutoutController } from './spot/spot-character-cutout.controller';
 import { SpotComposeController } from './spot/spot-compose.controller';
 import { SpotComposeBackgroundsController } from './spot/spot-compose-backgrounds.controller';
+import { SpotComposeVideoController } from './spot/spot-compose-video.controller';
 import { SpotBackgroundProcessor } from './spot/processors/spot-background.processor';
 import { SPOT_COMPOSE_PROVIDERS } from './spot/services/spot-compose.providers';
 import { SPOT_COMPOSE_BACKGROUND_PROVIDERS } from './spot/services/spot-compose-background.providers';
+import { SPOT_COMPOSE_VIDEO_PROVIDERS } from './spot/services/spot-compose-video.providers';
 import { GeneratedArtController } from './spot/generated-art.controller';
 import { SpotGalleryItemsService } from './spot/services/spot-gallery-items.service';
 import { SpotCreateSourceService } from './spot/services/spot-create-source.service';
@@ -207,6 +209,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotComposeController,
     // 58: fundo por IA e cores do logo (parte 1 do "Compor a peça").
     SpotComposeBackgroundsController,
+    // 62: criação do vídeo a partir do rascunho (multipart: arte, plano da frente, revisão e hash).
+    SpotComposeVideoController,
     SpotCharacterCutoutController,
     GeneratedArtController,
     // spot-ator-unico (1.19): Bíblia do Personagem v0.
@@ -313,6 +317,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     ...SPOT_COMPOSE_PROVIDERS,
     // 58: o fundo por IA (fila, ledger e provedor de imagem), fora da lista que a suíte e2e da 56 monta.
     ...SPOT_COMPOSE_BACKGROUND_PROVIDERS,
+    // 62: a criação do vídeo (evento, preflight do render e resolvedor de motor), fora da lista que as suítes e2e montam.
+    ...SPOT_COMPOSE_VIDEO_PROVIDERS,
     ElevenLabsSttProvider,
     SpotSpokenCheckService,
     SpotQuoteService,
