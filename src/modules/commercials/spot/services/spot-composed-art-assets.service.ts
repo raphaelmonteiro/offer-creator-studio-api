@@ -50,8 +50,9 @@ const planeOf = (
  * Os arquivos da arte do spot composto (D-13): o plano de trás, o da frente e a arte achatada, gravados em
  * `uploads/commercials/art/<usuário>/` com a escrita atômica do `McStorageService` e registrados em `animation_assets`
  * como `video_art` `imported` (a arte do Chroma capturada no navegador), cada um com o sha-256 do arquivo. A criação do
- * vídeo grava os arquivos antes da transação (`write`), insere as linhas dentro dela (`register`) e apaga os arquivos
- * se ela falhar (`discard`): nunca asset sem arquivo, e nunca arquivo de outra criação (o nome leva o id do asset).
+ * vídeo grava os arquivos (`write`) dentro da transação que trava o rascunho, depois das recusas e antes das linhas
+ * (`register`); a arte recapturada grava antes da transação. Nas duas rotas, se a transação falha os arquivos são
+ * apagados (`discardQuietly`): nunca asset sem arquivo, e nunca arquivo de outra criação (o nome leva o id do asset).
  */
 @Injectable()
 export class SpotComposedArtAssetsService {

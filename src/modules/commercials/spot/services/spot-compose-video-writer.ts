@@ -32,8 +32,8 @@ export interface SpotComposeVideoWrite {
 
 /**
  * A gravação da criação do vídeo (D-15): monta o documento do spot composto e, na transação que já tem a trava do
- * rascunho, grava as linhas da arte, o spot, a versão 1, o evento e o `spotId` do rascunho. Os arquivos da arte são
- * gravados antes (`write`) e apagados se a transação falhar (`discard`).
+ * rascunho, grava os arquivos da arte (`write`, antes das linhas), as linhas da arte, o spot, a versão 1, o evento e o
+ * `spotId` do rascunho. Se a transação falha depois dos arquivos, a rota os apaga (`discard`).
  */
 @Injectable()
 export class SpotComposeVideoWriter {

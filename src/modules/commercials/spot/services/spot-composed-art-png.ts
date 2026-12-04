@@ -3,7 +3,7 @@ import type { RawImage } from '../../services/mc-body-tile-image';
 import { composeArtInvalid } from '../domain/spot-compose-art-invalid';
 import { SPOT_PIECE_SIZE, SpotPieceFormat } from '../domain/spot-piece-layout';
 
-/** Limite de cada arquivo da arte (o interceptor da rota usa o mesmo número). */
+/** Limite de cada arquivo da arte, conferido aqui (o interceptor das rotas aceita até 50 MB, `fileUploadOptions`, PV-7). */
 export const SPOT_COMPOSED_ART_MAX_BYTES = 15 * 1024 * 1024;
 
 async function metadataOf(file: Buffer): Promise<sharp.Metadata | null> {
