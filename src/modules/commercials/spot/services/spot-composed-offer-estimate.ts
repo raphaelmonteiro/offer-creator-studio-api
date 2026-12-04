@@ -8,13 +8,13 @@ import {
   QuoteEstimate,
   roundCost,
 } from '../domain/spot-quote';
-import { assertRegionFree } from '../domain/spot-region-guard';
 import { beatDurationMs } from './spot-quote-estimate';
 
 /**
  * Custo cotado do `update_offer` do spot composto (D-19): card falado com a fala mudada cobra o mesmo que hoje (TTS do beat,
  * conferência por STT e o clipe novo com 2 tomadas); card "só na tela" e card falado que só mudou a unidade ou o preço
- * "de" não refazem som nem clipe e só remontam, 0 crédito. A região do personagem tem de seguir livre, como na cotação de hoje.
+ * "de" não refazem som nem clipe e só remontam, 0 crédito. Não confere a região do personagem: no spot composto a guarda é a
+ * cobertura da silhueta (`assertSpotUncovered`), que `SpotQuoteService.estimate` já roda antes de chegar aqui.
  */
 export function estimateComposedOffer(args: {
   document: SpotDocument;
@@ -22,13 +22,6 @@ export function estimateComposedOffer(args: {
   plan: SpotComposedOfferPlan;
 }): QuoteEstimate {
   const { document, compiled, plan } = args;
-  assertRegionFree({
-    region: document.region,
-    coverage: document.coverage.regions,
-    art: document.art,
-    beats: document.beats,
-    mode: document.mode,
-  });
   const base = { operation: 'update_offer' as const, tier: document.tier };
   if (!plan.speechChanged) {
     return buildQuoteEstimate({
