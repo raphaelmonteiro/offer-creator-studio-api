@@ -4,9 +4,8 @@ import { DataSource } from 'typeorm';
 import { composeBlocksOf } from '../domain/spot-compose-blocks-of';
 import type { SpotComposeDescriptor } from '../domain/spot-compose-descriptor';
 import type { SpotComposeMissingRef } from '../domain/spot-compose-missing-ref';
-import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 import type { SpotComposeReferenceCheck } from './spot-compose-tokens';
-import { BIBLE_NOT_FOUND_ERROR, bibleNotApproved, findOwnedKit } from './spot-lookup';
+import { BIBLE_NOT_FOUND_ERROR, bibleNotApproved, findOwnedBible } from './spot-lookup';
 
 /**
  * O kit do personagem é do usuário e a versão da ficha fixada existe. `approved` e `superseded` servem; só `draft` é
@@ -22,12 +21,12 @@ export class SpotComposeKitRefCheck implements SpotComposeReferenceCheck {
   }): Promise<SpotComposeMissingRef[]> {
     const [character] = composeBlocksOf(ctx.document, 'character');
     if (!character) return [];
-    const kit = await findOwnedKit(this.dataSource, ctx.userId, character.kitId);
-    const bible = kit
-      ? await this.dataSource
-          .getRepository(McCharacterBibleVersion)
-          .findOneBy({ kitId: kit.id, version: character.bibleVersion })
-      : null;
+    const bible = await findOwnedBible(
+      this.dataSource,
+      ctx.userId,
+      character.kitId,
+      character.bibleVersion,
+    );
     if (bible?.status === 'draft') throw bibleNotApproved(character.kitId);
     if (bible) return [];
     return [

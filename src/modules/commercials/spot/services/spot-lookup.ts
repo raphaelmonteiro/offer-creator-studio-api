@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { McCharacterKit } from '../../entities/mc-character-kit.entity';
 import { SpotRuleError } from '../domain/spot-errors';
 import { McSpot } from '../entities/mc-spot.entity';
+import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { SpotDocument } from '../domain/spot-document';
 
@@ -66,6 +67,18 @@ export async function findOwnedKit(
 ): Promise<McCharacterKit | null> {
   const kit = await dataSource.getRepository(McCharacterKit).findOneBy({ id: kitId });
   return kit && kit.userId === userId ? kit : null;
+}
+
+/** A versão da ficha de um kit do usuário; kit de outro usuário, kit ou versão inexistente respondem igual (`null`). */
+export async function findOwnedBible(
+  dataSource: DataSource,
+  userId: string,
+  kitId: string,
+  version: number,
+): Promise<McCharacterBibleVersion | null> {
+  const kit = await findOwnedKit(dataSource, userId, kitId);
+  if (!kit) return null;
+  return dataSource.getRepository(McCharacterBibleVersion).findOneBy({ kitId: kit.id, version });
 }
 
 /** A ficha do personagem que o vídeo usaria não está pronta (422 `BIBLE_NOT_APPROVED`), com o `kitId` em `details`. */

@@ -7,7 +7,8 @@ import * as path from 'path';
 import { pipeline } from 'stream/promises';
 import { resolveUploadsDir } from '../../../common/config/uploads-dir';
 import { DEFAULT_CDN_URL } from '../../uploads/uploads.service';
-import { FILENAME_PATTERN, UUID_PATTERN, writeFileAtomic } from './scene-file-io';
+import { writeFileAtomic } from '../../../shared/fs/write-file-atomic';
+import { FILENAME_PATTERN, UUID_PATTERN } from './scene-file-io';
 import { SceneFilesService } from './scene-files.service';
 
 /**
