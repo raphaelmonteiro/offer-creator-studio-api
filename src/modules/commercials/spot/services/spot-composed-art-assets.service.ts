@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
 import { EntityManager } from 'typeorm';
 import { AnimationAsset } from '../../../../shared/media-assets/animation-asset.entity';
@@ -55,6 +55,8 @@ const planeOf = (
  */
 @Injectable()
 export class SpotComposedArtAssetsService {
+  private readonly logger = new Logger(SpotComposedArtAssetsService.name);
+
   constructor(
     private readonly storage: McStorageService,
     private readonly files: SpotBackgroundFilesService,
@@ -131,5 +133,18 @@ export class SpotComposedArtAssetsService {
       ...(stored.front ? [stored.front.url] : []),
     ]);
     await this.files.remove([...urls]);
+  }
+
+  /**
+   * `discard` de uma rota que já falhou: sem arquivos (`null`) não faz nada, e uma falha ao apagar só vai para o log,
+   * porque o erro que chega à rota é o da criação, não o da limpeza.
+   */
+  async discardQuietly(stored: SpotComposedStoredArt | null): Promise<void> {
+    if (!stored) return;
+    try {
+      await this.discard(stored);
+    } catch (err) {
+      this.logger.warn(`Arquivos da arte não apagados: ${(err as Error).message}`);
+    }
   }
 }

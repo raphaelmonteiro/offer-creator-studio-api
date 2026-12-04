@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { CommercialsService } from '../../commercials.service';
@@ -37,8 +37,6 @@ export interface SpotComposeVideoWrite {
  */
 @Injectable()
 export class SpotComposeVideoWriter {
-  private readonly logger = new Logger(SpotComposeVideoWriter.name);
-
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly art: SpotComposedArtAssetsService,
@@ -81,14 +79,9 @@ export class SpotComposeVideoWriter {
     return spot.id;
   }
 
-  /** Apaga os arquivos de uma criação que falhou; uma falha ao apagar só vai para o log (o erro que chega à rota é o da criação). */
+  /** Apaga os arquivos de uma criação que falhou (`discardQuietly`: o erro que chega à rota é o da criação). */
   async discard(written: SpotComposeWritten): Promise<void> {
-    if (!written.stored) return;
-    try {
-      await this.art.discard(written.stored);
-    } catch (err) {
-      this.logger.warn(`Arquivos da arte não apagados: ${(err as Error).message}`);
-    }
+    await this.art.discardQuietly(written.stored);
   }
 }
 

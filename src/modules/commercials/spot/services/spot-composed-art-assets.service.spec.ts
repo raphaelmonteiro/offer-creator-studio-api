@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'crypto';
 import * as fs from 'fs/promises';
@@ -180,6 +181,32 @@ describe('SpotComposedArtAssetsService', () => {
 
     for (const plane of [stored.back, stored.front, stored.flat])
       expect(await present(plane.url)).toBe(false);
+  });
+
+  it('discardQuietly apaga os arquivos e, sem arquivos (null), não faz nada', async () => {
+    const stored = await service.write(USER, { art: await backPlane('9:16'), foreground: null });
+    const remove = jest.spyOn(SpotBackgroundFilesService.prototype, 'remove');
+
+    await service.discardQuietly(null);
+    expect(remove).not.toHaveBeenCalled();
+
+    await service.discardQuietly(stored);
+    expect(await present(stored.back.url)).toBe(false);
+    remove.mockRestore();
+  });
+
+  it('discardQuietly com falha ao apagar não lança: a falha só vai para o log', async () => {
+    const stored = await service.write(USER, { art: await backPlane('9:16'), foreground: null });
+    const remove = jest
+      .spyOn(SpotBackgroundFilesService.prototype, 'remove')
+      .mockRejectedValueOnce(new Error('disco fora'));
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    await expect(service.discardQuietly(stored)).resolves.toBeUndefined();
+
+    expect(warn).toHaveBeenCalledWith('Arquivos da arte não apagados: disco fora');
+    remove.mockRestore();
+    warn.mockRestore();
   });
 
   it('duas criações com a mesma arte não dividem arquivo: apagar uma deixa a outra', async () => {

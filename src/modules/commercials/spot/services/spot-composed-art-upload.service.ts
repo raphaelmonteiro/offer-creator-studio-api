@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { SpotComposedConfig } from '../domain/spot-compose-config';
@@ -62,8 +62,6 @@ function uploadMetaOf(args: {
  */
 @Injectable()
 export class SpotComposedArtUploadService {
-  private readonly logger = new Logger(SpotComposedArtUploadService.name);
-
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly evaluation: SpotComposeEvaluationService,
@@ -107,7 +105,7 @@ export class SpotComposedArtUploadService {
       );
       return { uploadId: stored.back.assetId, ...change };
     } catch (err) {
-      await this.discard(written.stored);
+      await this.art.discardQuietly(written.stored);
       throw composeErrorToHttp(err);
     }
   }
@@ -119,15 +117,5 @@ export class SpotComposedArtUploadService {
     const { art } = migrateSpotDocument(version.document);
     if (art.kind !== 'composed' || !art.composed) throw composedOnly();
     return art.composed;
-  }
-
-  /** Apaga os arquivos de um pedido que falhou; uma falha ao apagar só vai para o log (o erro que chega à rota é o do pedido). */
-  private async discard(stored: SpotComposedStoredArt | null): Promise<void> {
-    if (!stored) return;
-    try {
-      await this.art.discard(stored);
-    } catch (err) {
-      this.logger.warn(`Arquivos da arte não apagados: ${(err as Error).message}`);
-    }
   }
 }
