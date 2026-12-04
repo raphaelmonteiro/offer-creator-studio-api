@@ -1,4 +1,5 @@
 import type { Provider } from '@nestjs/common';
+import { SpotComposeCharacterContextLoader } from './spot-compose-character-context.loader';
 import { SpotComposeClientContextLoader } from './spot-compose-client-context.loader';
 import { SpotComposeClientRefCheck } from './spot-compose-client-ref.check';
 import { SpotComposeDraftSaveService } from './spot-compose-draft-save.service';
@@ -19,13 +20,17 @@ import {
  */
 export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
   SpotComposeClientContextLoader,
+  SpotComposeCharacterContextLoader,
   SpotComposeGalleryRefCheck,
   SpotComposeClientRefCheck,
   SpotComposeKitRefCheck,
   {
     provide: SPOT_COMPOSE_CONTEXT_LOADERS,
-    useFactory: (client: SpotComposeClientContextLoader) => [client],
-    inject: [SpotComposeClientContextLoader],
+    useFactory: (
+      client: SpotComposeClientContextLoader,
+      character: SpotComposeCharacterContextLoader,
+    ) => [client, character],
+    inject: [SpotComposeClientContextLoader, SpotComposeCharacterContextLoader],
   },
   {
     provide: SPOT_COMPOSE_REFERENCE_CHECKS,

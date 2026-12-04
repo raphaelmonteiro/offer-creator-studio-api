@@ -11,7 +11,9 @@ import { installComposeProbes, probing, registerEachTest } from './spot-compose-
 import { TEST_MISSING_REF, TEST_REF_CHECK } from './spot-compose-test-ref.testutil';
 
 const toBust = (d: SpotComposeDescriptor) => {
-  composeBlock(d, 'character').framing = 'bust';
+  const character = composeBlock(d, 'character');
+  character.framing = 'bust';
+  character.cut = { ratio: 0.44, touches: null };
 };
 
 /**

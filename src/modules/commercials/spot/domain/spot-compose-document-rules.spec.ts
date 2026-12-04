@@ -42,9 +42,9 @@ const ids = (count: number): string[] =>
   Array.from({ length: count }, (_, i) => COMPOSE_IDS.image(i + 1));
 
 describe('SPOT_COMPOSE_DOCUMENT_RULES (422)', () => {
-  it('o descritor de teste passa em todas as regras, e a lista tem as oito da change 56, em ordem', () => {
+  it('o descritor de teste passa em todas as regras, e a lista tem as oito da change 56 (as das changes 58 a 61 vêm depois)', () => {
     expect(refusal(() => undefined)).toBeNull();
-    expect(SPOT_COMPOSE_DOCUMENT_RULES).toHaveLength(8);
+    expect(SPOT_COMPOSE_DOCUMENT_RULES.length).toBeGreaterThanOrEqual(8);
   });
 
   it('com mais de uma violação, a primeira da lista responde (o preço antes do nome)', () => {

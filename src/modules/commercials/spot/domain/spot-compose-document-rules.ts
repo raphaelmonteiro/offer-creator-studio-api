@@ -6,6 +6,11 @@ import type {
   SpotComposeDocumentRuleContext,
 } from './spot-compose-rule-context';
 import { speechPriceRule } from './spot-compose-rules-speech';
+import {
+  characterCutOnFaceRule,
+  characterFaceInFrameRule,
+  characterMinSizeRule,
+} from './spot-character-rules';
 import type { SpotComposeDescriptor } from './spot-compose-descriptor';
 
 /**
@@ -21,6 +26,9 @@ export const SPOT_COMPOSE_DOCUMENT_RULES: readonly SpotComposeDocumentRule[] = [
   offerNameRule,
   originalPriceRule,
   speechPriceRule,
+  characterMinSizeRule,
+  characterCutOnFaceRule,
+  characterFaceInFrameRule,
 ];
 
 /** Roda a lista na ordem e para na primeira violação (`SpotRuleError`). */

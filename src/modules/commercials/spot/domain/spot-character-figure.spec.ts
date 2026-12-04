@@ -1,6 +1,7 @@
 import {
   analyzeFigure,
   bandsOf,
+  cutMinRatioOf,
   defaultCutRatios,
   neckRowOf,
   rowSpansOf,
@@ -120,6 +121,11 @@ describe('rowSpansOf e defaultCutRatios', () => {
       height: 1,
     });
     expect(rowSpansOf(mask)).toEqual([[1, 3]]);
+  });
+
+  it('a linha mais alta que o corte aceita é o pescoço mais 0,03', () => {
+    expect(cutMinRatioOf(0.22)).toBe(0.25);
+    expect(cutMinRatioOf(0.3405)).toBe(0.3705);
   });
 
   it('o busto sobe até 0,6 e o meio corpo até 0,85, e não passam disso', () => {

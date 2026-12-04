@@ -7,6 +7,7 @@ import type { SpotComposeCardDto } from '../dto/spot-compose-card.dto';
 import type { SpotComposeCharacterBlockDto } from '../dto/spot-compose-character-block.dto';
 import type { SpotComposeBackgroundBlockDto } from '../dto/spot-compose-background-block.dto';
 import { SPOT_COMPOSE_ALIGNS, SpotComposeElementKind } from './spot-compose-descriptor';
+import { assertCharacterCutShape } from './spot-character-cut-shape';
 import { composeInvalid } from './spot-compose-errors';
 import {
   SPOT_COMPOSE_FRAME_TOLERANCE,
@@ -102,6 +103,7 @@ function assertBlock(
   if (block.type === 'background') assertBackground(block, path);
   if (block.type === 'header' || block.type === 'footer') assertElements(block, path);
   if (block.type === 'offers') assertSpokenOrder(block.cards, path);
+  if (block.type === 'character') assertCharacterCutShape(block, path);
   if (block.type === 'character') assertTouches(block, path, blocks);
 }
 

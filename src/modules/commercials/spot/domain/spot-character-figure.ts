@@ -119,6 +119,11 @@ function faceOf(
   return { x: round(left / width, 4), y: 0, w: round((right - left) / width, 4), h: neckRatio };
 }
 
+/** A linha mais alta que o corte aceita (D-3): logo abaixo do queixo, `pescoço + 0,03`. */
+export function cutMinRatioOf(neckRatio: number): number {
+  return round(neckRatio + SPOT_CHARACTER_CUT_BELOW_NECK, 4);
+}
+
 /** Linhas padrão do busto e do meio corpo, pelo pescoço (D-2): `min(2 × pescoço; 0,6)` e `min(3,2 × pescoço; 0,85)`. */
 export function defaultCutRatios(neckRatio: number): SpotCharacterFigure['defaults'] {
   return {
@@ -140,7 +145,7 @@ export function analyzeFigure(mask: AlphaMask): SpotCharacterFigure {
     face: faceOf(spans, mask.width, neckRatio, neckRow),
     defaults: defaultCutRatios(neckRatio),
     cutRange: {
-      min: round(neckRatio + SPOT_CHARACTER_CUT_BELOW_NECK, 4),
+      min: cutMinRatioOf(neckRatio),
       max: SPOT_CHARACTER_CUT_MAX,
     },
     bands: bandsOf(spans, mask.width),
