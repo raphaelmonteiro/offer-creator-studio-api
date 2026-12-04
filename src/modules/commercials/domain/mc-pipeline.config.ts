@@ -37,6 +37,8 @@ export const MC_QUEUE_CONCURRENCY: Partial<Record<QueueName, number>> = {
   [QUEUES.MC_RENDER]: 1,
   /** Spot (compilação do roteiro, clipes, ingest): I/O com fornecedor, poucos em paralelo. */
   [QUEUES.MC_SPOT]: 3,
+  /** Fundo por IA do "Compor a peça": a imagem é uma chamada longa e paga, só duas por vez. */
+  [QUEUES.MC_SPOT_BACKGROUND]: 2,
 };
 
 export const MC_QUEUE_EXPIRE_S: Partial<Record<QueueName, number>> = {
@@ -51,6 +53,8 @@ export const MC_QUEUE_EXPIRE_S: Partial<Record<QueueName, number>> = {
   [QUEUES.MC_RENDER]: 900,
   /** Spot: TTS por beat + emenda (compilação) e clipes; 30 min cobrem a espera do fornecedor (design 15.2). */
   [QUEUES.MC_SPOT]: 1800,
+  /** Fundo por IA: cobre os 180 s do provedor real; a geração presa expira na leitura em 5 min (D-21). */
+  [QUEUES.MC_SPOT_BACKGROUND]: 300,
 };
 
 // ───────────────────────── expiração dos jobs do kit ─────────────────────────

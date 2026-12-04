@@ -2,6 +2,9 @@
 export const SPOT_BACKGROUND_STATUSES = ['generating', 'ready', 'failed'] as const;
 export type SpotBackgroundStatus = (typeof SPOT_BACKGROUND_STATUSES)[number];
 
+/** Uma geração `generating` há mais que isto vira `failed` com `JOB_EXPIRED` na próxima leitura ou pedido (D-21). */
+export const SPOT_BACKGROUND_EXPIRE_MS = 5 * 60 * 1000;
+
 /** Códigos de `failureCode` que a lista devolve (contrato da 58, "GET …/backgrounds"). */
 export const SPOT_BACKGROUND_FAILURE_CODES = [
   'PROVIDER_QUOTA',

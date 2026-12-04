@@ -65,6 +65,8 @@ import { GeminiCharacterImage } from './services/gemini-character-image';
 import { ProductsModule } from '../products/products.module';
 import { SpotController } from './spot/spot.controller';
 import { SpotComposeController } from './spot/spot-compose.controller';
+import { SpotComposeBackgroundsController } from './spot/spot-compose-backgrounds.controller';
+import { SpotBackgroundRequestService } from './spot/services/spot-background-request.service';
 import { SPOT_COMPOSE_PROVIDERS } from './spot/services/spot-compose.providers';
 import { SPOT_BACKGROUND_IMAGE_PROVIDER } from './spot/services/spot-background-image-provider';
 import { spotBackgroundImageProviderFactory } from './spot/services/spot-background-image-provider.factory';
@@ -206,6 +208,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotController,
     // 56: modo "Compor a peça" (rascunho do descritor por blocos), atrás de MC_SPOT_COMPOSED_ENABLED.
     SpotComposeController,
+    // 58: fundo por IA e cores do logo (parte 1 do "Compor a peça").
+    SpotComposeBackgroundsController,
     GeneratedArtController,
     // spot-ator-unico (1.19): Bíblia do Personagem v0.
     BibleController,
@@ -315,6 +319,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
       inject: [ConfigService, OpenAiImageService],
       useFactory: spotBackgroundImageProviderFactory,
     },
+    SpotBackgroundRequestService,
     ElevenLabsSttProvider,
     SpotSpokenCheckService,
     SpotQuoteService,
