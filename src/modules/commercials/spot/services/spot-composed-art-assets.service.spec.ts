@@ -142,6 +142,33 @@ describe('SpotComposedArtAssetsService', () => {
     });
   });
 
+  it('register com backMetadata põe esse metadado só na linha do plano de trás e sem ele a linha não leva a chave', async () => {
+    const insert = jest.fn().mockResolvedValue(undefined);
+    const stored = await service.write(USER, {
+      art: await backPlane('9:16'),
+      foreground: await frontPlane('9:16', [{ x: 0, y: 500, w: 20, h: 20, color: '#FFFFFF' }]),
+    });
+
+    await service.register(
+      { insert } as unknown as EntityManager,
+      { ...ORIGIN, backMetadata: { composedUpload: { spotId: 's1' } } },
+      stored,
+    );
+
+    const [, rows] = insert.mock.calls[0];
+    const metadataOf = (plane: string) =>
+      rows.find(
+        (row: { metadata: { composedPlane: string } }) => row.metadata.composedPlane === plane,
+      ).metadata;
+    expect(metadataOf('back')).toMatchObject({
+      composedPlane: 'back',
+      composedDraftId: ORIGIN.draftId,
+      composedUpload: { spotId: 's1' },
+    });
+    expect(metadataOf('front')).not.toHaveProperty('composedUpload');
+    expect(metadataOf('flat')).not.toHaveProperty('composedUpload');
+  });
+
   it('discard apaga os arquivos da criação e chamar de novo não é erro', async () => {
     const stored = await service.write(USER, {
       art: await backPlane('9:16'),

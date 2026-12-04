@@ -29,6 +29,8 @@ export interface SpotComposedArtOrigin {
   draftId: string;
   format: SpotPieceFormat;
   descriptorHash: string;
+  /** Metadado a mais só da linha do plano de trás (a recaptura do preço guarda ali o descritor novo e o uso único, D-19). */
+  backMetadata?: Record<string, unknown>;
 }
 
 const planeOf = (
@@ -115,6 +117,7 @@ export class SpotComposedArtAssetsService {
           composedPlane: plane.plane,
           composedDraftId: origin.draftId,
           composedDescriptorHash: origin.descriptorHash,
+          ...(plane.plane === 'back' ? origin.backMetadata : {}),
         },
       })),
     );

@@ -1,9 +1,17 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipeOptions } from '@nestjs/common';
 import * as bodyParser from 'body-parser';
 import { HttpExceptionFilter } from '../filters/http-exception.filter';
 import { SmartValidationPipe } from '../pipes/smart-validation.pipe';
 
 type Next = (error?: unknown) => void;
+
+/** As opções do pipe global de validação: quem valida um corpo à mão (multipart, que o pipe global não vê) usa as mesmas. */
+export const GLOBAL_VALIDATION_OPTIONS: ValidationPipeOptions = {
+  whitelist: true,
+  forbidNonWhitelisted: true,
+  transform: true,
+  skipMissingProperties: false,
+};
 
 /** Corpo multipart é lido pelo `FileInterceptor` da rota, não por estes leitores. */
 const isMultipart = (req: { headers: Record<string, unknown> }): boolean =>
@@ -29,12 +37,5 @@ export function configureHttpApp(app: INestApplication): void {
   useBodyParsers(app);
   app.setGlobalPrefix('v1');
   app.useGlobalFilters(new HttpExceptionFilter());
-  app.useGlobalPipes(
-    new SmartValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      skipMissingProperties: false,
-    }),
-  );
+  app.useGlobalPipes(new SmartValidationPipe(GLOBAL_VALIDATION_OPTIONS));
 }

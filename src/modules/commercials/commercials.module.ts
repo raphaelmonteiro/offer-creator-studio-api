@@ -66,6 +66,7 @@ import { SpotCharacterCutoutController } from './spot/spot-character-cutout.cont
 import { SpotComposeController } from './spot/spot-compose.controller';
 import { SpotComposeBackgroundsController } from './spot/spot-compose-backgrounds.controller';
 import { SpotComposeVideoController } from './spot/spot-compose-video.controller';
+import { SpotComposedArtController } from './spot/spot-composed-art.controller';
 import { SpotBackgroundProcessor } from './spot/processors/spot-background.processor';
 import { SPOT_COMPOSE_PROVIDERS } from './spot/services/spot-compose.providers';
 import { SPOT_COMPOSE_BACKGROUND_PROVIDERS } from './spot/services/spot-compose-background.providers';
@@ -211,6 +212,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotComposeBackgroundsController,
     // 62: criação do vídeo a partir do rascunho (multipart: arte, plano da frente, revisão e hash).
     SpotComposeVideoController,
+    // 62: arte recapturada do "O preço mudou" no spot composto (multipart, D-19).
+    SpotComposedArtController,
     SpotCharacterCutoutController,
     GeneratedArtController,
     // spot-ator-unico (1.19): Bíblia do Personagem v0.

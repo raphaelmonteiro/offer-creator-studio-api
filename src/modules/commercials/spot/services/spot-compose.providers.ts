@@ -14,6 +14,7 @@ import { SpotComposeEvaluationService } from './spot-compose-evaluation.service'
 import { SpotComposeGalleryRefCheck } from './spot-compose-gallery-ref.check';
 import { SpotComposeKitRefCheck } from './spot-compose-kit-ref.check';
 import { SpotComposedArtAssetsService } from './spot-composed-art-assets.service';
+import { SpotComposedArtUploadService } from './spot-composed-art-upload.service';
 import {
   SPOT_COMPOSE_CONTEXT_LOADERS,
   SPOT_COMPOSE_DRAFT_AFTER_DELETE,
@@ -29,6 +30,7 @@ import {
  * `SpotCharacterCutoutService` entra aqui porque o carregador do personagem da 61 o usa, e as suítes e2e do modo montam esta lista
  * sozinhas; o `McStorageService` é uma linha só para a 58 e a 61.
  * `SpotComposedArtAssetsService` (62) usa os dois e grava a arte da criação do vídeo.
+ * `SpotComposedArtUploadService` (62, D-19) só precisa da avaliação e dessa arte: confere e grava a arte recapturada do preço.
  */
 export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
   McStorageService,
@@ -74,4 +76,5 @@ export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
   SpotComposeDraftService,
   SpotComposeDraftSaveService,
   SpotComposedArtAssetsService,
+  SpotComposedArtUploadService,
 ];
