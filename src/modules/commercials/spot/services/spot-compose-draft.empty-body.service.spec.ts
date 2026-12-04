@@ -42,7 +42,7 @@ describe('rascunho do "Compor a peça": corpo sem document (DT-284)', () => {
     expect(failure).toMatchObject(NO_DOCUMENT);
   });
 
-  it('POST de criar sem a creationKey é 400 na chave, e não devolve nem grava rascunho', async () => {
+  it('POST de criar sem a creationKey é o 400 do pipe na chave, e não devolve nem grava rascunho', async () => {
     const { service, drafts, config } = await worldWithDraft();
     const count = drafts.length;
 
@@ -50,10 +50,12 @@ describe('rascunho do "Compor a peça": corpo sem document (DT-284)', () => {
       service.create(USER, {} as CreateSpotComposeDraftDto, config),
     );
 
-    expect(failure).toMatchObject({
-      ...MISSING,
-      body: { ...MISSING.body, details: { path: 'creationKey' } },
+    // o `code` BAD_REQUEST é do filtro global (e2e); o serviço lança a mesma exceção que o pipe
+    expect(failure).toEqual({
+      status: 400,
+      body: expect.objectContaining({ message: ['creationKey must be a UUID'] }),
     });
+    expect(failure.body).not.toHaveProperty('code');
     expect(drafts).toHaveLength(count);
   });
 });

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, IsNull } from 'typeorm';
 import type { SpotComposedConfig } from '../domain/spot-compose-config';
@@ -89,8 +89,9 @@ export class SpotComposeDraftService {
     config: SpotComposedConfig,
   ): Promise<{ state: SpotComposeDraftState; created: boolean }> {
     try {
-      // o pipe global devolve o corpo `{}` sem validar: sem a chave, `findOneBy` ignoraria o `undefined` e acharia outro rascunho
-      if (!dto.creationKey) composeInvalid('creationKey', 'A chave de criação é obrigatória.');
+      // o pipe global devolve o corpo `{}` sem validar: sem a chave, `findOneBy` ignoraria o `undefined` e acharia outro
+      // rascunho; a recusa é a mesma 400 `BAD_REQUEST` que o pipe dá ao corpo não vazio sem a chave
+      if (!dto.creationKey) throw new BadRequestException(['creationKey must be a UUID']);
       const document = dto.document ? parseComposeDocument(dto.document) : newComposeDescriptor();
       const existing = await this.findByKey(userId, dto.creationKey);
       if (existing) return { state: await this.stateOf(existing, config), created: false };

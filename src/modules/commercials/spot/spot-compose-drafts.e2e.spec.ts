@@ -179,8 +179,8 @@ describeIfE2eDb('Compor a peça: rascunhos (e2e)', () => {
     const create = await call('post', '/drafts', {});
     expect(create.status).toBe(400);
     expect(create.body.error).toMatchObject({
-      code: 'SPOT_COMPOSE_DOCUMENT_INVALID',
-      details: { path: 'creationKey' },
+      code: 'BAD_REQUEST',
+      message: ['creationKey must be a UUID'],
     });
 
     expect((await call('get', `/drafts/${draft.id}`)).body.data.revision).toBe(draft.revision);
