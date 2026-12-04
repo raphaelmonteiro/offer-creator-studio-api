@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
-import { DataSource, FindOperator } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { MockSceneImageProvider } from '../../../template-scenes/providers/mock-scene-image.provider';
 import type { SceneImageProvider } from '../../../template-scenes/providers/scene-image-provider';
 import { McStorageService } from '../../services/mc-storage.service';
@@ -13,6 +13,7 @@ import type { RecordPaidCallInput, SpotLedgerService } from '../services/spot-le
 import { SpotBackgroundFilesService } from '../services/spot-background-files.service';
 import { SpotBackgroundLedgerService } from '../services/spot-background-ledger.service';
 import { backgroundRow } from '../services/spot-background.testutil';
+import { matchesWhere } from '../services/typeorm-where.testutil';
 import { SpotBackgroundProcessor } from './spot-background.processor';
 
 /** Uma linha do ledger de teste: o que foi aberto e, quando fechada, como. */
@@ -23,14 +24,6 @@ export interface LedgerLine {
 }
 
 type Where = Record<string, unknown>;
-
-function matches(row: Record<string, unknown>, where: Where): boolean {
-  return Object.entries(where).every(([key, expected]) =>
-    expected instanceof FindOperator
-      ? expected.type === 'isNull' && row[key] == null
-      : row[key] === expected,
-  );
-}
 
 /** O ledger do spot em memória: abre uma linha por `(executionId, kind, attempt)` (a reentrega a reaproveita) e fecha só a `pending`. */
 function fakeLedger(lines: LedgerLine[], opening: { fails: boolean }): SpotLedgerService {
@@ -73,12 +66,12 @@ export interface ProcessorWorld {
 function memoryRepository(rows: McSpotComposeBackground[]) {
   return {
     findOneBy: async (where: Where) => {
-      const row = rows.find((other) => matches(other as never, where));
+      const row = rows.find((other) => matchesWhere(other, where));
       return row ? { ...row } : null;
     },
-    existsBy: async (where: Where) => rows.some((other) => matches(other as never, where)),
+    existsBy: async (where: Where) => rows.some((other) => matchesWhere(other, where)),
     update: async (where: Where, patch: Partial<McSpotComposeBackground>) => {
-      const hit = rows.filter((other) => matches(other as never, where));
+      const hit = rows.filter((other) => matchesWhere(other, where));
       hit.forEach((row) => Object.assign(row, patch));
       return { affected: hit.length };
     },

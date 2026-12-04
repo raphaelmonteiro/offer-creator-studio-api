@@ -1,19 +1,12 @@
 import { randomUUID } from 'crypto';
-import { DataSource, FindOperator } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { McSpotComposeBackground } from '../entities/mc-spot-compose-background.entity';
 import { McSpotComposeDraft } from '../entities/mc-spot-compose-draft.entity';
 import { composeConfigFixture } from '../domain/spot-compose-rules.testutil';
 import { USER } from './spot-compose-draft.testutil';
+import { matchesWhere } from './typeorm-where.testutil';
 
 type Where = Record<string, unknown>;
-
-/** Um `where` simples do TypeORM aplicado a um objeto: igualdade por campo e `LessThan`. */
-function matches(row: Record<string, unknown>, where: Where): boolean {
-  return Object.entries(where).every(([key, expected]) => {
-    if (!(expected instanceof FindOperator)) return row[key] === expected;
-    return expected.type === 'lessThan' && (row[key] as Date) < (expected.value as Date);
-  });
-}
 
 /** Uma tentativa de fundo de teste (gerando, sem arquivo), com o que `over` mudar. */
 export function backgroundRow(
@@ -81,7 +74,7 @@ function fakeRepositories(
       {
         findOne: async (opts: { where: Where; lock?: unknown }) => {
           if (opts.lock) events.push('lock');
-          return drafts.find((row) => matches(row as never, opts.where)) ?? null;
+          return drafts.find((row) => matchesWhere(row, opts.where)) ?? null;
         },
       },
     ],
@@ -89,10 +82,10 @@ function fakeRepositories(
       McSpotComposeBackground,
       {
         findOneBy: async (where: Where) =>
-          backgrounds.find((row) => matches(row as never, where)) ?? null,
+          backgrounds.find((row) => matchesWhere(row, where)) ?? null,
         find: async (opts: { where: Where }) =>
           backgrounds
-            .filter((row) => matches(row as never, opts.where))
+            .filter((row) => matchesWhere(row, opts.where))
             .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
         create: (fields: Partial<McSpotComposeBackground>) => backgroundRow({ draftId, ...fields }),
         save: async (row: McSpotComposeBackground) => {
@@ -114,7 +107,7 @@ function fakeDataSource(
   const manager = {
     getRepository: (entity: unknown) => repositories.get(entity),
     update: async (_entity: unknown, where: Where, patch: Partial<McSpotComposeBackground>) => {
-      const hit = backgrounds.filter((row) => matches(row as never, where));
+      const hit = backgrounds.filter((row) => matchesWhere(row, where));
       hit.forEach((row) => Object.assign(row, patch));
       return { affected: hit.length };
     },
