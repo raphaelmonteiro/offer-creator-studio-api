@@ -166,6 +166,26 @@ describeIfE2eDb('Compor a peça: rascunhos (e2e)', () => {
     expect(extra.body.error.code).toBe('BAD_REQUEST');
   });
 
+  it('corpo {} (o pipe global não o valida): PUT, validate e criar respondem 400, não 500, e nada muda', async () => {
+    const draft = await created();
+    const noDocument = { code: 'SPOT_COMPOSE_DOCUMENT_INVALID', details: { path: 'document' } };
+
+    const put = await call('put', `/drafts/${draft.id}`, {});
+    expect(put.status).toBe(400);
+    expect(put.body.error).toMatchObject(noDocument);
+    const validate = await call('post', '/validate', {});
+    expect(validate.status).toBe(400);
+    expect(validate.body.error).toMatchObject(noDocument);
+    const create = await call('post', '/drafts', {});
+    expect(create.status).toBe(400);
+    expect(create.body.error).toMatchObject({
+      code: 'BAD_REQUEST',
+      message: ['creationKey must be a UUID'],
+    });
+
+    expect((await call('get', `/drafts/${draft.id}`)).body.data.revision).toBe(draft.revision);
+  });
+
   it('foto apagada da galeria: a leitura mostra a pendência do card e bloqueia; apagar o rascunho vira 404', async () => {
     const gone = spot.photos[11];
     const draft = await created({ document: descriptor(11) });
