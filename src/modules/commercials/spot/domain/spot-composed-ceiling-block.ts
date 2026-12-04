@@ -1,7 +1,5 @@
+import { SPOT_TIER_CEILING_EXCEEDED } from './spot-compose-video-errors';
 import type { SpotDocument } from './spot-document';
-
-/** O código do teto da qualidade, o mesmo de `checkTierCeiling`. */
-const CEILING_CODE = 'SPOT_TIER_CEILING_EXCEEDED';
 
 /** No spot composto as ofertas não mudam no vídeo: só o texto da abertura ou do fechamento encurta a produção (D-17). */
 export const SPOT_COMPOSED_CEILING_MESSAGE =
@@ -15,6 +13,7 @@ export function composedCeilingBlock(
   document: SpotDocument,
   blocked: { code: string; message: string } | null,
 ): { code: string; message: string } | null {
-  if (document.art.kind !== 'composed' || blocked?.code !== CEILING_CODE) return blocked;
+  if (document.art.kind !== 'composed' || blocked?.code !== SPOT_TIER_CEILING_EXCEEDED)
+    return blocked;
   return { code: blocked.code, message: SPOT_COMPOSED_CEILING_MESSAGE };
 }
