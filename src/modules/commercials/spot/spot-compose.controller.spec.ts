@@ -126,7 +126,7 @@ describe('SpotComposeController', () => {
       const conflict = await httpFailure(controller.save(user, created.id, body(1)));
 
       for (const response of [created, read, put, checked]) {
-        expect(response.speech).toEqual({ estimatedS: null, minS: 15, maxS: 30 });
+        expect(response.speech).toEqual({ estimatedS: 26.3, minS: 15, maxS: 30 });
         expect(response.video).toEqual({
           estimateUsd: null,
           durationS: null,
@@ -208,6 +208,27 @@ describe('SpotComposeController', () => {
     expect(Object.keys(result).sort()).toEqual(['canCreate', 'issues', 'speech', 'video']);
     expect(write).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
+    expect(world.drafts).toHaveLength(0);
+  });
+
+  it('o validate traz o speech.estimatedS do descritor enviado (sem fala, 0) e não grava', async () => {
+    const { controller, world, document } = setup();
+    const silent = document();
+    silent.speech.opening.text = '';
+    silent.speech.closing.text = '';
+    silent.blocks.forEach((block) => {
+      if (block.type === 'offers') block.cards.forEach((card) => (card.spokenOrder = null));
+    });
+
+    const withSpeech = await controller.validate(user, {
+      document: document(),
+    } as ValidateSpotComposeDto);
+    const withoutSpeech = await controller.validate(user, {
+      document: silent,
+    } as ValidateSpotComposeDto);
+
+    expect(withSpeech.speech).toEqual({ estimatedS: 26.3, minS: 15, maxS: 30 });
+    expect(withoutSpeech.speech).toEqual({ estimatedS: 0, minS: 15, maxS: 30 });
     expect(world.drafts).toHaveLength(0);
   });
 

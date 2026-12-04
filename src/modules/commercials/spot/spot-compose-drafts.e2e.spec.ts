@@ -102,7 +102,11 @@ describeIfE2eDb('Compor a peça: rascunhos (e2e)', () => {
       revision: 1,
       spotId: null,
       canCreate: false,
-      speech: { estimatedS: null, minS: expect.any(Number), maxS: expect.any(Number) },
+      speech: {
+        estimatedS: 0,
+        minS: expect.any(Number),
+        maxS: expect.any(Number),
+      },
       video: { estimateUsd: null, durationS: null, takes: null, ceilingUsd: 3 },
     });
     const again = await call('post', '/drafts', { creationKey });
