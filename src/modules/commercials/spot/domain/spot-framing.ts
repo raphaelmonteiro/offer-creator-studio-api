@@ -101,10 +101,12 @@ const EDGE_LABEL: Record<FrameEdge, string> = {
 
 export interface FramingResult {
   ok: boolean;
-  reason?: 'CROPPED_EDGE' | 'LOW_ALIGN_SCORE';
+  reason?: 'CROPPED_EDGE' | 'LOW_ALIGN_SCORE' | 'CUTOUT_LEFTOVER';
   /** pt-BR: aparece na revisão (aviso, ou o motivo da tomada não ser escolhível). */
   message?: string;
   edges?: FrameEdge[];
+  /** Só em `CUTOUT_LEFTOVER` (modo "Compor a peça"): os motivos da conferência de recorte. */
+  cutoutReasons?: string[];
   bbox: FractionBoxLike | null;
   score: number;
 }

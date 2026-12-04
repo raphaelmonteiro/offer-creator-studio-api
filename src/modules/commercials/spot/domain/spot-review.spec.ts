@@ -56,4 +56,29 @@ describe('spot-review', () => {
     );
     expect(() => assertChoosable(row())).not.toThrow();
   });
+
+  it('tomada vetada pelo recorte (CUTOUT_LEFTOVER) não é escolhível e o 422 traz a mensagem do resto de fundo', () => {
+    const leftover = row({
+      framing: { ok: false, reason: 'CUTOUT_LEFTOVER', message: 'O fundo não saiu limpo.' },
+    });
+    expect(isCandidateSelectable(leftover)).toBe(false);
+    expect(reviewStatusFor([leftover])).toBe('rejected');
+    expect(() => assertChoosable(leftover)).toThrow(
+      expect.objectContaining({
+        code: 'SPOT_CLIP_CROPPED',
+        message: 'O fundo não saiu limpo.',
+        details: { reason: 'CUTOUT_LEFTOVER' },
+      }),
+    );
+  });
+
+  it('o corte de borda segue com a mensagem de sempre, mesmo com uma mensagem própria no framing', () => {
+    expect(() =>
+      assertChoosable(row({ framing: { ok: false, reason: 'CROPPED_EDGE', message: 'outra' } })),
+    ).toThrow(
+      expect.objectContaining({
+        message: 'O personagem ficou cortado na janela. Escolha a outra gravação ou peça outra.',
+      }),
+    );
+  });
 });

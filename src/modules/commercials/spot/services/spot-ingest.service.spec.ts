@@ -6,6 +6,7 @@ import * as sharp from 'sharp';
 import { FfmpegRunner } from '../../../../shared/ffmpeg/ffmpeg-runner';
 import { ClipContext } from './spot-clip-candidate.service';
 import { mockClipBuffer } from './spot-clip-mock';
+import { SpotComposedClipService } from './spot-composed-clip.service';
 import { SpotIngestService } from './spot-ingest.service';
 import { compiledFixture, spotDocFixture } from './spot-ops.fixture';
 
@@ -58,6 +59,7 @@ maybe('SpotIngestService — ffmpeg real (MC_TEST_FFMPEG=1)', () => {
         storage as never,
         modelFacing as never,
         inspection as never,
+        new SpotComposedClipService(ffmpeg, {} as never),
       ),
     };
   }

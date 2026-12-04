@@ -25,13 +25,17 @@ import { ClipContext } from './spot-clip-candidate.service';
 import { extractGrayFrames, extractInspectionFrames, thumbSize } from './spot-clip-frames';
 import { SpotInspectionService } from './spot-inspection.service';
 import { SpotModelFacingService } from './spot-model-facing.service';
+import { SpotComposedClipService } from './spot-composed-clip.service';
 
 /** Número de quadros da caixa do movimento (design 10.6 passo 4). */
 const MOTION_FRAMES = 8;
 
 export interface IngestedClip {
-  /** Clipe conformado ao áudio do plano (vídeo H.264 + áudio emendado). */
+  /** Clipe conformado ao áudio do plano (vídeo H.264 + áudio emendado); no modo "Compor a peça", WebM com alfa. */
   file: Buffer;
+  /** Extensão e tipo do arquivo: `mp4` nos modos atuais, `webm` com alfa no modo novo. */
+  extension: 'mp4' | 'webm';
+  mimeType: 'video/mp4' | 'video/webm';
   /** `mc_spot_candidates.measured`: medida REAL da saída (nunca o que o pedido dizia). */
   measured: Record<string, unknown>;
   framing: FramingResult;
@@ -83,6 +87,7 @@ export class SpotIngestService {
     private readonly storage: McStorageService,
     private readonly modelFacing: SpotModelFacingService,
     private readonly inspection: SpotInspectionService,
+    private readonly composedClip: SpotComposedClipService,
   ) {}
 
   async ingest(ctx: ClipContext, clip: Buffer): Promise<IngestedClip> {
@@ -115,24 +120,28 @@ export class SpotIngestService {
       const conformed = await this.conform(ctx, { dir, source, plan });
       const analysis = await this.analyse(ctx, conformed.file, reference);
       const inspection = await this.inspect(ctx, conformed.file, reference);
-      return {
-        file: await fs.readFile(conformed.file),
-        measured: measuredOf({
-          conformed,
-          probe,
-          plan,
-          totalMs: ctx.compiled.totalMs,
-          window: analysis.window,
-        }),
+      const measured = measuredOf({
+        conformed,
+        probe,
+        plan,
+        totalMs: ctx.compiled.totalMs,
+        window: analysis.window,
+      });
+      const delivered = await this.composedClip.deliver({
+        composed: ctx.composed,
+        candidateId: ctx.candidate.id,
+        dir,
+        conformed,
+        measured,
         framing: analysis.framing,
-        inspection,
-      };
+      });
+      return { ...delivered, inspection };
     } finally {
       await this.ffmpeg.removeTempDir(dir);
     }
   }
 
-  /** Corte ao áudio (`-t`), recorte para a razão enviada e clone do último quadro (até 300 ms). */
+  /** Corte ao áudio (`-t`, recorte para a razão enviada e clone do último quadro (até 300 ms). */
   private async conform(
     ctx: ClipContext,
     args: { dir: string; source: string; plan: TalkConformPlan },

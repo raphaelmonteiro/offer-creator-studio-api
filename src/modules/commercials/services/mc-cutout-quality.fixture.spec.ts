@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as sharp from 'sharp';
 import { FfmpegRunner } from '../../../shared/ffmpeg/ffmpeg-runner';
 import {
+  cutoutFigureSvg,
   ffmpeg,
   FFMPEG_FIXTURES_ENABLED,
   imageClip,
@@ -17,17 +18,6 @@ import { McCutoutQualityService } from './mc-cutout-quality.service';
  * no meio, a fixture do provider mock) reprova. Roda SOMENTE com `MC_TEST_FFMPEG=1`.
  */
 const describeIf = FFMPEG_FIXTURES_ENABLED ? describe : describe.skip;
-
-const figureSvg = (background: string): string =>
-  '<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1440">' +
-  `<rect width="100%" height="100%" fill="${background}"/>` +
-  '<circle cx="360" cy="320" r="180" fill="#E0A070"/>' +
-  '<rect x="270" y="500" width="180" height="520" fill="#2255CC"/>' +
-  '<rect x="270" y="1020" width="70" height="330" fill="#1A2F7A"/>' +
-  '<rect x="380" y="1020" width="70" height="330" fill="#1A2F7A"/>' +
-  '<rect x="450" y="640" width="150" height="50" fill="#E0A070"/>' +
-  '<rect x="540" y="690" width="120" height="100" fill="#8B4513"/>' +
-  '</svg>';
 
 describeIf('McCutoutQualityService com ffmpeg real (MC_TEST_FFMPEG=1)', () => {
   let dir: string;
@@ -48,7 +38,7 @@ describeIf('McCutoutQualityService com ffmpeg real (MC_TEST_FFMPEG=1)', () => {
     const parts: string[] = [];
     for (let i = 0; i < backgrounds.length; i += 1) {
       const png = path.join(dir, `${name}-${i}.png`);
-      await sharp(Buffer.from(figureSvg(backgrounds[i])))
+      await sharp(Buffer.from(cutoutFigureSvg(backgrounds[i])))
         .png()
         .toFile(png);
       const mp4 = path.join(dir, `${name}-${i}.mp4`);

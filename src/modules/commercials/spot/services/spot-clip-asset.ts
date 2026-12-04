@@ -51,6 +51,8 @@ export function clipAssetRow(args: {
   fileUrl: string;
   file: Buffer;
   measured: { widthPx: number; heightPx: number; durationMs: number };
+  /** `video/mp4` (o padrão) ou `video/webm`, o clipe com alfa do modo "Compor a peça". */
+  mimeType?: 'video/mp4' | 'video/webm';
 }): Partial<AnimationAsset> {
   const { spot, version, candidate, measured } = args;
   return {
@@ -60,7 +62,7 @@ export function clipAssetRow(args: {
     name: `Tomada ${candidate.round}.${candidate.idx} — ${spot.title}`.slice(0, 120),
     origin: 'ai_generated' as const,
     fileUrl: args.fileUrl,
-    mimeType: 'video/mp4',
+    mimeType: args.mimeType ?? 'video/mp4',
     fileSize: String(args.file.length),
     durationMs: measured.durationMs,
     width: measured.widthPx,

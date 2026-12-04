@@ -115,6 +115,7 @@ import { SpotSpeechOperationService } from './spot/services/spot-speech-operatio
 import { SpotAutoProduceService } from './spot/services/spot-auto-produce.service';
 import { SpotReviewService } from './spot/services/spot-review.service';
 import { SpotIngestService } from './spot/services/spot-ingest.service';
+import { SpotComposedClipService } from './spot/services/spot-composed-clip.service';
 import { SpotInspectionService } from './spot/services/spot-inspection.service';
 import { SpotClipInputsService } from './spot/services/spot-clip-inputs.service';
 import { SpotCoverageDetectService } from './spot/services/spot-coverage-detect.service';
@@ -287,6 +288,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotClipService,
     SpotClipCandidateService,
     SpotIngestService,
+    SpotComposedClipService,
     SpotAssembleProcessor,
     SpotAssemblyJobService,
     SpotLifecycleService,

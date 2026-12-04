@@ -19,6 +19,7 @@ import {
   SpotClipUploads,
 } from '../domain/spot-clip-provider';
 import { SpotCompiled } from '../domain/spot-compiled';
+import type { SpotClipComposed } from '../domain/spot-clip-composed';
 import { SpotDocument } from '../domain/spot-document';
 import { parseSpotConfig } from '../domain/spot-engine-config';
 import { spotEngineMockScenario } from './spot-engine-mock';
@@ -54,6 +55,8 @@ export interface ClipContext {
   provider: SpotClipProvider;
   engine: SpotEngineCapability;
   requestAudioMs: number;
+  /** Só no modo "Compor a peça" (change 61): a cor-chave do fundo do clipe. Ausente nos modos atuais. */
+  composed?: SpotClipComposed;
 }
 
 export interface ClipSubmission {
@@ -234,14 +237,22 @@ export class SpotClipCandidateService {
     const relDir = this.storage.spotRelDir(spot.userId, spot.id, version.version);
     const fileUrl = await this.storage.saveFile(
       relDir,
-      `clip-r${candidate.round}-${candidate.idx}-${Date.now()}.mp4`,
+      `clip-r${candidate.round}-${candidate.idx}-${Date.now()}.${ingested.extension}`,
       ingested.file,
     );
     await this.dataSource.transaction(async (manager) => {
       const asset = await manager.save(
         manager.create(
           AnimationAsset,
-          clipAssetRow({ spot, version, candidate, fileUrl, file: ingested.file, measured }),
+          clipAssetRow({
+            spot,
+            version,
+            candidate,
+            fileUrl,
+            file: ingested.file,
+            measured,
+            mimeType: ingested.mimeType,
+          }),
         ),
       );
       await manager.update(
