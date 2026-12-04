@@ -47,6 +47,41 @@ describe('buildSpotMockArgs (puro)', () => {
     expect(args.slice(-1)[0]).toBe('/t/out.mp4');
   });
 
+  it('destaque lift não entra nos drawbox; frame e destaque sem style seguem com a moldura de hoje', () => {
+    const base = props.highlights[0];
+    const withStyles = (styles: Array<'frame' | 'lift' | undefined>) =>
+      buildSpotMockArgs(
+        {
+          ...props,
+          highlights: styles.map((style, i) => ({
+            ...base,
+            id: `h${i}`,
+            fromFrame: 12 * (i + 1),
+            toFrame: 12 * (i + 2),
+            ...(style ? { style } : {}),
+          })),
+        },
+        files,
+        '/t/out.mp4',
+      ).args;
+    const graphOf = (args: string[]) => args[args.indexOf('-filter_complex') + 1];
+    const marks = (graph: string) => graph.match(/drawbox=[^,;]*t=\d+/g) ?? [];
+    const lastStep = (graph: string) => graph.split(';').slice(-1)[0];
+
+    const mixed = graphOf(withStyles(['lift', 'frame']));
+    expect(marks(mixed).filter((m) => m.includes(`t=${base.thickness}`))).toHaveLength(1);
+    expect(mixed).toContain("enable='between(t,0.800,1.200)'");
+    expect(mixed).not.toContain("enable='between(t,0.400,0.800)'");
+
+    const onlyLift = graphOf(withStyles(['lift']));
+    expect(onlyLift).not.toContain('between(t,');
+    expect(lastStep(onlyLift)).toMatch(/\]copy\[v\]$/);
+
+    const unstyled = graphOf(withStyles([undefined]));
+    expect(unstyled).toBe(graphOf(withStyles(['frame'])));
+    expect(unstyled).toContain("enable='between(t,0.400,0.800)'");
+  });
+
   it('feather só nas bordas ativas; região sem borda interna não gera máscara', () => {
     const clip = props.clip as NonNullable<typeof props.clip>;
     const expr = featherMaskExpression(clip, clip.region);
