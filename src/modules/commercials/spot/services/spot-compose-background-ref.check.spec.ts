@@ -5,7 +5,8 @@ import type { SpotComposeDescriptor } from '../domain/spot-compose-descriptor';
 import { McSpotComposeBackground } from '../entities/mc-spot-compose-background.entity';
 import type { SpotBackgroundFilesService } from './spot-background-files.service';
 import { SpotComposeBackgroundRefCheck } from './spot-compose-background-ref.check';
-import { backgroundRow, OTHER_USER, USER } from './spot-background.testutil';
+import { backgroundRow } from './spot-background.testutil';
+import { OTHER_USER, USER } from './spot-compose-draft.testutil';
 
 const DRAFT = randomUUID();
 const FOREIGN_DRAFT = randomUUID();

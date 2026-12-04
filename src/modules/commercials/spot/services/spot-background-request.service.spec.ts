@@ -4,7 +4,8 @@ import { SPOT_BACKGROUND_EXPIRE_MS } from '../domain/spot-background-status';
 import type { SpotBackgroundRequest } from '../domain/spot-background-request';
 import { httpFailure } from './spot-compose-draft.testutil';
 import { SpotBackgroundRequestService } from './spot-background-request.service';
-import { backgroundRow, backgroundWorld, OTHER_USER, USER } from './spot-background.testutil';
+import { backgroundRow, backgroundWorld } from './spot-background.testutil';
+import { OTHER_USER, USER } from './spot-compose-draft.testutil';
 
 const PROMPT = 'Raios de sol verdes, clima de feirão, sem nada escrito';
 

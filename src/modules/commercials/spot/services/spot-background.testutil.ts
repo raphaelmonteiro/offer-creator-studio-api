@@ -3,9 +3,7 @@ import { DataSource, FindOperator } from 'typeorm';
 import { McSpotComposeBackground } from '../entities/mc-spot-compose-background.entity';
 import { McSpotComposeDraft } from '../entities/mc-spot-compose-draft.entity';
 import { composeConfigFixture } from '../domain/spot-compose-rules.testutil';
-import { OTHER_USER, USER } from './spot-compose-draft.testutil';
-
-export { OTHER_USER, USER };
+import { USER } from './spot-compose-draft.testutil';
 
 type Where = Record<string, unknown>;
 

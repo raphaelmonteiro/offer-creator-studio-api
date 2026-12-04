@@ -7,7 +7,8 @@ import {
   spotComposeDraftNotFound,
   type SpotComposeDraftService,
 } from './spot-compose-draft.service';
-import { backgroundRow, backgroundWorld, OTHER_USER, USER } from './spot-background.testutil';
+import { backgroundRow, backgroundWorld } from './spot-background.testutil';
+import { OTHER_USER, USER } from './spot-compose-draft.testutil';
 
 const NOW = new Date('2026-12-04T12:00:00Z');
 const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
