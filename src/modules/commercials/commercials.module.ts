@@ -68,6 +68,7 @@ import { SpotComposeController } from './spot/spot-compose.controller';
 import { SpotComposeBackgroundsController } from './spot/spot-compose-backgrounds.controller';
 import { SpotBackgroundRequestService } from './spot/services/spot-background-request.service';
 import { SpotBackgroundListService } from './spot/services/spot-background-list.service';
+import { SpotLogoColorsService } from './spot/services/spot-logo-colors.service';
 import { SpotBackgroundProcessor } from './spot/processors/spot-background.processor';
 import { SpotBackgroundLedgerService } from './spot/services/spot-background-ledger.service';
 import { SpotBackgroundFilesService } from './spot/services/spot-background-files.service';
@@ -325,6 +326,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     },
     SpotBackgroundRequestService,
     SpotBackgroundListService,
+    SpotLogoColorsService,
     SpotBackgroundProcessor,
     SpotBackgroundLedgerService,
     SpotBackgroundFilesService,

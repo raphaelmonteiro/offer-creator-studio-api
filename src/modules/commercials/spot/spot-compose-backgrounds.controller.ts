@@ -20,6 +20,7 @@ import {
   SpotBackgroundListService,
   SpotBackgroundList,
 } from './services/spot-background-list.service';
+import { SpotLogoColorsService, SpotLogoColorsView } from './services/spot-logo-colors.service';
 import { SpotBackgroundRequestService } from './services/spot-background-request.service';
 import { backgroundView, SpotBackgroundView } from './services/spot-background-view';
 import { SpotComposedEnabledGuard } from './spot-composed-enabled.guard';
@@ -37,6 +38,7 @@ export class SpotComposeBackgroundsController {
   constructor(
     private readonly requests: SpotBackgroundRequestService,
     private readonly lists: SpotBackgroundListService,
+    private readonly logoColors: SpotLogoColorsService,
   ) {}
 
   /** O corpo chega como `unknown` de propósito: o pipe global responderia só `BAD_REQUEST`, e o contrato pede o código do fundo. */
@@ -105,5 +107,18 @@ export class SpotComposeBackgroundsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<SpotBackgroundList> {
     return this.lists.list({ userId: user.id, draftId: id }, requireSpotComposedConfig());
+  }
+
+  @Get('clients/:clientId/logo-colors')
+  @ApiOperation({
+    summary:
+      'Compor a peça: até 3 cores do logo do cliente (hasLogo false sem logo ou sem o arquivo; colors vazio para logo só branco ou transparente)',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'MC_DISABLED, SPOT_COMPOSED_DISABLED ou CLIENT_NOT_FOUND',
+  })
+  logoColorsOf(@Param('clientId', ParseUUIDPipe) clientId: string): Promise<SpotLogoColorsView> {
+    return this.logoColors.colorsOf(clientId);
   }
 }

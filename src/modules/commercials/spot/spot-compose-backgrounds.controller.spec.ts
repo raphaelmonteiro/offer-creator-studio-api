@@ -2,6 +2,7 @@ import { HttpException } from '@nestjs/common';
 import type { Response } from 'express';
 import { randomUUID } from 'crypto';
 import type { SpotBackgroundListService } from './services/spot-background-list.service';
+import type { SpotLogoColorsService } from './services/spot-logo-colors.service';
 import type { SpotBackgroundRequestService } from './services/spot-background-request.service';
 import { backgroundRow } from './services/spot-background.testutil';
 import { SpotComposeBackgroundsController } from './spot-compose-backgrounds.controller';
@@ -14,12 +15,22 @@ function setup(replayed: boolean) {
   const row = backgroundRow({ draftId: DRAFT });
   const requests = { request: jest.fn(async () => ({ background: row, replayed })) };
   const lists = { list: jest.fn(async () => ({ items: [], count: 0 })) };
+  const logoColors = { colorsOf: jest.fn(async () => ({ hasLogo: false, colors: [] })) };
   const controller = new SpotComposeBackgroundsController(
     requests as unknown as SpotBackgroundRequestService,
     lists as unknown as SpotBackgroundListService,
+    logoColors as unknown as SpotLogoColorsService,
   );
   const res = { status: jest.fn() };
-  return { controller, requests, lists, res: res as unknown as Response, status: res.status, row };
+  return {
+    controller,
+    requests,
+    lists,
+    logoColors,
+    res: res as unknown as Response,
+    status: res.status,
+    row,
+  };
 }
 
 describe('SpotComposeBackgroundsController', () => {
@@ -88,5 +99,14 @@ describe('SpotComposeBackgroundsController', () => {
       { userId: USER.id, draftId: DRAFT },
       expect.objectContaining({ aiBackgroundsMax: 4 }),
     );
+  });
+
+  it('as cores do logo vão pelo id do cliente da rota', async () => {
+    const { controller, logoColors } = setup(false);
+    const client = randomUUID();
+
+    await controller.logoColorsOf(client);
+
+    expect(logoColors.colorsOf).toHaveBeenCalledWith(client);
   });
 });
