@@ -83,6 +83,33 @@ describe('SpotBackgroundProcessor (provedor mock)', () => {
     expect(world.rows[0]).toMatchObject({ status: 'ready', width: 1080, height: 1350 });
   });
 
+  it('gerar outro mantém o anterior: a primeira geração segue pronta com o mesmo id, arquivo e miniatura, e a pasta do rascunho tem os quatro arquivos', async () => {
+    const first = world.seed({ prompt: PROMPT });
+    await world.processor.process({ backgroundId: first.id });
+    const firstReady = { ...world.rows[0] };
+    const second = world.seed({ prompt: PROMPT, draftId: first.draftId });
+
+    await world.processor.process({ backgroundId: second.id });
+
+    expect(world.rows[0]).toEqual(firstReady);
+    expect(world.rows[0]).toMatchObject({
+      id: first.id,
+      status: 'ready',
+      imageUrl: `/uploads/commercials/spot-compose/${first.draftId}/${first.id}.png`,
+      thumbUrl: `/uploads/commercials/spot-compose/${first.draftId}/${first.id}-thumb.jpg`,
+    });
+    expect(world.rows[1]).toMatchObject({ id: second.id, status: 'ready' });
+    expect(world.rows[1].imageUrl).not.toBe(world.rows[0].imageUrl);
+    expect((await world.filesOf(first.draftId)).sort()).toEqual(
+      [
+        `${first.id}.png`,
+        `${first.id}-thumb.jpg`,
+        `${second.id}.png`,
+        `${second.id}-thumb.jpg`,
+      ].sort(),
+    );
+  });
+
   it('pede ao provedor o tamanho de pedido, o modelo e a qualidade padrão, com a descrição e a linha de regras no prompt', async () => {
     const row = world.seed({ prompt: PROMPT, format: '9:16' });
     const four = world.seed({ prompt: PROMPT, format: '4:5' });
