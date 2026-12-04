@@ -107,6 +107,7 @@ describe('POST drafts/:id/video (HTTP, multipart)', () => {
       .field('descriptorHash', HASH);
 
     expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('BAD_REQUEST');
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -116,6 +117,7 @@ describe('POST drafts/:id/video (HTTP, multipart)', () => {
       .attach('art', Buffer.from('arte'), 'art.png');
 
     expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('BAD_REQUEST');
     expect(JSON.stringify(response.body)).toMatch(/expectedRevision/);
     expect(create).not.toHaveBeenCalled();
   });
@@ -124,6 +126,7 @@ describe('POST drafts/:id/video (HTTP, multipart)', () => {
     const response = await request(app.getHttpServer()).post(URL);
 
     expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('BAD_REQUEST');
     expect(JSON.stringify(response.body)).toMatch(/art.*expectedRevision.*descriptorHash/);
     expect(create).not.toHaveBeenCalled();
   });
@@ -136,6 +139,7 @@ describe('POST drafts/:id/video (HTTP, multipart)', () => {
       .attach('art', Buffer.from('arte'), 'art.png');
 
     expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('BAD_REQUEST');
     expect(create).not.toHaveBeenCalled();
   });
 });

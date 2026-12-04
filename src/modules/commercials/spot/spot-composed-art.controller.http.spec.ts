@@ -104,6 +104,7 @@ describe('POST spots/:id/composed-art (HTTP, multipart)', () => {
       .field('descriptor', JSON.stringify(DESCRIPTOR));
 
     expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('BAD_REQUEST');
     expect(JSON.stringify(response.body)).toMatch(/art must be a PNG file/);
     expect(upload).not.toHaveBeenCalled();
   });
@@ -112,6 +113,7 @@ describe('POST spots/:id/composed-art (HTTP, multipart)', () => {
     const response = await post(null);
 
     expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('BAD_REQUEST');
     expect(JSON.stringify(response.body)).toMatch(/descriptor must be a JSON object/);
     expect(upload).not.toHaveBeenCalled();
   });
@@ -120,6 +122,7 @@ describe('POST spots/:id/composed-art (HTTP, multipart)', () => {
     const response = await post('{descritor');
 
     expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('BAD_REQUEST');
     expect(upload).not.toHaveBeenCalled();
   });
 
@@ -129,6 +132,7 @@ describe('POST spots/:id/composed-art (HTTP, multipart)', () => {
     const response = await post(JSON.stringify(withoutBlocks));
 
     expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('BAD_REQUEST');
     expect(JSON.stringify(response.body)).toMatch(/blocks/);
     expect(upload).not.toHaveBeenCalled();
   });
@@ -137,6 +141,7 @@ describe('POST spots/:id/composed-art (HTTP, multipart)', () => {
     const response = await request(app.getHttpServer()).post(URL);
 
     expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('BAD_REQUEST');
     expect(JSON.stringify(response.body)).toMatch(/art.*descriptor/);
     expect(upload).not.toHaveBeenCalled();
   });
@@ -148,6 +153,7 @@ describe('POST spots/:id/composed-art (HTTP, multipart)', () => {
       .attach('art', Buffer.from('arte'), 'art.png');
 
     expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('BAD_REQUEST');
     expect(upload).not.toHaveBeenCalled();
   });
 });
