@@ -1,10 +1,10 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
 import { composeBlocksOf } from './spot-compose-blocks-of';
 import type { SpotComposeDescriptor } from './spot-compose-descriptor';
 import { composedCardChange, SpotComposedCardChange } from './spot-composed-card-change';
 import { composedChangeInvalid } from './spot-composed-recapture-errors';
 import type { SpotComposedUploadMeta } from './spot-composed-upload-meta';
 import { buildTypedOfferBeat, SpotDocument, SpotOfferBeat } from './spot-document';
+import { invalidParams } from './spot-invalid-params';
 
 /** O que o `update_offer` do spot composto faz com a arte recapturada: o documento novo e se a fala do card muda. */
 export interface SpotComposedOfferPlan {
@@ -16,15 +16,6 @@ export interface SpotComposedOfferPlan {
   /** O beat de oferta antes e depois da troca; só para card falado. */
   beats: { old: SpotOfferBeat; next: SpotOfferBeat } | null;
 }
-
-const offerNotInUpload = () =>
-  new HttpException(
-    {
-      code: 'VALIDATION_ERROR',
-      message: 'offerBeatId: não é o card da arte enviada.',
-    },
-    HttpStatus.BAD_REQUEST,
-  );
 
 /** O beat novo do card falado: nome, preço, unidade e preço "de" do card, e a foto que o beat já tinha. */
 function nextOfferBeat(old: SpotOfferBeat, descriptor: SpotComposeDescriptor): SpotOfferBeat {
@@ -75,7 +66,8 @@ export function planComposedOffer(
 ): SpotComposedOfferPlan {
   if (document.art.kind !== 'composed' || !document.art.composed) throw composedChangeInvalid();
   const change = composedCardChange(document.art.composed.descriptor, upload.descriptor);
-  if (change.cardId !== offerBeatId) throw offerNotInUpload();
+  if (change.cardId !== offerBeatId)
+    throw invalidParams('offerBeatId: não é o card da arte enviada.');
   const art = withUploadedArt(document, upload);
   if (!change.spoken)
     return { change, document: { ...document, art }, speechChanged: false, beats: null };
