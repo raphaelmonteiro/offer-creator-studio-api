@@ -1,13 +1,8 @@
+import { composeBlock } from '../domain/spot-compose-descriptor.testutil';
 import { composedSpotDocument } from '../domain/spot-composed-document.testutil';
 import { compiledFixture } from './spot-ops.fixture';
-import {
-  coffeeAt,
-  descriptorWith,
-  macaroniAt,
-  OFFER_CARDS,
-  OFFER_UPLOAD_ID,
-  uploadRow,
-} from './spot-composed-offer.testutil';
+import { coffeeAt, OFFER_CARDS, OFFER_UPLOAD_ID, uploadRow } from './spot-composed-offer.testutil';
+import { changedDescriptor, macaroniAt } from './spot-composed-art-upload.testutil';
 import { setup } from './spot-quote.fixture';
 
 const finalized = (document = composedSpotDocument()) => ({
@@ -56,8 +51,11 @@ describe('SpotQuoteService: update_offer do spot composto com a arte recapturada
   });
 
   it.each([
-    ['a unidade', descriptorWith((cards) => (cards[2].unit = 'kg'))],
-    ['o preço "de"', descriptorWith((cards) => (cards[2].originalPrice = '34,90'))],
+    ['a unidade', changedDescriptor((d) => (composeBlock(d, 'offers').cards[2].unit = 'kg'))],
+    [
+      'o preço "de"',
+      changedDescriptor((d) => (composeBlock(d, 'offers').cards[2].originalPrice = '34,90')),
+    ],
   ])(
     'card falado em que só %s mudou: a fala é a mesma, só remonta, 0 crédito',
     async (_n, next) => {
@@ -125,7 +123,8 @@ describe('SpotQuoteService: as recusas do update_offer composto, na ordem', () =
 
   it('4. upload já usado: 422 SPOT_COMPOSED_ART_USED, antes de conferir o descritor', async () => {
     const used = uploadRow(
-      descriptorWith((cards) => {
+      changedDescriptor((d) => {
+        const { cards } = composeBlock(d, 'offers');
         cards[0].price = '1,00';
         cards[1].price = '2,00';
       }),
@@ -140,7 +139,8 @@ describe('SpotQuoteService: as recusas do update_offer composto, na ordem', () =
   });
 
   it('5. upload que muda dois cards (ou outro bloco): 422 SPOT_COMPOSED_CHANGE_INVALID', async () => {
-    const two = descriptorWith((cards) => {
+    const two = changedDescriptor((d) => {
+      const { cards } = composeBlock(d, 'offers');
       cards[0].price = '1,00';
       cards[1].price = '2,00';
     });

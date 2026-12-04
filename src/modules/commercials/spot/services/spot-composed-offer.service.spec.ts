@@ -1,14 +1,14 @@
+import { composeBlock } from '../domain/spot-compose-descriptor.testutil';
 import { composedSpotDocument } from '../domain/spot-composed-document.testutil';
 import type { SpotDocument } from '../domain/spot-document';
 import {
   assetRepository,
   coffeeAt,
-  descriptorWith,
-  macaroniAt,
   OFFER_CARDS,
   OFFER_UPLOAD_ID,
   uploadRow,
 } from './spot-composed-offer.testutil';
+import { changedDescriptor, macaroniAt } from './spot-composed-art-upload.testutil';
 import { SpotComposedOfferService } from './spot-composed-offer.service';
 
 const CLAIM = jest.fn();
@@ -95,7 +95,7 @@ describe('SpotComposedOfferService.confirm: o preço mudou no spot composto (D-1
   });
 
   it('card falado em que só a unidade mudou: só remonta (a fala é a mesma)', async () => {
-    const next = descriptorWith((cards) => (cards[2].unit = 'kg'));
+    const next = changedDescriptor((d) => (composeBlock(d, 'offers').cards[2].unit = 'kg'));
     const { service, speech, operations, ctx } = setup([uploadRow(next)]);
 
     await service.confirm(ctx(OFFER_CARDS.chicken));
@@ -154,7 +154,9 @@ describe('SpotComposedOfferService.confirm: o preço mudou no spot composto (D-1
   it('versão corrente que mudou de outro card depois do upload: CHANGE_INVALID e nada é criado', async () => {
     const { service, speech, operations, ctx } = setup([uploadRow(macaroniAt('3,99'))]);
     const current = ctx(OFFER_CARDS.macaroni) as { document: unknown };
-    current.document = composedSpotDocument(descriptorWith((cards) => (cards[0].price = '17,90')));
+    current.document = composedSpotDocument(
+      changedDescriptor((d) => (composeBlock(d, 'offers').cards[0].price = '17,90')),
+    );
 
     expect(await refusal(service.confirm(current as never))).toMatchObject({
       code: 'SPOT_COMPOSED_CHANGE_INVALID',

@@ -1,12 +1,12 @@
 import { composeDescriptorFixture } from '../domain/spot-compose-descriptor.testutil';
 import {
   assetRepository,
-  macaroniAt,
   OFFER_SPOT_ID,
   OFFER_UPLOAD_ID,
   OFFER_USER_ID,
   uploadRow,
 } from './spot-composed-offer.testutil';
+import { macaroniAt } from './spot-composed-art-upload.testutil';
 import { claimComposedUpload, findComposedUpload } from './spot-composed-upload-lookup';
 
 const dataSourceOf = (rows: Array<Record<string, unknown>>) => ({

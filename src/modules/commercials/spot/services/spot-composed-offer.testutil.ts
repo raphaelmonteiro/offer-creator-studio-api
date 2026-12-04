@@ -3,6 +3,7 @@ import type { SpotComposeDescriptor } from '../domain/spot-compose-descriptor';
 import { composedUploadMeta } from '../domain/spot-composed-upload-meta.testutil';
 import type { SpotComposedUploadMeta } from '../domain/spot-composed-upload-meta';
 import { SPOT_COMPOSED_UPLOAD_META_KEY } from '../domain/spot-composed-upload-meta';
+import { changedDescriptor } from './spot-composed-art-upload.testutil';
 import { matchesWhere } from './typeorm-where.testutil';
 
 export const OFFER_UPLOAD_ID = '00000000-0000-4000-8000-0000000000b1';
@@ -18,18 +19,9 @@ export const OFFER_CARDS = {
   coffee: cardsOf(composeDescriptorFixture())[5].id,
 };
 
-/** O descritor de teste com a mudança que o teste quer (a que a tela mandaria como descritor novo). */
-export function descriptorWith(
-  change: (cards: ReturnType<typeof cardsOf>) => void,
-): SpotComposeDescriptor {
-  const descriptor = composeDescriptorFixture();
-  change(cardsOf(descriptor));
-  return descriptor;
-}
-
-/** O preço trocado do card falado (macarrão) e do card só na tela (café). */
-export const macaroniAt = (price: string) => descriptorWith((cards) => (cards[1].price = price));
-export const coffeeAt = (price: string) => descriptorWith((cards) => (cards[5].price = price));
+/** O preço trocado do card só na tela (café): a mudança permitida de um card que ninguém fala. */
+export const coffeeAt = (price: string) =>
+  changedDescriptor((d) => (composeBlock(d, 'offers').cards[5].price = price));
 
 /** A linha `video_art` do plano de trás que a rota da arte recapturada gravaria (com o dono e o spot do teste). */
 export function uploadRow(
