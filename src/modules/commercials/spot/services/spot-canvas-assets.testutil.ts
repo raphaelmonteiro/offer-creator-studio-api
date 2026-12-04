@@ -1,6 +1,5 @@
 import * as http from 'http';
 import type { AddressInfo } from 'net';
-import * as path from 'path';
 
 export interface TestAssetServer {
   /** Origem do servidor (`http://127.0.0.1:<porta>`), sem barra no fim. */
@@ -8,9 +7,7 @@ export interface TestAssetServer {
   close(): Promise<void>;
 }
 
-const TYPES: Record<string, string> = { '.png': 'image/png', '.wav': 'audio/wav' };
-
-/** Servidor local das mídias do render de teste: `/<nome>` devolve o buffer de `files[nome]`, o resto é 404. */
+/** Servidor local das imagens PNG do render de teste: `/<nome>` devolve o buffer de `files[nome]`, o resto é 404. */
 export async function startAssetServer(files: Record<string, Buffer>): Promise<TestAssetServer> {
   const server = http.createServer((req, res) => {
     const name = (req.url ?? '').replace(/^\//, '').split('?')[0];
@@ -20,7 +17,7 @@ export async function startAssetServer(files: Record<string, Buffer>): Promise<T
       return;
     }
     res.writeHead(200, {
-      'Content-Type': TYPES[path.extname(name)] ?? 'application/octet-stream',
+      'Content-Type': 'image/png',
       'Content-Length': body.length,
     });
     res.end(body);
