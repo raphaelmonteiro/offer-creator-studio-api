@@ -5,7 +5,7 @@ import { assertE2eDbUrl, e2eDbNameOf, E2E_DB_ENV, openE2eDb } from './e2e-test-d
 import { applySpotComposeSeed } from './spot-compose-seed.testutil';
 
 /**
- * `npm run e2e:seed:spot-compose`: aplica a semente do "Compor a peça" (3 kits, 12 fotos, 2 clientes) no banco de
+ * `npm run e2e:seed:spot-compose`: aplica a semente do "Compor a peça" (3 kits, 12 fotos, 3 clientes) no banco de
  * `FLYER_PRO_E2E_DB_URL`, com a mesma recusa do harness (só banco `_e2e`). Idempotente. Usa o login `e2e@chroma.local`.
  * `UPLOAD_DEST` e `CDN_URL` dizem onde gravar os PNGs e com que endereço público montar as URLs.
  */

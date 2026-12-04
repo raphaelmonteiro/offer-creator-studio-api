@@ -21,6 +21,7 @@ export async function cleanupSpotComposeSeed(
   await remove('animation_assets', ids.assetIds);
   await remove('mascots', ids.mascotIds);
   await remove('gallery_images', ids.photoIds);
+  await remove('client_stores', ids.storeIds);
   await remove('clients', ids.clientIds);
   if (ids.ownUserId) await remove('users', [ids.ownUserId]);
   await Promise.all(

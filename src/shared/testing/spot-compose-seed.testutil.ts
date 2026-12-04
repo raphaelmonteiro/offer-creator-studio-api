@@ -16,6 +16,8 @@ export interface SpotComposeSeedIds {
   mascotIds: string[];
   photoIds: string[];
   clientIds: string[];
+  /** As lojas dos clientes (a limpeza por id as alcança pelo `ON DELETE CASCADE` dos clientes). */
+  storeIds: string[];
   /** O usuário que esta semente criou para si (com `suffix`); vazio quando é o `e2e@chroma.local` compartilhado. */
   ownUserId: string | null;
   /** Arquivos fora de `spot-compose-seed/`, relativos a `uploadsDir` (as fotos da galeria). */
@@ -48,7 +50,7 @@ function identityOf(suffix: string): SeedIdentity {
 
 /**
  * A semente do modo "Compor a peça" (change 56, task 1.13): 3 kits aprovados (fundo liso, fundo não liso e cabeção 3D),
- * 12 fotos de produto na galeria e 2 clientes (Mercado Bom Preço, com o logo em #166534 e #D7261E, e um sem logo).
+ * 12 fotos de produto na galeria e 3 clientes (Mercado Bom Preço, com o logo em #166534 e #D7261E, endereço e fixo; um sem logo, com a loja "Loja Centro"; e um com logo quadrado).
  * Sem provedor: os PNGs são desenhados no código. Idempotente: repetir devolve os mesmos ids, sem linha nova.
  * Chamar depois de `openE2eDb` (o banco já montado, só banco `_e2e`).
  */
@@ -72,6 +74,7 @@ export async function applySpotComposeSeed(
     mascotIds: kits.map((kit) => kit.mascotId),
     photoIds: photos.map((photo) => photo.id),
     clientIds: clients.map((client) => client.id),
+    storeIds: clients.flatMap((client) => client.storeIds),
     ownUserId: suffix ? user.id : null,
     filenames: photos.map((photo) => `gallery/${photo.filename}`),
   };
