@@ -8,6 +8,20 @@ import { composeIssuesOf, SPOT_COMPOSE_ISSUE_RULES } from './spot-compose-issue-
 import type { SpotComposeIssueInput } from './spot-compose-issue';
 import type { SpotComposeMissingRef } from './spot-compose-missing-ref';
 import { composeConfigFixture, composeIssueInput } from './spot-compose-rules.testutil';
+import {
+  characterCoversIssue,
+  characterCutoutFailedIssue,
+  cutLooseIssue,
+} from './spot-character-issue-rules';
+import { characterGoneIssue, clientGoneIssue, imageGoneIssue } from './spot-compose-issues-refs';
+import { cardsLimitIssue, spokenLimitIssue } from './spot-compose-issues-limits';
+import {
+  characterHiddenIssue,
+  characterMissingIssue,
+  offersHiddenIssue,
+  spokenOfferMissingIssue,
+} from './spot-compose-issues-presence';
+import { presetUnavailableIssue, tierUnavailableIssue } from './spot-compose-issues-setup';
 
 type Mutation = (descriptor: SpotComposeDescriptor) => void;
 
@@ -21,10 +35,33 @@ function issuesOf(mutate: Mutation, input: Partial<SpotComposeIssueInput> = {}) 
 const offers = (d: SpotComposeDescriptor) => composeBlock(d, 'offers');
 const nothing: Mutation = () => undefined;
 
+/** As regras da change 56, na ordem das pendências da resposta. */
+const RULES_56 = [
+  characterMissingIssue,
+  spokenOfferMissingIssue,
+  characterHiddenIssue,
+  offersHiddenIssue,
+  imageGoneIssue,
+  clientGoneIssue,
+  characterGoneIssue,
+  tierUnavailableIssue,
+  presetUnavailableIssue,
+  cardsLimitIssue,
+  spokenLimitIssue,
+];
+/** As da change 61, depois das da 56, na ordem das tasks. */
+const RULES_61 = [cutLooseIssue, characterCoversIssue, characterCutoutFailedIssue];
+
 describe('SPOT_COMPOSE_ISSUE_RULES', () => {
-  it('o descritor de teste não tem pendência, e a lista tem as onze da change 56', () => {
+  it('o descritor de teste não tem pendência', () => {
     expect(composeIssuesOf(composeIssueInput())).toEqual({ issues: [], canCreate: true });
-    expect(SPOT_COMPOSE_ISSUE_RULES).toHaveLength(11);
+  });
+
+  it('as regras da 56 e da 61 estão na lista, na ordem de design.md, qualquer que seja o tamanho dela (as das changes 58 a 60 entram entre elas)', () => {
+    const known = [...RULES_56, ...RULES_61];
+    const present = SPOT_COMPOSE_ISSUE_RULES.filter((rule) => known.includes(rule));
+    // um índice por regra conhecida na ordem da lista: sair ou trocar de lugar muda o resultado
+    expect(present.map((rule) => known.indexOf(rule))).toEqual(known.map((_rule, i) => i));
   });
 
   it('falta o personagem (parte 5)', () => {
