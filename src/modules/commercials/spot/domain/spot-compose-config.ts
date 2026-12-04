@@ -10,8 +10,8 @@ import {
 
 /**
  * Configuração que as regras do modo "Compor a peça" leem: os limites do `spot.composed` mais o que as pendências e a
- * estimativa do vídeo pedem (duração da fala, teto de US$ por qualidade, qualidades e gestos). O US$ fica só aqui, no
- * servidor: a resposta de `GET config` não o traz (D-23).
+ * estimativa do vídeo pedem (duração da fala, teto de US$ por qualidade, qualidades e gestos). O teto de US$ fica só aqui,
+ * no servidor: a resposta de `GET config` não o traz; o único US$ do bloco `spot.composed` é `aiBackgroundUnitUsd` (D-23).
  */
 export interface SpotComposedConfig extends SpotComposedConfigView {
   durationS: { min: number; max: number };

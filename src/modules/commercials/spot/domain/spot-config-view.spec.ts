@@ -60,6 +60,7 @@ describe('spotConfigView: bloco spot.composed (modo "Compor a peça", change 56)
       cardsMax: 12,
       spokenMax: 6,
       aiBackgroundsMax: 4,
+      aiBackgroundUnitUsd: 0.13,
       logoMinWidthPct: 20,
       characterMinHeightPct: 18,
     });
@@ -155,7 +156,38 @@ describe('spotConfigView: bloco spot.composed (modo "Compor a peça", change 56)
     ).toBeNull();
   });
 
-  it('os campos do bloco novo não trazem US$', () => {
-    expect(JSON.stringify(spotConfigView(ON)?.composed)).not.toMatch(/usd|ceiling/i);
+  it('Modos atuais sem US$: no bloco novo só aiBackgroundUnitUsd traz US$', () => {
+    const { aiBackgroundUnitUsd, ...others } = spotConfigView(ON)?.composed as NonNullable<
+      SpotConfigView['composed']
+    >;
+    expect(aiBackgroundUnitUsd).toBe(0.13);
+    expect(JSON.stringify(others)).not.toMatch(/usd|ceiling/i);
+    expect(JSON.stringify(spotConfigView(ON)?.tiers)).not.toMatch(/usd|ceiling/i);
+  });
+
+  it('aiBackgroundUnitUsd ausente vale 0.13 e a variável o muda (0.2 e 0)', () => {
+    expect(spotConfigView(ON)?.composed?.aiBackgroundUnitUsd).toBe(0.13);
+    expect(
+      spotConfigView({ ...ON, MC_SPOT_BACKGROUND_ESTIMATE_USD: '0.2' })?.composed
+        ?.aiBackgroundUnitUsd,
+    ).toBe(0.2);
+    expect(
+      spotConfigView({ ...ON, MC_SPOT_BACKGROUND_ESTIMATE_USD: '0' })?.composed
+        ?.aiBackgroundUnitUsd,
+    ).toBe(0);
+  });
+
+  it('com a flag do modo desligada o bloco some, com ou sem a variável do fundo', () => {
+    for (const extra of [{}, { MC_SPOT_BACKGROUND_ESTIMATE_USD: '0.5' }]) {
+      const view = spotConfigView({ MC_FORMATS: 'spot', ...extra }) as SpotConfigView;
+      expect(view.composed).toBeUndefined();
+      expect(JSON.stringify(view)).not.toMatch(/aiBackgroundUnitUsd/);
+    }
+  });
+
+  it('variável de estimativa mal escrita derruba a leitura da configuração', () => {
+    expect(() => spotConfigView({ ...ON, MC_SPOT_BACKGROUND_ESTIMATE_USD: 'abc' })).toThrow(
+      /MC_SPOT_BACKGROUND_ESTIMATE_USD/,
+    );
   });
 });
