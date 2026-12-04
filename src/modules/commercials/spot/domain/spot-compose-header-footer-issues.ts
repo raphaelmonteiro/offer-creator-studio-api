@@ -2,10 +2,6 @@ import { composeBlocksOf } from './spot-compose-blocks-of';
 import type { SpotComposeElement } from './spot-compose-descriptor';
 import { composeIssue, SPOT_COMPOSE_PARTS, SpotComposeIssueRule } from './spot-compose-issue';
 
-/** Partes da tela do topo (a do cliente, `SPOT_COMPOSE_PARTS.client`) e do rodapé. */
-const HEADER_PART = SPOT_COMPOSE_PARTS.client;
-const FOOTER_PART = 4;
-
 type TextElement = Extract<SpotComposeElement, { text: string }>;
 
 const TEXT_EMPTY_MESSAGES: Record<Exclude<TextElement['kind'], 'text'>, string> = {
@@ -30,7 +26,7 @@ export const headerLogoIssues: SpotComposeIssueRule = ({ document, client }) =>
     .flatMap((block) => {
       const logo = block.elements.find((element) => element.kind === 'logo' && element.visible);
       const where = {
-        part: HEADER_PART,
+        part: SPOT_COMPOSE_PARTS.client,
         blockId: block.id,
         elementId: logo?.id,
         field: 'clientId',
@@ -67,7 +63,7 @@ export const emptyTextIssues: SpotComposeIssueRule = ({ document }) =>
                 ? FREE_TEXT_EMPTY_MESSAGES[type]
                 : TEXT_EMPTY_MESSAGES[element.kind],
               {
-                part: type === 'header' ? HEADER_PART : FOOTER_PART,
+                part: type === 'header' ? SPOT_COMPOSE_PARTS.client : SPOT_COMPOSE_PARTS.footer,
                 blockId: block.id,
                 elementId: element.id,
                 field: 'text',
