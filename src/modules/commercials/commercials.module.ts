@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { AnimationQueueService, QUEUES } from '../../shared/queue/animation-queue.service';
 import { ResourceGuardService } from '../../shared/resource-guard/resource-guard.service';
 import { SharedModule } from '../../shared/shared.module';
+import { AiModule } from '../ai/ai.module';
 import { ClientsModule } from '../clients/clients.module';
 import { EmailModule } from '../email/email.module';
 import { MascotsModule } from '../mascots/mascots.module';
@@ -62,7 +63,10 @@ import { GeminiCharacterImage } from './services/gemini-character-image';
 import { ProductsModule } from '../products/products.module';
 import { SpotController } from './spot/spot.controller';
 import { SpotComposeController } from './spot/spot-compose.controller';
+import { SpotComposeBackgroundsController } from './spot/spot-compose-backgrounds.controller';
+import { SpotBackgroundProcessor } from './spot/processors/spot-background.processor';
 import { SPOT_COMPOSE_PROVIDERS } from './spot/services/spot-compose.providers';
+import { SPOT_COMPOSE_BACKGROUND_PROVIDERS } from './spot/services/spot-compose-background.providers';
 import { GeneratedArtController } from './spot/generated-art.controller';
 import { SpotGalleryItemsService } from './spot/services/spot-gallery-items.service';
 import { SpotCharacterCutoutService } from './spot/services/spot-character-cutout.service';
@@ -131,7 +135,6 @@ import { McPieceBackgroundService } from './services/mc-piece-background.service
 import { McProjectActionsService } from './services/mc-project-actions.service';
 import { McQualityService } from './services/mc-quality.service';
 import { McReconcilerService } from './services/mc-reconciler.service';
-import { McStorageService } from './services/mc-storage.service';
 import { McTranslationService } from './services/mc-translation.service';
 import { McVoicesService } from './services/mc-voices.service';
 import { McAdminCostsService } from './services/mc-admin-costs.service';
@@ -168,6 +171,9 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     EmailModule,
     // spot-ator-unico (1.6): o beat de oferta lê o catálogo pelo ProductsService.
     ProductsModule,
+    // 58: o provedor de imagem do fundo do spot vem do OpenAiImageService (exportado pelo AiModule) e dos arquivos de
+    // template-scenes/providers; o TemplateScenesModule nunca é importado.
+    AiModule,
     TypeOrmModule.forFeature([
       McCharacterKit,
       McKitCandidate,
@@ -198,6 +204,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotController,
     // 56: modo "Compor a peça" (rascunho do descritor por blocos), atrás de MC_SPOT_COMPOSED_ENABLED.
     SpotComposeController,
+    // 58: fundo por IA e cores do logo (parte 1 do "Compor a peça").
+    SpotComposeBackgroundsController,
     GeneratedArtController,
     // spot-ator-unico (1.19): Bíblia do Personagem v0.
     BibleController,
@@ -214,7 +222,6 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     McMouthGateService,
     McKitCandidatesProcessor,
     McVoicesService,
-    McStorageService,
     McMaterializerService,
     McPipelineService,
     McProjectActionsService,
@@ -302,6 +309,8 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotTextVisionService,
     SpotCoverageDetectService,
     ...SPOT_COMPOSE_PROVIDERS,
+    // 58: o fundo por IA (fila, ledger e provedor de imagem), fora da lista que a suíte e2e da 56 monta.
+    ...SPOT_COMPOSE_BACKGROUND_PROVIDERS,
     ElevenLabsSttProvider,
     SpotSpokenCheckService,
     SpotQuoteService,
@@ -339,6 +348,7 @@ export class CommercialsModule implements OnModuleInit {
     private readonly spotCompileProcessor: SpotCompileProcessor,
     private readonly spotClipProcessor: SpotClipProcessor,
     private readonly spotAssembleProcessor: SpotAssembleProcessor,
+    private readonly spotBackgroundProcessor: SpotBackgroundProcessor,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -457,6 +467,8 @@ export class CommercialsModule implements OnModuleInit {
           return d.kind === 'clip' ? this.spotClipProcessor.process(d) : Promise.resolve();
         },
       );
+      // 58: o fundo por IA do "Compor a peça" (uma chamada paga por job, sem retentativa).
+      await this.subscribeSpotBackground();
       // Watchdog de steps órfãos (domain/mc-watchdog.ts): repõe jobs de steps
       // cujo job pg-boss morreu (ex.: retries queimados por recusa do guard).
       this.reconciler.start();
@@ -464,6 +476,15 @@ export class CommercialsModule implements OnModuleInit {
     }
     // Processo API: sincroniza o catálogo de vozes com a conta ElevenLabs (plano §5.3).
     await this.voices.syncCatalog();
+  }
+
+  /** Fila do fundo por IA (concorrência 2, `MC_QUEUE_CONCURRENCY`): um job é uma chamada paga ao provedor de imagem. */
+  private subscribeSpotBackground(): Promise<void> {
+    return this.queue.subscribe(
+      QUEUES.MC_SPOT_BACKGROUND,
+      MC_QUEUE_CONCURRENCY[QUEUES.MC_SPOT_BACKGROUND] ?? 2,
+      (d: { backgroundId: string }) => this.spotBackgroundProcessor.process(d),
+    );
   }
 
   private async dispatchFfmpeg(d: { stepId: string; type?: string }): Promise<void> {

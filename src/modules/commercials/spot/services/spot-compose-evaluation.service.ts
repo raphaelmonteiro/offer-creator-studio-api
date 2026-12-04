@@ -27,6 +27,7 @@ const REF_ID_KEY: Record<SpotComposeMissingRef['kind'], string> = {
   gallery_image: 'galleryImageId',
   client: 'clientId',
   kit: 'kitId',
+  background: 'backgroundId',
 };
 
 /**

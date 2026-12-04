@@ -7,8 +7,10 @@ import { Mascot } from '../../modules/mascots/entities/mascot.entity';
 import { AnimationAsset } from '../media-assets/animation-asset.entity';
 import { McCharacterKit } from '../../modules/commercials/entities/mc-character-kit.entity';
 import { McCharacterBibleVersion } from '../../modules/commercials/spot/entities/mc-character-bible-version.entity';
+import { McProviderCall } from '../../modules/commercials/spot/entities/mc-provider-call.entity';
 import { McSpot } from '../../modules/commercials/spot/entities/mc-spot.entity';
 import { McSpotCandidate } from '../../modules/commercials/spot/entities/mc-spot-candidate.entity';
+import { McSpotComposeBackground } from '../../modules/commercials/spot/entities/mc-spot-compose-background.entity';
 import { McSpotComposeDraft } from '../../modules/commercials/spot/entities/mc-spot-compose-draft.entity';
 import { McSpotExecution } from '../../modules/commercials/spot/entities/mc-spot-execution.entity';
 import { McSpotQuote } from '../../modules/commercials/spot/entities/mc-spot-quote.entity';
@@ -117,6 +119,8 @@ export const E2E_TEST_ENTITIES = [
   McSpotExecution,
   McSpotQuote,
   McSpotComposeDraft,
+  McSpotComposeBackground,
+  McProviderCall,
 ];
 
 /** A mesma trava do harness das cenas (A-5): os dois nunca montam o banco ao mesmo tempo. */

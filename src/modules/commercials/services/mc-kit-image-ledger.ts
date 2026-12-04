@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import {
   PROVIDER_AUTH_CODE,
   PROVIDER_QUOTA_CODE,
@@ -15,8 +14,7 @@ import {
 import { resolveImageUsage } from '../domain/mc-character-image';
 import { SettleInput } from '../spot/domain/spot-ledger-rules';
 import { SpotLedgerService } from '../spot/services/spot-ledger.service';
-
-const logger = new Logger('KitImageLedger');
+import { settleQuietly } from '../spot/services/settle-quietly';
 
 export interface KitImageCallInfo {
   kit: { id: string; userId: string };
@@ -85,16 +83,4 @@ export async function trackKitImageCall<T extends CharacterImageResult>(
     meta: { effectiveModel: generated.model },
   });
   return generated;
-}
-
-async function settleQuietly(
-  ledger: SpotLedgerService,
-  callId: string,
-  settle: SettleInput,
-): Promise<void> {
-  try {
-    await ledger.settlePaidCall(callId, settle);
-  } catch (err) {
-    logger.error(`Ledger: linha ${callId} não fechada (${(err as Error).message})`);
-  }
 }

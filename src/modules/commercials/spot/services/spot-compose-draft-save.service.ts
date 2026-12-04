@@ -3,20 +3,13 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, IsNull } from 'typeorm';
 import type { SpotComposedConfig } from '../domain/spot-compose-config';
 import { composeErrorToHttp } from '../domain/spot-compose-errors';
-import { SpotRuleError } from '../domain/spot-errors';
+import { draftConvertedError } from '../domain/spot-compose-draft-converted';
 import type { SaveSpotComposeDraftDto } from '../dto/spot-compose-draft.dto';
 import { McSpotComposeDraft } from '../entities/mc-spot-compose-draft.entity';
 import { composeDraftState, type SpotComposeDraftState } from './spot-compose-draft-state';
 import { parseComposeDocument, SpotComposeDraftService } from './spot-compose-draft.service';
 import { SpotComposeEvaluationService } from './spot-compose-evaluation.service';
 import { revisionConflict } from './spot-revision-conflict';
-
-const converted = (spotId: string): SpotRuleError =>
-  new SpotRuleError(
-    'SPOT_COMPOSE_DRAFT_CONVERTED',
-    'Este rascunho já virou vídeo e não muda mais.',
-    { spotId },
-  );
 
 /**
  * `PUT .../drafts/:id` (design "Ordem de checagem no salvamento"): forma, dono, reenvio do `mutationId`, revisão,
@@ -60,7 +53,7 @@ export class SpotComposeDraftSaveService {
 
   private assertWritable(draft: McSpotComposeDraft, expectedRevision: number): void {
     if (draft.revision !== expectedRevision) throw revisionConflict(draft.revision);
-    if (draft.spotId) throw converted(draft.spotId);
+    if (draft.spotId) throw draftConvertedError(draft.spotId);
   }
 
   private async replay(

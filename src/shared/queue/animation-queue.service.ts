@@ -42,7 +42,15 @@ export const QUEUES = {
    * `spot` (I/O, concorrência 3). O render usa `mc.render` e o finalize `mc.ffmpeg`.
    */
   MC_SPOT: 'mc.spot',
+  /**
+   * Comerciais (change 58): a imagem de fundo por IA do modo "Compor a peça". Fila própria (concorrência 2) e sem
+   * retentativa: a chamada é paga e o job repetido nunca a repete.
+   */
+  MC_SPOT_BACKGROUND: 'mc.spot_background',
 } as const;
+
+/** A mensagem de `publish` e `subscribe` quando a fila não subiu (nenhuma flag que a liga está ativa). */
+export const QUEUE_NOT_READY_MESSAGE = 'Fila não inicializada';
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -157,7 +165,7 @@ export class AnimationQueueService implements QueuePort, OnModuleInit, OnModuleD
     data: Record<string, unknown>,
     options: PublishOptions = {},
   ): Promise<string | null> {
-    if (!this.boss) throw new Error('Fila não inicializada');
+    if (!this.boss) throw new Error(QUEUE_NOT_READY_MESSAGE);
     const db = pgBossTransactionDb(options.manager);
     return this.boss.send(queue, data, {
       startAfter: options.startAfterSeconds,
@@ -176,7 +184,7 @@ export class AnimationQueueService implements QueuePort, OnModuleInit, OnModuleD
     handler: (data: T, jobId: string) => Promise<void>,
     admit: () => boolean = () => true,
   ): Promise<void> {
-    if (!this.boss) throw new Error('Fila não inicializada');
+    if (!this.boss) throw new Error(QUEUE_NOT_READY_MESSAGE);
     await this.boss.work<T>(
       queue,
       { teamSize: concurrency, teamConcurrency: concurrency, newJobCheckIntervalSeconds: 2 },

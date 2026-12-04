@@ -16,13 +16,18 @@ import { SPOT_PIECE_FORMATS, SpotPieceFormat } from './spot-piece-layout';
 import { SPOT_PIECE_NAME_MAX, SPOT_PIECE_UNIT_MAX } from './spot-piece-descriptor';
 import { SPOT_REGION_LIMITS } from './spot-region';
 
-/** Bloco `spot.composed` (modo "Compor a peça"): só existe com o modo disponível; nenhum campo traz US$ (D-23). */
+/**
+ * Bloco `spot.composed` (modo "Compor a peça"): só existe com o modo disponível. O único campo em US$ é
+ * `aiBackgroundUnitUsd` (estimativa do fundo por IA, change 58; 56 D-23 e 58 D-1); os modos atuais seguem em créditos.
+ */
 export interface SpotComposedConfigView {
   formats: ReadonlyArray<{ id: SpotPieceFormat; label: string; width: number; height: number }>;
   defaultFormat: SpotPieceFormat;
   cardsMax: number;
   spokenMax: number;
   aiBackgroundsMax: number;
+  /** US$ estimados por fundo por IA (`MC_SPOT_BACKGROUND_ESTIMATE_USD`, padrão 0,13): a tela escreve "≈ US$ 0,13". */
+  aiBackgroundUnitUsd: number;
   logoMinWidthPct: number;
   characterMinHeightPct: number;
   textSizePct: typeof SPOT_COMPOSE_TEXT_SIZE_PCT;
@@ -81,6 +86,7 @@ export function spotComposedConfigView(config: SpotConfig): SpotComposedConfigVi
     cardsMax: config.composedCardsMax,
     spokenMax: config.offersMax,
     aiBackgroundsMax: config.backgroundMaxPerPiece,
+    aiBackgroundUnitUsd: config.backgroundEstimateUsd,
     logoMinWidthPct: SPOT_COMPOSE_LOGO_MIN_WIDTH_PCT,
     characterMinHeightPct: SPOT_COMPOSE_CHARACTER_MIN_HEIGHT_PCT,
     textSizePct: SPOT_COMPOSE_TEXT_SIZE_PCT,

@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { isRecord } from './is-record';
 import { hasXmlForbiddenChar } from './spot-piece-text';
 import { SPOT_PRESETS, SpotBox, SpotPreset } from './spot-document';
 import {
@@ -27,9 +28,6 @@ export type SpotOperationParams =
 
 const bad = (message: string) =>
   new HttpException({ code: 'VALIDATION_ERROR', message }, HttpStatus.BAD_REQUEST);
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function text(value: unknown, field: string): string | undefined {
   if (value === undefined) return undefined;

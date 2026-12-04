@@ -4,8 +4,8 @@
  * pendência a transformam em `..._GONE`. As changes 58 a 61 acrescentam os tipos delas a `kind`.
  */
 export interface SpotComposeMissingRef {
-  kind: 'gallery_image' | 'client' | 'kit';
-  /** O id que falta (a foto, o cliente ou o kit). */
+  kind: 'gallery_image' | 'client' | 'kit' | 'background';
+  /** O id que falta (a foto, o cliente, o kit ou o fundo gerado). */
   id: string;
   blockId: string | null;
   /** O elemento do descritor que guarda a referência: o card da foto, o logo do cliente. */

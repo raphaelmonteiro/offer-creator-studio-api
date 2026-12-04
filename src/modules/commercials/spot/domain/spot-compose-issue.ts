@@ -6,7 +6,7 @@ import type { SpotComposeRuleContext } from './spot-compose-rule-context';
 import type { SpotPreset } from './spot-document';
 
 /** Partes da tela do compositor a que uma pendência aponta (`null` para qualidade e gesto, que não são parte da peça). */
-export const SPOT_COMPOSE_PARTS = { client: 2, offers: 3, character: 5 } as const;
+export const SPOT_COMPOSE_PARTS = { background: 1, client: 2, offers: 3, character: 5 } as const;
 
 /**
  * Pendência: o que ainda impede criar o vídeo, mas não impede guardar o rascunho. `blocksCreate` é `true` em todas as da

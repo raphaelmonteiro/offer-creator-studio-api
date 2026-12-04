@@ -1,4 +1,8 @@
 import type { Provider } from '@nestjs/common';
+import { McStorageService } from '../../services/mc-storage.service';
+import { SpotBackgroundAfterDelete } from './spot-background-after-delete';
+import { SpotBackgroundFilesService } from './spot-background-files.service';
+import { SpotComposeBackgroundRefCheck } from './spot-compose-background-ref.check';
 import { SpotComposeClientContextLoader } from './spot-compose-client-context.loader';
 import { SpotComposeClientRefCheck } from './spot-compose-client-ref.check';
 import { SpotComposeDraftSaveService } from './spot-compose-draft-save.service';
@@ -15,13 +19,18 @@ import {
 /**
  * Os provedores do modo "Compor a peça" e os três tokens de extensão (D-24). Cada token é uma lista, e a ordem da lista é
  * a ordem de execução: as changes 58 a 61 acrescentam o provedor delas à classe e ao `inject` do token que usam.
- * A 56 não registra nenhum "depois de apagar" (a 58 registra a remoção da pasta de imagens).
+ * A 56 não registra nenhum "depois de apagar"; a 58 registra a remoção da pasta de imagens dos fundos gerados.
+ * `McStorageService` e `SpotBackgroundFilesService` entram aqui porque a conferência da referência e o "depois de apagar" da 58 os
+ * usam e a suíte e2e da 56 monta esta lista sozinha; o `CommercialsModule` não os repete (PV-12).
  */
 export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
+  McStorageService,
+  SpotBackgroundFilesService,
   SpotComposeClientContextLoader,
   SpotComposeGalleryRefCheck,
   SpotComposeClientRefCheck,
   SpotComposeKitRefCheck,
+  SpotComposeBackgroundRefCheck,
   {
     provide: SPOT_COMPOSE_CONTEXT_LOADERS,
     useFactory: (client: SpotComposeClientContextLoader) => [client],
@@ -33,10 +42,21 @@ export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
       gallery: SpotComposeGalleryRefCheck,
       client: SpotComposeClientRefCheck,
       kit: SpotComposeKitRefCheck,
-    ) => [gallery, client, kit],
-    inject: [SpotComposeGalleryRefCheck, SpotComposeClientRefCheck, SpotComposeKitRefCheck],
+      background: SpotComposeBackgroundRefCheck,
+    ) => [gallery, client, kit, background],
+    inject: [
+      SpotComposeGalleryRefCheck,
+      SpotComposeClientRefCheck,
+      SpotComposeKitRefCheck,
+      SpotComposeBackgroundRefCheck,
+    ],
   },
-  { provide: SPOT_COMPOSE_DRAFT_AFTER_DELETE, useValue: [] },
+  SpotBackgroundAfterDelete,
+  {
+    provide: SPOT_COMPOSE_DRAFT_AFTER_DELETE,
+    useFactory: (background: SpotBackgroundAfterDelete) => [background],
+    inject: [SpotBackgroundAfterDelete],
+  },
   SpotComposeEvaluationService,
   SpotComposeDraftService,
   SpotComposeDraftSaveService,

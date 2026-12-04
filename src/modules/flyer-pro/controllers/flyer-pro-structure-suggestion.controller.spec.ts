@@ -4,9 +4,9 @@ import {
   HTTP_CODE_METADATA,
   METHOD_METADATA,
   PATH_METADATA,
-  ROUTE_ARGS_METADATA,
 } from '@nestjs/common/constants';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
+import { routeParam } from '../../../shared/testing/route-param.testutil';
 import type { StructureSuggestionDto } from '../dto/structure-suggestion.dto';
 import type { FlyerProStructureSuggestionService } from '../services/flyer-pro-structure-suggestion.service';
 import { DocumentIdPipe } from './flyer-pro-documents.controller';
@@ -35,13 +35,9 @@ describe('FlyerProStructureSuggestionController', () => {
     expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(RequestMethod.POST);
     expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(':id/structure-suggestion');
     expect(Reflect.getMetadata(HTTP_CODE_METADATA, handler)).toBe(200);
-    const args = Reflect.getMetadata(
-      ROUTE_ARGS_METADATA,
-      FlyerProStructureSuggestionController,
-      'suggest',
-    ) as Record<string, { data: string; pipes: unknown[] }>;
-    const idArg = Object.values(args).find((arg) => arg.data === 'id');
-    expect(idArg?.pipes).toEqual([DocumentIdPipe]);
+    expect(routeParam(FlyerProStructureSuggestionController, 'suggest', 'id')?.pipes).toEqual([
+      DocumentIdPipe,
+    ]);
   });
 
   it('entrega o id e o corpo ao serviço e devolve a proposta como veio', async () => {

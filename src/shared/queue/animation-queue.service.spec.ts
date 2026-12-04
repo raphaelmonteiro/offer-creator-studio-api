@@ -1,6 +1,11 @@
 import { ConfigService } from '@nestjs/config';
 import { EntityManager } from 'typeorm';
-import { AnimationQueueService, pgBossTransactionDb, QUEUES } from './animation-queue.service';
+import {
+  AnimationQueueService,
+  pgBossTransactionDb,
+  QUEUE_NOT_READY_MESSAGE,
+  QUEUES,
+} from './animation-queue.service';
 
 /**
  * Enfileiramento transacional (regressão do e2e F2, 12/10/2026): o step de
@@ -96,6 +101,22 @@ describe('AnimationQueueService — enfileiramento transacional', () => {
       );
       expect(send.mock.calls[0][2]).not.toHaveProperty('db');
       expect(send.mock.calls[1][2]).not.toHaveProperty('db');
+    });
+  });
+
+  describe('fila que não subiu (nenhuma flag que a liga está ativa)', () => {
+    const idle = () => new AnimationQueueService({ get: jest.fn() } as unknown as ConfigService);
+
+    it('publish e subscribe recusam com a mesma mensagem, a constante que o fundo do spot confere', async () => {
+      const service = idle();
+
+      await expect(service.publish(QUEUES.MC_SPOT_BACKGROUND, {})).rejects.toThrow(
+        new Error(QUEUE_NOT_READY_MESSAGE),
+      );
+      await expect(
+        service.subscribe(QUEUES.MC_SPOT_BACKGROUND, 1, async () => undefined),
+      ).rejects.toThrow(new Error(QUEUE_NOT_READY_MESSAGE));
+      expect(QUEUE_NOT_READY_MESSAGE).toBe('Fila não inicializada');
     });
   });
 });
