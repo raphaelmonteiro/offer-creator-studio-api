@@ -199,7 +199,7 @@ export const SPOT_BACKGROUND_PROVIDERS = ['mock', 'scene'] as const;
 export type SpotBackgroundProviderKind = (typeof SPOT_BACKGROUND_PROVIDERS)[number];
 
 /** `MC_SPOT_BACKGROUND_PROVIDER`: `mock` (padrão e valor ausente) ou `scene`; outro valor derruba o boot citando os aceitos. */
-function parseBackgroundProvider(env: Env): SpotBackgroundProviderKind {
+export function parseBackgroundProvider(env: Env): SpotBackgroundProviderKind {
   const variable = 'MC_SPOT_BACKGROUND_PROVIDER';
   const raw = env[variable]?.trim();
   if (!raw) return 'mock';

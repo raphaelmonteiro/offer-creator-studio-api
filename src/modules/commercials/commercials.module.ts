@@ -1,9 +1,12 @@
 import { Module, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { AnimationQueueService, QUEUES } from '../../shared/queue/animation-queue.service';
 import { ResourceGuardService } from '../../shared/resource-guard/resource-guard.service';
 import { SharedModule } from '../../shared/shared.module';
+import { AiModule } from '../ai/ai.module';
+import { OpenAiImageService } from '../ai/openai-image.service';
 import { ClientsModule } from '../clients/clients.module';
 import { EmailModule } from '../email/email.module';
 import { MascotsModule } from '../mascots/mascots.module';
@@ -63,6 +66,8 @@ import { ProductsModule } from '../products/products.module';
 import { SpotController } from './spot/spot.controller';
 import { SpotComposeController } from './spot/spot-compose.controller';
 import { SPOT_COMPOSE_PROVIDERS } from './spot/services/spot-compose.providers';
+import { SPOT_BACKGROUND_IMAGE_PROVIDER } from './spot/services/spot-background-image-provider';
+import { spotBackgroundImageProviderFactory } from './spot/services/spot-background-image-provider.factory';
 import { GeneratedArtController } from './spot/generated-art.controller';
 import { SpotGalleryItemsService } from './spot/services/spot-gallery-items.service';
 import { SpotCharacterCutoutService } from './spot/services/spot-character-cutout.service';
@@ -168,6 +173,9 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     EmailModule,
     // spot-ator-unico (1.6): o beat de oferta lê o catálogo pelo ProductsService.
     ProductsModule,
+    // 58: o provedor de imagem do fundo do spot vem do OpenAiImageService (exportado pelo AiModule) e dos arquivos de
+    // template-scenes/providers; o TemplateScenesModule nunca é importado.
+    AiModule,
     TypeOrmModule.forFeature([
       McCharacterKit,
       McKitCandidate,
@@ -302,6 +310,11 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotTextVisionService,
     SpotCoverageDetectService,
     ...SPOT_COMPOSE_PROVIDERS,
+    {
+      provide: SPOT_BACKGROUND_IMAGE_PROVIDER,
+      inject: [ConfigService, OpenAiImageService],
+      useFactory: spotBackgroundImageProviderFactory,
+    },
     ElevenLabsSttProvider,
     SpotSpokenCheckService,
     SpotQuoteService,
