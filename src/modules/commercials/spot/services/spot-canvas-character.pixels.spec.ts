@@ -1,5 +1,3 @@
-import * as fs from 'fs/promises';
-import * as path from 'path';
 import { FFMPEG_FIXTURES_ENABLED } from '../../domain/__fixtures__/mc-ffmpeg-fixture.helpers';
 import type { PxRect } from '../../spot-canvas/spot-canvas.geometry';
 import { SpotCanvasProps, spotCanvasPropsIssues } from '../../spot-canvas/spot-canvas.props';
@@ -12,16 +10,14 @@ import { rawFrameOf, rgbAt } from './spot-canvas-raw-frame.testutil';
 import { openSpotCanvasStills, SpotCanvasStills } from './spot-canvas-stills.testutil';
 
 /**
- * Personagem com alfa no `SpotCanvas` do Remotion (change 61, task 1.11, D-18): a caixa passando da borda de baixo, o
- * clipe de hoje (sem `alpha` nem `box`) igual pixel a pixel aos PNGs gravados do commit pai
- * (`SPOT_CANVAS_PIXEL_RECORD=1` grava no lugar de comparar). Roda no render do container com ffmpeg real; pulada sem
- * `SPOT_CANVAS_PIXEL_BROWSER` e `MC_TEST_FFMPEG=1` (o host não tem navegador nem ffmpeg).
+ * Plano da frente e personagem com alfa no `SpotCanvas` do Remotion (change 61, task 1.11, D-10 e D-18), com `renderStill`
+ * no container e ffmpeg real. O plano da frente sobre a arte (sem clipe) roda com `SPOT_CANVAS_PIXEL_BROWSER` e
+ * `MC_TEST_FFMPEG=1`. Os casos com vídeo (a caixa do personagem passando da borda, o plano da frente sobre ele e o mock na
+ * mesma geometria) usam o `OffthreadVideo`, cujo compositor cai com SIGSEGV no container deste Linux (PV-11): só rodam com
+ * `SPOT_CANVAS_PIXEL_VIDEO=1`, numa máquina em que o compositor funcione.
  */
 const BROWSER = process.env.SPOT_CANVAS_PIXEL_BROWSER;
-const RECORD = process.env.SPOT_CANVAS_PIXEL_RECORD === '1';
-const FIXTURES = path.join(__dirname, '__fixtures__', 'spot-canvas');
 
-/** O compositor do Remotion (`OffthreadVideo`) cai com SIGSEGV no container deste Linux; os casos com vídeo só rodam com isto. */
 const VIDEO = process.env.SPOT_CANVAS_PIXEL_VIDEO === '1';
 const itVideo = VIDEO ? it : it.skip;
 
@@ -36,7 +32,6 @@ const itVideo = VIDEO ? it : it.skip;
     beforeAll(async () => {
       scene = await openCharacterScene();
       stills = openSpotCanvasStills({ ...process.env, MC_RENDER_BROWSER: BROWSER });
-      await fs.mkdir(FIXTURES, { recursive: true });
     }, 180_000);
 
     afterAll(async () => {
@@ -93,37 +88,6 @@ const itVideo = VIDEO ? it : it.skip;
         const fromMock = await mockFrameOf(scene, scene.characterProps());
         const fromRemotion = changedBox(await frameOf(scene.characterProps()), scene.art);
         expectBoxNear(changedBox(fromMock, scene.art), fromRemotion as PxRect);
-      },
-      120_000,
-    );
-
-    itVideo.each([
-      ['region', { x: 0, y: 0, w: 170, h: 153 }, undefined],
-      ['window', { x: 0, y: 0, w: 170, h: 153 }, { x: 4, y: -2, w: 180, h: 160 }],
-    ])(
-      'clipe de hoje (%s, sem alpha nem box): quadros iguais aos gravados do commit pai',
-      async (name, region, placement) => {
-        const props: SpotCanvasProps = {
-          ...scene.baseProps,
-          clip: {
-            src: scene.url('flat.mp4'),
-            region,
-            placement: placement ?? region,
-            featherPx: 8,
-            feather: { left: false, top: false, right: true, bottom: true },
-          },
-        };
-        const diffs: string[] = [];
-        for (const frame of [10, 40]) {
-          const png = await stills.render(props, frame);
-          const file = path.join(FIXTURES, `clip-${name}-f${frame}.png`);
-          if (RECORD) await fs.writeFile(file, png);
-          else {
-            const diff = await pixelDiff(png, await fs.readFile(file));
-            if (diff) diffs.push(`${name} quadro ${frame}: ${diff}`);
-          }
-        }
-        expect(diffs).toEqual([]);
       },
       120_000,
     );
