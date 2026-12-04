@@ -14,7 +14,7 @@ export interface SeededSpotClient {
   logoUrl: string | null;
   address: string | null;
   phoneFixed: string | null;
-  /** Os ids das lojas da semente deste cliente (a limpeza por id alcança as lojas pelo `ON DELETE CASCADE`). */
+  /** Os ids das lojas da semente deste cliente (a limpeza apaga as lojas por estes ids, antes dos clientes). */
   storeIds: string[];
 }
 
@@ -48,34 +48,20 @@ async function withStore(dataSource: DataSource, clientId: string) {
   return (await stores.save(stores.create({ clientId, name: 'Loja Centro', ...fields }))).id;
 }
 
-/**
- * Os 3 clientes do "Compor a peça", nesta ordem: Mercado Bom Preço (logo em #166534 e #D7261E, endereço "Rua das Flores,
- * 120 · Centro" e fixo "(11) 3333-4444"), a Padaria Sem Logo (`logoUrl` nulo, sem endereço próprio, com a loja "Loja
- * Centro" em "Av. Brasil, 100" e sem telefone) e o Empório Logo Quadrado (logo 400 x 400, sem endereço nem telefone).
- * Achados pelo CNPJ se já existirem.
- */
-export async function seedSpotComposeClients(
-  dataSource: DataSource,
-  target: SeedFileTarget,
-  suffix: string,
-): Promise<SeededSpotClient[]> {
-  const bomPrecoLogo = await writeSeedPng(
-    target,
-    `bom-preco-logo${suffix}.png`,
-    await bomPrecoLogoPng(),
-  );
-  const squareLogo = await writeSeedPng(
-    target,
-    `emporio-logo-quadrado${suffix}.png`,
-    await squareLogoPng(),
-  );
+interface SeedLogos {
+  bomPreco: string;
+  square: string;
+}
+
+/** As três linhas de cliente da semente, nesta ordem (Mercado Bom Preço, Padaria Sem Logo, Empório Logo Quadrado), com os campos atuais. */
+async function seedClientRows(dataSource: DataSource, logos: SeedLogos, suffix: string) {
   const create = (name: string, cnpj: string) =>
     seedClient(dataSource, { name: withTag(name, suffix, ' '), cnpj: withTag(cnpj, suffix, '-') });
   const bomPreco = await withFields(
     dataSource,
     await create('Mercado Bom Preço', '33.333.333/0001-33'),
     {
-      logoUrl: bomPrecoLogo,
+      logoUrl: logos.bomPreco,
       address: 'Rua das Flores, 120 · Centro',
       phoneFixed: '(11) 3333-4444',
     },
@@ -92,10 +78,30 @@ export async function seedSpotComposeClients(
   const emporio = await withFields(
     dataSource,
     await create('Empório Logo Quadrado', '55.555.555/0001-55'),
-    { logoUrl: squareLogo, address: null, phoneFixed: null },
+    { logoUrl: logos.square, address: null, phoneFixed: null },
   );
+  return [bomPreco, padaria, emporio];
+}
+
+/**
+ * Os 3 clientes do "Compor a peça", nesta ordem: Mercado Bom Preço (logo em #166534 e #D7261E, endereço "Rua das Flores,
+ * 120 · Centro" e fixo "(11) 3333-4444"), a Padaria Sem Logo (`logoUrl` nulo, sem endereço próprio, com a loja "Loja
+ * Centro" em "Av. Brasil, 100" e sem telefone) e o Empório Logo Quadrado (logo 400 x 400, sem endereço nem telefone).
+ * Achados pelo CNPJ se já existirem.
+ */
+export async function seedSpotComposeClients(
+  dataSource: DataSource,
+  target: SeedFileTarget,
+  suffix: string,
+): Promise<SeededSpotClient[]> {
+  const logos = {
+    bomPreco: await writeSeedPng(target, `bom-preco-logo${suffix}.png`, await bomPrecoLogoPng()),
+    square: await writeSeedPng(target, `emporio-logo-quadrado${suffix}.png`, await squareLogoPng()),
+  };
+  const rows = await seedClientRows(dataSource, logos, suffix);
+  const padaria = rows[1];
   const storesOf = { [padaria.id]: [await withStore(dataSource, padaria.id)] };
-  return [bomPreco, padaria, emporio].map(({ id, name, cnpj, logoUrl, address, phoneFixed }) => ({
+  return rows.map(({ id, name, cnpj, logoUrl, address, phoneFixed }) => ({
     id,
     name,
     cnpj,

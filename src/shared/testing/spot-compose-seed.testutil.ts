@@ -16,7 +16,7 @@ export interface SpotComposeSeedIds {
   mascotIds: string[];
   photoIds: string[];
   clientIds: string[];
-  /** As lojas dos clientes (a limpeza por id as alcança pelo `ON DELETE CASCADE` dos clientes). */
+  /** As lojas dos clientes (a limpeza apaga as lojas por estes ids, antes dos clientes). */
   storeIds: string[];
   /** O usuário que esta semente criou para si (com `suffix`); vazio quando é o `e2e@chroma.local` compartilhado. */
   ownUserId: string | null;

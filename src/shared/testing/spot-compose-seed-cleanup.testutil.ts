@@ -7,7 +7,7 @@ import type { SpotComposeSeedIds } from './spot-compose-seed.testutil';
 
 /**
  * Apaga só pelos ids que a semente devolveu (L-33), na ordem das FKs: versões da ficha, kits, linhas de
- * `animation_assets`, mascotes, fotos, clientes e, se a semente criou o próprio usuário, o usuário. Depois os arquivos.
+ * `animation_assets`, mascotes, fotos, lojas, clientes e, se a semente criou o próprio usuário, o usuário. Depois os arquivos.
  */
 export async function cleanupSpotComposeSeed(
   dataSource: DataSource,
