@@ -76,6 +76,11 @@ export function roundCost(args: {
     regionRatio: ratio,
     config,
   });
+  return roundCostOfPlan(plan, config);
+}
+
+/** O custo de uma rodada a partir do plano do motor (clipes N=2 do plano e a inspeção de visão por tomada). */
+export function roundCostOfPlan(plan: SpotEnginePlan, config: SpotConfig): RoundCost {
   return {
     plan,
     clipsUsd: plan.estimatedUsd,

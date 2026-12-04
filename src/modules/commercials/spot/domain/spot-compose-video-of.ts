@@ -1,13 +1,16 @@
 import type { SpotComposedConfig } from './spot-compose-config';
+import type { SpotComposeDescriptor } from './spot-compose-descriptor';
+import type { SpotComposeSpeechEstimate } from './spot-compose-speech-of';
+import { COMPOSE_VIDEO_TAKES, composeVideoCostOf } from './spot-compose-video-cost';
 import type { SpotTier } from '../entities/mc-spot.entity';
 
-/** Por que a estimativa do vídeo não existe (a conta e os motivos chegam com a change 62). */
+/** Por que a estimativa do vídeo não existe. */
 export type SpotComposeVideoUnavailableReason =
   | 'no_spoken_offer'
   | 'duration_out_of_range'
   | 'tier_unavailable';
 
-/** A estimativa do vídeo nas respostas do rascunho (D-33): só `ceilingUsd` tem valor na 56. */
+/** A estimativa do vídeo nas respostas do rascunho (D-33 da 56; a conta é da 62, D-2 e D-11). */
 export interface SpotComposeVideoEstimate {
   estimateUsd: number | null;
   durationS: number | null;
@@ -16,22 +19,27 @@ export interface SpotComposeVideoEstimate {
   unavailableReason: SpotComposeVideoUnavailableReason | null;
 }
 
-/** Só o que a função lê na 56; a 62 acrescenta `document` e `speech` aqui e na chamada única do montador. */
+/** O que a função lê: a qualidade, a configuração, o descritor e o `speech` já montado (a duração da 60). */
 export interface SpotComposeVideoInput {
   tier: SpotTier;
   config: SpotComposedConfig;
+  document: SpotComposeDescriptor;
+  speech: SpotComposeSpeechEstimate;
 }
 
 /**
  * O ponto único do `video` das respostas (D-33), chamado só pelo montador de `spot-compose-draft-view.ts`, depois de
- * `composeSpeechOf`. Na 56 a conta não existe: `ceilingUsd` é o teto de hoje da qualidade e o resto é `null`.
+ * `composeSpeechOf`. A conta é a da cotação de hoje (`composeVideoCostOf`); sem número, `estimateUsd` e `takes` são
+ * `null` e `unavailableReason` diz por quê. O teto não corta a estimativa: ela sai e a pendência
+ * `SPOT_TIER_CEILING_EXCEEDED` (lista de regras) avisa.
  */
 export function composeVideoOf(input: SpotComposeVideoInput): SpotComposeVideoEstimate {
+  const cost = composeVideoCostOf(input);
   return {
-    estimateUsd: null,
-    durationS: null,
-    takes: null,
+    estimateUsd: cost.estimateUsd,
+    durationS: cost.durationS,
+    takes: cost.estimateUsd === null ? null : COMPOSE_VIDEO_TAKES,
     ceilingUsd: input.config.tierCeilingUsd[input.tier],
-    unavailableReason: null,
+    unavailableReason: cost.reason,
   };
 }
