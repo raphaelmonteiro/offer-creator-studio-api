@@ -66,7 +66,6 @@ import { SpotComposeController } from './spot/spot-compose.controller';
 import { SPOT_COMPOSE_PROVIDERS } from './spot/services/spot-compose.providers';
 import { GeneratedArtController } from './spot/generated-art.controller';
 import { SpotGalleryItemsService } from './spot/services/spot-gallery-items.service';
-import { SpotCharacterCutoutService } from './spot/services/spot-character-cutout.service';
 import { SpotCreateSourceService } from './spot/services/spot-create-source.service';
 import { SpotPieceArtService } from './spot/services/spot-piece-art.service';
 import { SpotPieceRenderer } from './spot/services/spot-piece-renderer';
@@ -133,7 +132,6 @@ import { McPieceBackgroundService } from './services/mc-piece-background.service
 import { McProjectActionsService } from './services/mc-project-actions.service';
 import { McQualityService } from './services/mc-quality.service';
 import { McReconcilerService } from './services/mc-reconciler.service';
-import { McStorageService } from './services/mc-storage.service';
 import { McTranslationService } from './services/mc-translation.service';
 import { McVoicesService } from './services/mc-voices.service';
 import { McAdminCostsService } from './services/mc-admin-costs.service';
@@ -217,7 +215,6 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     McMouthGateService,
     McKitCandidatesProcessor,
     McVoicesService,
-    McStorageService,
     McMaterializerService,
     McPipelineService,
     McProjectActionsService,
@@ -302,7 +299,6 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotRefundService,
     SpotInspectionService,
     SpotClipInputsService,
-    SpotCharacterCutoutService,
     SpotTextVisionService,
     SpotCoverageDetectService,
     ...SPOT_COMPOSE_PROVIDERS,
