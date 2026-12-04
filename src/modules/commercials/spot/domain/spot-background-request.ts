@@ -1,4 +1,5 @@
 import { isUUID } from 'class-validator';
+import { isRecord } from './is-record';
 import { backgroundRequestInvalid } from './spot-background-errors';
 import { SPOT_COMPOSE_TEXT_MAX } from './spot-compose-limits';
 import { SPOT_PIECE_FORMATS, SpotPieceFormat } from './spot-piece-layout';
@@ -11,9 +12,6 @@ export interface SpotBackgroundRequest {
 }
 
 const FIELDS = ['requestKey', 'format', 'prompt'];
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isFormat = (value: unknown): value is SpotPieceFormat =>
   (SPOT_PIECE_FORMATS as readonly unknown[]).includes(value);
