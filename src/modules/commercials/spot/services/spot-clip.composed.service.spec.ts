@@ -1,4 +1,5 @@
 import { composeBlock, composeDescriptorFixture } from '../domain/spot-compose-descriptor.testutil';
+import type { SpotClipComposed } from '../domain/spot-clip-composed';
 import { composedSpotDocument } from '../domain/spot-composed-document.testutil';
 import { Cand, job, setup } from './spot-clip.fixture';
 
@@ -19,6 +20,8 @@ function candidatesOf(round: number, status = 'pending'): Cand[] {
     executionId: `e${idx}`,
   }));
 }
+
+const composedOfCall = (call: unknown[]) => (call[0] as { composed?: SpotClipComposed }).composed;
 
 const composedDocument = (framing: 'full' | 'edge_cut' = 'full') => {
   const descriptor = composeDescriptorFixture();
@@ -42,8 +45,8 @@ describe('SpotClipService no spot composto: ClipContext.composed em todo caminho
       await service.runRound({ ...job, round });
 
       const expected = { keyColor: KEY, framing: 'edge_cut' };
-      expect(cand.submit.mock.calls.map((c: any[]) => c[0].composed)).toEqual([expected, expected]);
-      expect(cand.poll.mock.calls.map((c: any[]) => c[0].composed)).toEqual([expected, expected]);
+      expect(cand.submit.mock.calls.map(composedOfCall)).toEqual([expected, expected]);
+      expect(cand.poll.mock.calls.map(composedOfCall)).toEqual([expected, expected]);
       expect(executionsSvc.patch).toHaveBeenCalledWith(
         'e0',
         expect.objectContaining({
@@ -66,7 +69,7 @@ describe('SpotClipService no spot composto: ClipContext.composed em todo caminho
     await service.runRound(job);
 
     expect(inputs.build).not.toHaveBeenCalled();
-    expect(cand.poll.mock.calls.map((c: any[]) => c[0].composed)).toEqual([
+    expect(cand.poll.mock.calls.map(composedOfCall)).toEqual([
       { keyColor: KEY, framing: 'full' },
       { keyColor: KEY, framing: 'full' },
     ]);
@@ -82,7 +85,7 @@ describe('SpotClipService no spot composto: ClipContext.composed em todo caminho
 
     await service.runRound(job);
 
-    expect(cand.submit.mock.calls.map((c: any[]) => c[0].composed)).toEqual([
+    expect(cand.submit.mock.calls.map(composedOfCall)).toEqual([
       { keyColor: KEY, framing: 'full' },
       { keyColor: KEY, framing: 'full' },
     ]);

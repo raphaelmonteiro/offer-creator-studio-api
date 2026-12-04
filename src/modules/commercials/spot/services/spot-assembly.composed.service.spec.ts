@@ -4,6 +4,7 @@ import { composedSpotDocument } from '../domain/spot-composed-document.testutil'
 import type { SpotDocument } from '../domain/spot-document';
 import { SpotAssemblyService } from './spot-assembly.service';
 import { compiledFixture, spotDocFixture } from './spot-ops.fixture';
+import type { SpotRenderRequest } from './spot-renderer';
 
 const STOP = new Error('render interrompido pelo teste');
 
@@ -24,7 +25,7 @@ function setup(missing: string[] = []) {
     }),
   };
   const renderer = {
-    render: jest.fn(async (_request: Record<string, any>) => {
+    render: jest.fn(async (_request: SpotRenderRequest) => {
       throw STOP;
     }),
   };
