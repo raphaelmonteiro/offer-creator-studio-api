@@ -61,6 +61,7 @@ import { FalFlareCharacterImage } from './services/fal-flare-character-image';
 import { GeminiCharacterImage } from './services/gemini-character-image';
 import { ProductsModule } from '../products/products.module';
 import { SpotController } from './spot/spot.controller';
+import { SpotCharacterCutoutController } from './spot/spot-character-cutout.controller';
 import { SpotComposeController } from './spot/spot-compose.controller';
 import { SPOT_COMPOSE_PROVIDERS } from './spot/services/spot-compose.providers';
 import { GeneratedArtController } from './spot/generated-art.controller';
@@ -198,6 +199,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotController,
     // 56: modo "Compor a peça" (rascunho do descritor por blocos), atrás de MC_SPOT_COMPOSED_ENABLED.
     SpotComposeController,
+    SpotCharacterCutoutController,
     GeneratedArtController,
     // spot-ator-unico (1.19): Bíblia do Personagem v0.
     BibleController,
