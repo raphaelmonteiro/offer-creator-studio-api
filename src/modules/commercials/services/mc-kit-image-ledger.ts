@@ -87,7 +87,8 @@ export async function trackKitImageCall<T extends CharacterImageResult>(
   return generated;
 }
 
-async function settleQuietly(
+/** Fecha a linha do ledger sem derrubar a geração já paga: a falha de fechar só vai para o log (L-18, reuso do spot). */
+export async function settleQuietly(
   ledger: SpotLedgerService,
   callId: string,
   settle: SettleInput,

@@ -67,6 +67,9 @@ import { SpotController } from './spot/spot.controller';
 import { SpotComposeController } from './spot/spot-compose.controller';
 import { SpotComposeBackgroundsController } from './spot/spot-compose-backgrounds.controller';
 import { SpotBackgroundRequestService } from './spot/services/spot-background-request.service';
+import { SpotBackgroundProcessor } from './spot/processors/spot-background.processor';
+import { SpotBackgroundLedgerService } from './spot/services/spot-background-ledger.service';
+import { SpotBackgroundFilesService } from './spot/services/spot-background-files.service';
 import { SPOT_COMPOSE_PROVIDERS } from './spot/services/spot-compose.providers';
 import { SPOT_BACKGROUND_IMAGE_PROVIDER } from './spot/services/spot-background-image-provider';
 import { spotBackgroundImageProviderFactory } from './spot/services/spot-background-image-provider.factory';
@@ -320,6 +323,9 @@ import { McWindowPriceService } from './services/mc-window-price.service';
       useFactory: spotBackgroundImageProviderFactory,
     },
     SpotBackgroundRequestService,
+    SpotBackgroundProcessor,
+    SpotBackgroundLedgerService,
+    SpotBackgroundFilesService,
     ElevenLabsSttProvider,
     SpotSpokenCheckService,
     SpotQuoteService,
@@ -357,6 +363,7 @@ export class CommercialsModule implements OnModuleInit {
     private readonly spotCompileProcessor: SpotCompileProcessor,
     private readonly spotClipProcessor: SpotClipProcessor,
     private readonly spotAssembleProcessor: SpotAssembleProcessor,
+    private readonly spotBackgroundProcessor: SpotBackgroundProcessor,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -475,6 +482,8 @@ export class CommercialsModule implements OnModuleInit {
           return d.kind === 'clip' ? this.spotClipProcessor.process(d) : Promise.resolve();
         },
       );
+      // 58: o fundo por IA do "Compor a peça" (uma chamada paga por job, sem retentativa).
+      await this.subscribeSpotBackground();
       // Watchdog de steps órfãos (domain/mc-watchdog.ts): repõe jobs de steps
       // cujo job pg-boss morreu (ex.: retries queimados por recusa do guard).
       this.reconciler.start();
@@ -482,6 +491,15 @@ export class CommercialsModule implements OnModuleInit {
     }
     // Processo API: sincroniza o catálogo de vozes com a conta ElevenLabs (plano §5.3).
     await this.voices.syncCatalog();
+  }
+
+  /** Fila do fundo por IA (concorrência 2, `MC_QUEUE_CONCURRENCY`): um job é uma chamada paga ao provedor de imagem. */
+  private subscribeSpotBackground(): Promise<void> {
+    return this.queue.subscribe(
+      QUEUES.MC_SPOT_BACKGROUND,
+      MC_QUEUE_CONCURRENCY[QUEUES.MC_SPOT_BACKGROUND] ?? 2,
+      (d: { backgroundId: string }) => this.spotBackgroundProcessor.process(d),
+    );
   }
 
   private async dispatchFfmpeg(d: { stepId: string; type?: string }): Promise<void> {
