@@ -1,9 +1,10 @@
+import { beatSpokenText } from '../domain/spot-beats';
 import { composedSpotDocument } from '../domain/spot-composed-document.testutil';
+import { ceilCent } from '../domain/spot-usd';
 import { compiledFixture } from './spot-ops.fixture';
 import { setup } from './spot-quote.fixture';
 
 const CEILING_ENV = 'MC_SPOT_TIER_CEILING_ECONOMICO_USD';
-const ceilCent = (usd: number) => Math.ceil(Math.round(usd * 1e6) / 1e4 - 1e-9) / 100;
 
 const composedVersion = () => ({
   document: composedSpotDocument(),
@@ -15,13 +16,13 @@ afterEach(() => {
 });
 
 describe('SpotQuoteService: US$ da cotação no spot composto (D-17, C-13)', () => {
-  it('traz estimateUsd (a cotação, para cima no centavo) e composedEstimateUsd (a estimativa guardada no spot)', async () => {
+  it('em produce traz estimateUsd (o valor final do vídeo) e composedEstimateUsd (a estimativa guardada no spot)', async () => {
     const { service, saved } = setup(composedVersion());
 
     const view = await service.quote('u1', 's1', { operation: 'produce' });
 
     expect(saved[0].estimatedUsd).toBeGreaterThan(0);
-    expect(view.estimateUsd).toBe(ceilCent(saved[0].estimatedUsd));
+    expect(view.estimateUsd).toBeGreaterThan(ceilCent(saved[0].estimatedUsd));
     expect(view.composedEstimateUsd).toBe(2.44);
     expect(view).toMatchObject({ operation: 'produce', credits: expect.any(Number) });
   });
@@ -37,8 +38,36 @@ describe('SpotQuoteService: US$ da cotação no spot composto (D-17, C-13)', () 
 
     const view = await service.quote('u1', 's1', body);
 
-    expect(view.estimateUsd).toEqual(expect.any(Number));
     expect(view.composedEstimateUsd).toBe(2.44);
+  });
+
+  it('generate_another: estimateUsd é o valor da rodada nova (clipes e inspeção), sem fala nem conferência', async () => {
+    const { service, saved } = setup({
+      document: composedSpotDocument(),
+      compiled: compiledFixture(24_000),
+      status: 'finalized',
+      rounds: 1,
+    });
+
+    const view = await service.quote('u1', 's1', { operation: 'generate_another' });
+
+    expect(saved[0].estimatedUsd).toBeCloseTo(2.406, 6);
+    expect(view.estimateUsd).toBe(2.41);
+  });
+
+  it('edit_script: estimateUsd segue o valor da operação, como na 1.10', async () => {
+    const { service, saved } = setup({
+      ...composedVersion(),
+      status: 'finalized',
+      rounds: 1,
+    });
+
+    const view = await service.quote('u1', 's1', {
+      operation: 'edit_script',
+      params: { opening: 'Olha as ofertas da semana!' },
+    });
+
+    expect(view.estimateUsd).toBe(ceilCent(saved[0].estimatedUsd));
   });
 
   it('modo atual (o spot de hoje): a resposta de hoje, sem campo em US$', async () => {
@@ -101,5 +130,70 @@ describe('SpotQuoteService: a mensagem do teto no spot composto (D-17)', () => {
     const { service } = setup(composedVersion());
 
     expect((await service.quote('u1', 's1', { operation: 'produce' })).blocked).toBeNull();
+  });
+});
+
+/** O documento composto com a fala de `letters` letras (a abertura absorve a diferença), para os cenários de duração e letras do valor final. */
+function documentWithLetters(letters: number) {
+  const document = composedSpotDocument();
+  const total = () =>
+    document.beats.reduce((sum, beat) => sum + beatSpokenText(beat).trim().length, 0);
+  const opening = document.beats.find((beat) => beat.kind === 'opening');
+  if (opening?.kind !== 'opening') throw new Error('o documento de teste não tem abertura');
+  opening.text = 'a'.repeat(opening.text.length + letters - total());
+  expect(total()).toBe(letters);
+  return document;
+}
+
+describe('SpotQuoteService: o valor final do vídeo em produce no spot composto (D-25)', () => {
+  const finalValue = async (seconds: number, letters = 360) => {
+    const { service } = setup({
+      document: documentWithLetters(letters),
+      compiled: compiledFixture(Math.round(seconds * 1000)),
+    });
+    return service.quote('u1', 's1', { operation: 'produce' });
+  };
+
+  it.each([
+    ['24,0 s e 360 letras: igual à estimativa guardada de 2,44', 24, 2.44],
+    ['26,0 s: 2,64', 26, 2.64],
+    ['22,5 s: 2,29', 22.5, 2.29],
+    ['24,04 s: 2,45, o centavo a mais do arredondamento para cima', 24.04, 2.45],
+  ])('%s', async (_name, seconds, expected) => {
+    const view = await finalValue(seconds);
+
+    expect(view.estimateUsd).toBe(expected);
+    expect(view.composedEstimateUsd).toBe(2.44);
+  });
+
+  it('as letras entram na conta: 360 mais 3.000 letras de fala custam mais que 360, e a mesma duração', async () => {
+    const same = await finalValue(24, 360);
+    const longer = await finalValue(24, 3_360);
+
+    expect(longer.estimateUsd).toBeGreaterThan(same.estimateUsd);
+  });
+
+  it('o texto das ofertas vem do beat da versão (nome e preço por extenso), e não do descritor congelado', async () => {
+    const document = documentWithLetters(360);
+    const offer = document.beats.find((beat) => beat.kind === 'offer');
+    if (offer?.kind !== 'offer') throw new Error('sem oferta');
+    offer.snapshot.name = `${offer.snapshot.name} ${'extra '.repeat(400)}`;
+    const { service } = setup({ document, compiled: compiledFixture(24_000) });
+
+    const view = await service.quote('u1', 's1', { operation: 'produce' });
+
+    expect(view.estimateUsd).toBeGreaterThan(2.44);
+    expect(view.composedEstimateUsd).toBe(2.44);
+  });
+
+  it('a cotação gravada continua a do motor (clipes e inspeção): o valor final não vai para a coluna estimatedUsd', async () => {
+    const { service, saved } = setup({
+      document: documentWithLetters(360),
+      compiled: compiledFixture(24_000),
+    });
+
+    await service.quote('u1', 's1', { operation: 'produce' });
+
+    expect(saved[0].estimatedUsd).toBeCloseTo(2.406, 6);
   });
 });

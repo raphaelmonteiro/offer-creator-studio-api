@@ -143,9 +143,10 @@ describe('buildComposedSpotDocument: Grade com 5 faladas', () => {
 });
 
 describe('buildComposedSpotDocument: bordas e variações', () => {
-  it('abertura vazia: sem beat de abertura, e as ofertas e o fechamento seguem', () => {
+  it('abertura vazia, mesmo com sloganInOpening ligado: sem beat de abertura, a fala começa na primeira oferta e o fechamento segue', () => {
     const descriptor = composeDescriptorFixture();
     descriptor.speech.opening.text = '   ';
+    expect(composeBlock(descriptor, 'header').sloganInOpening).toBe(true);
     expect(build(descriptor).document.beats.map((beat) => beat.kind)).toEqual([
       'offer',
       'offer',

@@ -109,7 +109,12 @@ export class SpotQuoteService {
       const view = quoteView(await this.persist({ spot, version, dto, estimate }));
       return {
         ...view,
-        ...composedQuoteUsd(migrateSpotDocument(version.document), estimate.estimatedUsd),
+        ...composedQuoteUsd({
+          document: migrateSpotDocument(version.document),
+          operation: dto.operation,
+          quoteUsd: estimate.estimatedUsd,
+          totalMs: (version.compiled as unknown as SpotCompiled).totalMs,
+        }),
       };
     } catch (err) {
       throw spotErrorToHttp(err);

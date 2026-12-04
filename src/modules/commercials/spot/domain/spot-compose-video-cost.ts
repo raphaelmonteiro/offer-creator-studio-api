@@ -11,6 +11,7 @@ import {
   SpotPlanError,
 } from './spot-planner';
 import { roundCostOfPlan, speechCostUsd, sttCostUsd } from './spot-quote';
+import { ceilCent } from './spot-usd';
 import type { SpotTier } from '../entities/mc-spot.entity';
 
 /** A conta do vídeo antes de existir vídeo (D-2): o número, a duração, os motivos e o teto. */
@@ -37,9 +38,6 @@ export interface SpotComposeVideoCostInput {
 export const COMPOSE_VIDEO_TAKES = SPOT_CANDIDATES_PER_ROUND;
 
 const NOTHING = { estimateUsd: null, clipsUsd: null, overCeiling: false } as const;
-
-const usd6 = (value: number) => Math.round(value * 1e6) / 1e6;
-const ceilCent = (usd: number) => Math.ceil(usd6(usd) * 100 - 1e-9) / 100;
 
 /** As tarifas de hoje com os limites e o teto da configuração do modo (que são os que a resposta mostra). */
 function engineConfigOf(config: SpotComposedConfig): SpotConfig {

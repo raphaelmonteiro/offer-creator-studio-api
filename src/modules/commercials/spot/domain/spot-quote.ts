@@ -5,6 +5,7 @@ import { SpotDocument } from './spot-document';
 import { SpotConfig, parseSpotConfig } from './spot-engine-config';
 import { SpotRuleError } from './spot-errors';
 import { SPOT_GENERATE_ANOTHER_MAX } from './spot-limits';
+import { usd6 } from './spot-usd';
 import {
   checkTierCeiling,
   planSpotEngine,
@@ -55,8 +56,6 @@ export interface RoundCost {
   visionUsd: number;
   etaSeconds: number;
 }
-
-const usd6 = (value: number) => Math.round(value * 1e6) / 1e6;
 
 /** Custo de UMA rodada (clipes N=2 + inspeção de visão por tomada), com a duração medida/estimada. */
 export function roundCost(args: {
