@@ -22,9 +22,9 @@ const offers = (d: SpotComposeDescriptor) => composeBlock(d, 'offers');
 const nothing: Mutation = () => undefined;
 
 describe('SPOT_COMPOSE_ISSUE_RULES', () => {
-  it('o descritor de teste não tem pendência, e a lista tem as onze da change 56', () => {
+  it('o descritor de teste não tem pendência, e a lista tem as onze da 56 e as duas da 59', () => {
     expect(composeIssuesOf(composeIssueInput())).toEqual({ issues: [], canCreate: true });
-    expect(SPOT_COMPOSE_ISSUE_RULES).toHaveLength(11);
+    expect(SPOT_COMPOSE_ISSUE_RULES).toHaveLength(13);
   });
 
   it('falta o personagem (parte 5)', () => {
