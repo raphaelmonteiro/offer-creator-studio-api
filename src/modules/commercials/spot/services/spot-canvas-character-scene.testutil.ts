@@ -41,8 +41,12 @@ export interface CharacterScene {
   close(): Promise<void>;
 }
 
-/** Os arquivos locais que o render mock lê: a arte, um áudio de 2 s e o WebM que o `buildClipMedia` gravou. */
-async function writeMockFiles(dir: string, art: Buffer): Promise<SpotMockFiles> {
+/** Os arquivos locais que o render mock lê: a arte, o plano da frente, um áudio de 2 s e o WebM que o `buildClipMedia` gravou. */
+async function writeMockFiles(
+  dir: string,
+  art: Buffer,
+  foreground: Buffer,
+): Promise<SpotMockFiles> {
   const audio = path.join(dir, 'a.mp3');
   await ffmpeg([
     '-y',
@@ -58,8 +62,10 @@ async function writeMockFiles(dir: string, art: Buffer): Promise<SpotMockFiles> 
     art: path.join(dir, 'art.png'),
     clip: path.join(dir, 'figure.webm'),
     audio,
+    foreground: path.join(dir, 'front.png'),
   };
   await fs.writeFile(files.art, art);
+  await fs.writeFile(files.foreground as string, foreground);
   return files;
 }
 
@@ -97,7 +103,7 @@ export async function openCharacterScene(): Promise<CharacterScene> {
     band: SCENE.band,
   });
   const artPng = await testArtPng('art');
-  const files = await writeMockFiles(dir, artPng);
+  const files = await writeMockFiles(dir, artPng, media.foreground);
   const assets: TestAssetServer = await startAssetServer({
     'art.png': artPng,
     'figure.webm': media.alpha,
