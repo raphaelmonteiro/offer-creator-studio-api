@@ -1,3 +1,4 @@
+import { McSpotQuote } from '../entities/mc-spot-quote.entity';
 import { compiledFixture, spotDocFixture } from './spot-ops.fixture';
 import { SpotQuoteService } from './spot-quote.service';
 import { assetRepository } from './spot-composed-offer.testutil';
@@ -24,7 +25,7 @@ export function setup(version: Record<string, unknown> = {}, opts: QuoteSetupOpt
     compiled: compiledFixture(18_181),
     ...version,
   };
-  const saved: Array<Record<string, any>> = [];
+  const saved: Array<Partial<McSpotQuote>> = [];
   const repos = new Map<string, unknown>([
     ['McSpot', { findOneBy: jest.fn().mockResolvedValue(spot) }],
     ['McSpotVersion', { findOneBy: jest.fn().mockResolvedValue(row) }],
