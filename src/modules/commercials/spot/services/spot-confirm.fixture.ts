@@ -89,6 +89,7 @@ export function setup(opts: Opts = {}) {
   const resolver = { resolve: jest.fn() } as unknown as SpotClipProviderResolver;
   const regions = { setRegion: jest.fn(async () => true) };
   const speech = { confirm: jest.fn(async () => true) };
+  const coverage = { assertSpotUncovered: jest.fn(async () => undefined) };
   const service = new SpotConfirmService(
     dataSource as never,
     state as never,
@@ -98,8 +99,9 @@ export function setup(opts: Opts = {}) {
     resolver,
     regions as never,
     speech as never,
+    coverage as never,
   );
-  return { service, state, queue, saved, manager, resolver, regions, speech };
+  return { service, state, queue, saved, manager, resolver, regions, speech, coverage };
 }
 
 export const dto = { quoteId: 'q1', expectedRevision: 4 };

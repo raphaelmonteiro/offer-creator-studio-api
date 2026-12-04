@@ -25,6 +25,7 @@ import { OperationContext, SpotOperationsService } from './spot-operations.servi
 import { SpotSpeechOperationService } from './spot-speech-operation.service';
 import { SpotRoundOpener } from './spot-round-opener';
 import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
+import { SpotCharacterCoverageService } from './spot-character-coverage.service';
 import { SpotLedgerService } from './spot-ledger.service';
 import { currentVersionOf, findOwnedSpot } from './spot-lookup';
 import { SpotCommandResult } from './spot-prepare.service';
@@ -53,6 +54,7 @@ export class SpotConfirmService {
     private readonly providers: SpotClipProviderResolver,
     private readonly regions: SpotOperationsService,
     private readonly speech: SpotSpeechOperationService,
+    private readonly coverage: SpotCharacterCoverageService,
   ) {}
 
   async confirm(userId: string, spotId: string, dto: SpotConfirmDto): Promise<SpotCommandResult> {
@@ -143,6 +145,7 @@ export class SpotConfirmService {
       beats: document.beats,
       mode: document.mode,
     });
+    await this.coverage.assertSpotUncovered(spot.userId, document);
     const round = roundCost({ document, audioMs: compiled.totalMs });
     this.providers.resolve(round.plan.engine.key);
     assertVersionCostCeiling({

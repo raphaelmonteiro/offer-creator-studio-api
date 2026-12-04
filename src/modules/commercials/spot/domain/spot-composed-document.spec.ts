@@ -7,51 +7,15 @@ import {
 import type { SpotComposeDescriptor } from './spot-compose-descriptor';
 import { composedSpeechLines } from './spot-compose-speech';
 import { buildComposedSpotDocument, SpotComposedDocumentInput } from './spot-composed-document';
-import type { SpotDocument } from './spot-document';
+import {
+  COMPOSED_ASSETS,
+  COMPOSED_CHARACTER,
+  composedInputOf,
+} from './spot-composed-document.testutil';
 import { SpotRuleError } from './spot-errors';
 
-const CHARACTER: SpotDocument['character'] = {
-  kitId: COMPOSE_IDS.kit,
-  bibleVersion: 3,
-  bibleVersionId: '00000000-0000-4000-8000-0000000000b3',
-  masterViewAssetId: '00000000-0000-4000-8000-0000000000c3',
-  voiceId: 'voz-fazendeiro',
-  voiceDelivery: null,
-  lexicon: [],
-  subject: 'Fazendeiro',
-  origin: 'mascot',
-};
-const ASSETS = {
-  backAssetId: '00000000-0000-4000-8000-0000000000a1',
-  foregroundAssetId: null,
-  flatAssetId: '00000000-0000-4000-8000-0000000000a1',
-  flatHash: 'f'.repeat(64),
-};
-
-function inputOf(
-  descriptor: SpotComposeDescriptor,
-  over: Partial<SpotComposedDocumentInput> = {},
-): SpotComposedDocumentInput {
-  const cards = composeBlock(descriptor, 'offers').cards;
-  return {
-    draft: {
-      id: '00000000-0000-4000-8000-0000000000d1',
-      title: 'Ofertas da semana 49',
-      tier: 'economico',
-      preset: 'apresenta',
-    },
-    descriptor,
-    descriptorHash: 'd'.repeat(64),
-    character: CHARACTER,
-    art: ASSETS,
-    estimate: { usd: 2.44, durationS: 24 },
-    imageUrls: new Map(cards.map((card) => [card.galleryImageId, `/uploads/g/${card.id}.jpg`])),
-    ...over,
-  };
-}
-
 const build = (descriptor: SpotComposeDescriptor, over: Partial<SpotComposedDocumentInput> = {}) =>
-  buildComposedSpotDocument(inputOf(descriptor, over));
+  buildComposedSpotDocument(composedInputOf(descriptor, over));
 
 /** O descritor de teste com a fala em ordem diferente da dos cards: o 2.º card fala em 5.º lugar e o 5.º em 2.º. */
 function reorderedSpeech(): SpotComposeDescriptor {
@@ -70,18 +34,18 @@ describe('buildComposedSpotDocument: Grade com 5 faladas', () => {
     expect(document.schemaVersion).toBe(3);
     expect(document.art).toEqual({
       kind: 'composed',
-      assetId: ASSETS.backAssetId,
+      assetId: COMPOSED_ASSETS.backAssetId,
       sourceArt: null,
       widthPx: 1080,
       heightPx: 1920,
       aspectRatio: '9:16',
-      hash: ASSETS.flatHash,
+      hash: COMPOSED_ASSETS.flatHash,
       composed: {
         draftId: '00000000-0000-4000-8000-0000000000d1',
         descriptor,
         descriptorHash: 'd'.repeat(64),
         foregroundAssetId: null,
-        flatAssetId: ASSETS.flatAssetId,
+        flatAssetId: COMPOSED_ASSETS.flatAssetId,
         estimate: { usd: 2.44, durationS: 24 },
       },
     });
@@ -92,7 +56,7 @@ describe('buildComposedSpotDocument: Grade com 5 faladas', () => {
       mode: 'over_art',
       contextSource: 'composite',
       tier: 'economico',
-      character: CHARACTER,
+      character: COMPOSED_CHARACTER,
       plan: { preset: 'apresenta', candidatesPerRound: 2 },
       coverageMoments: [],
       finish: {
@@ -234,13 +198,13 @@ describe('buildComposedSpotDocument: bordas e variações', () => {
   it('plano da frente: foregroundAssetId e flatAssetId diferentes do assetId, e Premium e o gesto do rascunho', () => {
     const { document } = build(composeDescriptorFixture(), {
       draft: { id: 'x', title: 'T', tier: 'premium', preset: 'comemora' },
-      art: { ...ASSETS, foregroundAssetId: 'front-id', flatAssetId: 'flat-id' },
+      art: { ...COMPOSED_ASSETS, foregroundAssetId: 'front-id', flatAssetId: 'flat-id' },
     });
     expect(document.art.composed).toMatchObject({
       foregroundAssetId: 'front-id',
       flatAssetId: 'flat-id',
     });
-    expect(document.art.assetId).toBe(ASSETS.backAssetId);
+    expect(document.art.assetId).toBe(COMPOSED_ASSETS.backAssetId);
     expect(document).toMatchObject({ tier: 'premium', plan: { preset: 'comemora' } });
   });
 

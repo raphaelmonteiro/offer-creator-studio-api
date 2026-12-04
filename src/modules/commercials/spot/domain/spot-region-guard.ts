@@ -90,16 +90,20 @@ function overlapMessage(region: SpotCoverageRegion, beats: SpotBeat[]): string {
  * Região do personagem ∩ regiões cobertas = ∅, antes de qualquer chamada paga (design 10.5):
  * recusa 422 `SPOT_REGION_INVALID` com `details { reason, blocks[] }`; o texto nomeia o bloco
  * atingido. Usada no `prepare`, na cotação, no `confirm` e no `PATCH draft`.
+ *
+ * No spot composto (`art.kind === 'composed'`, change 62) não vale: a janela é o retângulo do personagem, que pode
+ * encostar num texto sem cobri-lo, e quem decide é a cobertura pela silhueta da 61
+ * (`SpotCharacterCoverageService.assertSpotUncovered`, chamada no `prepare`, na cotação e no `confirm`).
  */
 export function assertRegionFree(args: {
   region: SpotBox;
   coverage: SpotCoverageRegion[];
-  art: { widthPx: number; heightPx: number };
+  art: { widthPx: number; heightPx: number; kind?: SpotDocument['art']['kind'] };
   beats: SpotBeat[];
   /** `full_frame` dispensa a validação de área livre. */
   mode?: SpotDocument['mode'];
 }): void {
-  if (args.mode === 'full_frame') return;
+  if (args.mode === 'full_frame' || args.art.kind === 'composed') return;
   const issues = validateRegion(args.region, args.coverage, args.art);
   if (issues.length === 0) return;
   const first = issues[0];

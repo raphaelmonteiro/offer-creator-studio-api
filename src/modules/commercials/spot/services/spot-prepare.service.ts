@@ -15,6 +15,7 @@ import { assertDocumentPreparable } from '../domain/spot-prepare-rules';
 import { SPOT_EDITABLE_STATUSES, SpotStatus } from '../domain/spot-state-machine';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { SpotCharacterCoverageService } from './spot-character-coverage.service';
 import { SpotExecutionService } from './spot-execution.service';
 import { currentVersionOf, findOwnedSpot } from './spot-lookup';
 import { SpotStateService } from './spot-state.service';
@@ -52,6 +53,7 @@ export class SpotPrepareService {
     private readonly views: SpotViewService,
     private readonly executions: SpotExecutionService,
     private readonly commercials: CommercialsService,
+    private readonly coverage: SpotCharacterCoverageService,
   ) {}
 
   async prepare(
@@ -68,6 +70,7 @@ export class SpotPrepareService {
     try {
       assertDocumentPreparable(document, parseSpotConfig().offersMax);
       await this.commercials.assertRenderAvailable('spot');
+      await this.coverage.assertSpotUncovered(userId, document);
     } catch (err) {
       throw spotErrorToHttp(err);
     }

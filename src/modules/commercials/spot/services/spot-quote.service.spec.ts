@@ -1,49 +1,5 @@
 import { OFFER_ID, compiledFixture, spotDocFixture } from './spot-ops.fixture';
-import { SpotQuoteService } from './spot-quote.service';
-
-process.env.MC_FORMATS = 'spot';
-
-function setup(
-  version: Record<string, unknown> = {},
-  opts: { spentUsd?: number; product?: Record<string, unknown> | null } = {},
-) {
-  const spot = { id: 's1', userId: 'u1', tier: 'economico', revision: 4, currentVersionId: 'v1' };
-  const row = {
-    id: 'v1',
-    spotId: 's1',
-    version: 1,
-    status: 'compiled',
-    rounds: 0,
-    document: spotDocFixture(),
-    compiled: compiledFixture(18_181),
-    ...version,
-  };
-  const saved: Array<Record<string, any>> = [];
-  const repos = new Map<string, unknown>([
-    ['McSpot', { findOneBy: jest.fn().mockResolvedValue(spot) }],
-    ['McSpotVersion', { findOneBy: jest.fn().mockResolvedValue(row) }],
-    [
-      'McSpotQuote',
-      {
-        create: (x: Record<string, unknown>) => x,
-        save: jest.fn(async (x: Record<string, unknown>) => {
-          saved.push(x);
-          return { id: 'q1', ...x };
-        }),
-      },
-    ],
-  ]);
-  const dataSource = { getRepository: (e: { name: string }) => repos.get(e.name) };
-  const products = {
-    findOne: jest.fn(async () => {
-      if (opts.product === null) throw new Error('nao existe');
-      return opts.product ?? { id: 'p1', name: 'Arroz Tio João', price: 25.9 };
-    }),
-  };
-  const ledger = { versionSpentUsd: jest.fn().mockResolvedValue(opts.spentUsd ?? 0) };
-  const service = new SpotQuoteService(dataSource as never, products as never, ledger as never);
-  return { service, saved, products, ledger };
-}
+import { setup } from './spot-quote.fixture';
 
 /** Documento com o cartão da oferta marcado (região `photo` ligada ao beat): onde o preço novo é redesenhado. */
 const withCard = spotDocFixture({
