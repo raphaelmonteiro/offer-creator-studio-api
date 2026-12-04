@@ -72,12 +72,15 @@ const REASON: Record<SpotRegionIssue['code'], string> = {
   REGION_TOO_LARGE: 'TOO_LARGE',
 };
 
-/** "O personagem está cobrindo o preço da oferta 2. Arraste-o para outro canto." */
+/** "O personagem está cobrindo o preço da oferta 2. Arraste-o para outro canto." (`where` começa com espaço: " da oferta 2".) */
+export function coveringMessage(kind: SpotCoverageRegion['kind'], where: string): string {
+  return `O personagem está cobrindo ${KIND_LABEL[kind]}${where}. Arraste-o para outro canto.`;
+}
+
 function overlapMessage(region: SpotCoverageRegion, beats: SpotBeat[]): string {
   const offers = beats.filter((b) => b.kind === 'offer');
   const position = offers.findIndex((b) => b.id === region.offerBeatId);
-  const where = position >= 0 ? ` da oferta ${position + 1}` : ' da arte';
-  return `O personagem está cobrindo ${KIND_LABEL[region.kind]}${where}. Arraste-o para outro canto.`;
+  return coveringMessage(region.kind, position >= 0 ? ` da oferta ${position + 1}` : ' da arte');
 }
 
 /**

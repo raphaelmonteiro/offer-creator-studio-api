@@ -1,4 +1,5 @@
 import type { Provider } from '@nestjs/common';
+import { SpotCharacterCoverageService } from './spot-character-coverage.service';
 import { SpotComposeCharacterContextLoader } from './spot-compose-character-context.loader';
 import { SpotComposeClientContextLoader } from './spot-compose-client-context.loader';
 import { SpotComposeClientRefCheck } from './spot-compose-client-ref.check';
@@ -21,6 +22,7 @@ import {
 export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
   SpotComposeClientContextLoader,
   SpotComposeCharacterContextLoader,
+  SpotCharacterCoverageService,
   SpotComposeGalleryRefCheck,
   SpotComposeClientRefCheck,
   SpotComposeKitRefCheck,
