@@ -1,10 +1,12 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { FFMPEG_FIXTURES_ENABLED } from '../../domain/__fixtures__/mc-ffmpeg-fixture.helpers';
+import type { PxRect } from '../../spot-canvas/spot-canvas.geometry';
 import { SpotCanvasProps, spotCanvasPropsIssues } from '../../spot-canvas/spot-canvas.props';
 import { changedBox } from './spot-canvas-changed-box.testutil';
 import { CharacterScene, openCharacterScene, SCENE } from './spot-canvas-character-scene.testutil';
 import { expectBoxNear, expectNear } from './spot-canvas-frame-expect.testutil';
+import { mockFrameOf } from './spot-canvas-mock-frame.testutil';
 import { pixelDiff } from './spot-canvas-pixel-diff.testutil';
 import { rawFrameOf, rgbAt } from './spot-canvas-raw-frame.testutil';
 import { openSpotCanvasStills, SpotCanvasStills } from './spot-canvas-stills.testutil';
@@ -19,8 +21,12 @@ const BROWSER = process.env.SPOT_CANVAS_PIXEL_BROWSER;
 const RECORD = process.env.SPOT_CANVAS_PIXEL_RECORD === '1';
 const FIXTURES = path.join(__dirname, '__fixtures__', 'spot-canvas');
 
+/** O compositor do Remotion (`OffthreadVideo`) cai com SIGSEGV no container deste Linux; os casos com vídeo só rodam com isto. */
+const VIDEO = process.env.SPOT_CANVAS_PIXEL_VIDEO === '1';
+const itVideo = VIDEO ? it : it.skip;
+
 (BROWSER && FFMPEG_FIXTURES_ENABLED ? describe : describe.skip)(
-  'SpotCanvas no Remotion: personagem com alfa e clipe de hoje',
+  'SpotCanvas no Remotion: plano da frente sobre a arte (sem vídeo)',
   () => {
     let scene: CharacterScene;
     let stills: SpotCanvasStills;
@@ -38,35 +44,60 @@ const FIXTURES = path.join(__dirname, '__fixtures__', 'spot-canvas');
       await scene?.close();
     });
 
-    it('personagem saindo da borda: só a parte de dentro aparece e a arte fica onde o alfa é zero', async () => {
-      const props = scene.characterProps();
-      expect(spotCanvasPropsIssues(props)).toEqual([]);
-      const frame = await frameOf(props);
-      expectBoxNear(changedBox(frame, scene.art), SCENE.expected);
-      expectNear(rgbAt(frame, 200, 300), [255, 0, 0]);
-      expect(rgbAt(frame, 120, 400)).toEqual(rgbAt(scene.art, 120, 400)); // dentro da caixa, alfa 0
-      expect(rgbAt(frame, 10, 10)).toEqual(rgbAt(scene.art, 10, 10)); // fora da caixa
-    }, 120_000);
+    const front = () => ({ foreground: { src: scene.url('front.png') } });
 
-    it('plano da frente: a faixa azul fica por cima da base do personagem e a arte por baixo dele', async () => {
-      const frame = await frameOf(
-        scene.characterProps({ foreground: { src: scene.url('front.png') } }),
-      );
-      expectNear(rgbAt(frame, 200, 350), [0, 0, 255]); // sem o plano da frente seria o vermelho da figura
-      expectNear(rgbAt(frame, 200, 280), [255, 0, 0]); // acima da faixa, a figura
+    it('plano da frente sobre a arte (sem clipe): a faixa azul cobre a base e o resto é a arte', async () => {
+      const frame = await frameOf({ ...scene.baseProps, ...front() });
+      expectNear(rgbAt(frame, 200, 350), [0, 0, 255]);
+      expect(rgbAt(frame, 200, 280)).toEqual(rgbAt(scene.art, 200, 280));
       expect(rgbAt(frame, 10, 10)).toEqual(rgbAt(scene.art, 10, 10));
     }, 120_000);
 
     it('sem plano da frente (null) o quadro é o mesmo de sem o campo', async () => {
       const withNull = await stills.render(
-        scene.characterProps({ foreground: null }),
+        { ...scene.baseProps, foreground: null },
         SCENE.probeFrame,
       );
-      const without = await stills.render(scene.characterProps(), SCENE.probeFrame);
+      const without = await stills.render(scene.baseProps, SCENE.probeFrame);
       expect(await pixelDiff(withNull, without)).toBeNull();
     }, 120_000);
 
-    it.each([
+    itVideo(
+      'personagem saindo da borda: só a parte de dentro aparece e a arte fica onde o alfa é zero',
+      async () => {
+        const props = scene.characterProps();
+        expect(spotCanvasPropsIssues(props)).toEqual([]);
+        const frame = await frameOf(props);
+        expectBoxNear(changedBox(frame, scene.art), SCENE.expected);
+        expectNear(rgbAt(frame, 200, 300), [255, 0, 0]);
+        expect(rgbAt(frame, 120, 400)).toEqual(rgbAt(scene.art, 120, 400)); // dentro da caixa, alfa 0
+        expect(rgbAt(frame, 10, 10)).toEqual(rgbAt(scene.art, 10, 10)); // fora da caixa
+      },
+      120_000,
+    );
+
+    itVideo(
+      'plano da frente com o personagem: a faixa azul fica por cima da base dele e a arte por baixo',
+      async () => {
+        const frame = await frameOf(scene.characterProps(front()));
+        expectNear(rgbAt(frame, 200, 350), [0, 0, 255]); // sem o plano da frente seria o vermelho da figura
+        expectNear(rgbAt(frame, 200, 280), [255, 0, 0]); // acima da faixa, a figura
+        expect(rgbAt(frame, 10, 10)).toEqual(rgbAt(scene.art, 10, 10));
+      },
+      120_000,
+    );
+
+    itVideo(
+      'mock com a mesma geometria: a figura cai na mesma caixa do Remotion, a 1 px por lado',
+      async () => {
+        const fromMock = await mockFrameOf(scene, scene.characterProps());
+        const fromRemotion = changedBox(await frameOf(scene.characterProps()), scene.art);
+        expectBoxNear(changedBox(fromMock, scene.art), fromRemotion as PxRect);
+      },
+      120_000,
+    );
+
+    itVideo.each([
       ['region', { x: 0, y: 0, w: 170, h: 153 }, undefined],
       ['window', { x: 0, y: 0, w: 170, h: 153 }, { x: 4, y: -2, w: 180, h: 160 }],
     ])(
