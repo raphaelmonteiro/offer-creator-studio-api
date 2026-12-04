@@ -54,8 +54,9 @@ function uploadMetaOf(args: {
 /**
  * `POST /commercials/spots/:id/composed-art` (change 62, D-19): a arte que a tela recapturou depois de mudar um card.
  * Nesta ordem, e sem gravar nada antes da última recusa: spot do usuário (404), só composto (422 `SPOT_COMPOSED_ONLY`),
- * estrutura do descritor (400), regras e referências da 56 (422, 404), a mudança de um card só (422
- * `SPOT_COMPOSED_CHANGE_INVALID`, `SPOT_OFFER_UNCHANGED`) e a arte como na criação (400, 422 `SPOT_COMPOSE_ART_MISMATCH`).
+ * estrutura do descritor (400), regras da 56 (422; as referências, 404, não rodam: as do descritor novo são as do
+ * congelado), a mudança de um card só (422 `SPOT_COMPOSED_CHANGE_INVALID`, `SPOT_OFFER_UNCHANGED`) e a arte como na criação
+ * (400, 422 `SPOT_COMPOSE_ART_MISMATCH`).
  * Só então grava os arquivos e, numa transação, as linhas da arte; o descritor novo e o uso único ficam no metadado
  * do plano de trás (`SpotComposedUploadMeta`), e o `uploadId` é o id dessa linha. Não cria versão, não cota e não chama o
  * motor: quem usa a arte é o `update_offer`. Cada pedido válido gera um `uploadId` novo (PV-13).
@@ -78,9 +79,8 @@ export class SpotComposedArtUploadService {
     try {
       const composed = await this.composedOf(userId, spotId);
       const descriptor = parseComposeDocument(request.descriptor);
-      await this.evaluation.assertValid({
+      await this.evaluation.assertRules({
         userId,
-        draftId: null,
         document: descriptor,
         saved: composed.descriptor,
         config,

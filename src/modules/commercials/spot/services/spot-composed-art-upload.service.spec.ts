@@ -170,21 +170,21 @@ describe('SpotComposedArtUploadService: a arte recapturada (D-19)', () => {
     expect(refusal).toMatchObject({ status: 422, code: 'SPOT_OFFER_UNCHANGED' });
   });
 
-  it('a regra da 56 vê o descritor normalizado, o usuário do token, nenhum rascunho e o descritor atual como o salvo', async () => {
+  it('a regra da 56 vê o descritor normalizado, o usuário do token e o descritor atual como o salvo, e nenhuma checagem de referência roda (sem rascunho)', async () => {
     const world = uploadWorld();
 
     await uploaded(world, await uploadRequest(macaroniAt('3.99')));
 
-    expect(world.evaluation.assertValid).toHaveBeenCalledTimes(1);
-    const [input] = world.evaluation.assertValid.mock.calls[0] as unknown as [
+    expect(world.evaluation.assertRules).toHaveBeenCalledTimes(1);
+    const [input] = world.evaluation.assertRules.mock.calls[0] as unknown as [
       Record<string, unknown>,
     ];
     expect(input).toMatchObject({
       userId: UPLOAD_USER,
-      draftId: null,
       config: UPLOAD_CONFIG,
       saved: composeDescriptorFixture(),
     });
+    expect(input).not.toHaveProperty('draftId');
     expect(composeBlock(input.document as never, 'offers').cards[1].price).toBe('3,99');
   });
 
@@ -213,7 +213,7 @@ describe('SpotComposedArtUploadService: as recusas (nada é gravado)', () => {
     const refusal = await refusedWith(uploaded(world, await uploadRequest(macaroniAt('3,99'))));
 
     expect(refusal).toMatchObject({ status: 404, code: 'SPOT_NOT_FOUND' });
-    expect(world.evaluation.assertValid).not.toHaveBeenCalled();
+    expect(world.evaluation.assertRules).not.toHaveBeenCalled();
     nothingWritten(world);
   });
 
@@ -229,7 +229,7 @@ describe('SpotComposedArtUploadService: as recusas (nada é gravado)', () => {
       code: 'SPOT_COMPOSED_ONLY',
       message: 'Esta rota é só da peça composta.',
     });
-    expect(world.evaluation.assertValid).not.toHaveBeenCalled();
+    expect(world.evaluation.assertRules).not.toHaveBeenCalled();
     nothingWritten(world);
   });
 
@@ -241,13 +241,13 @@ describe('SpotComposedArtUploadService: as recusas (nada é gravado)', () => {
     const refusal = await refusedWith(uploaded(world, await uploadRequest(next)));
 
     expect(refusal).toMatchObject({ status: 400, code: 'SPOT_COMPOSE_DOCUMENT_INVALID' });
-    expect(world.evaluation.assertValid).not.toHaveBeenCalled();
+    expect(world.evaluation.assertRules).not.toHaveBeenCalled();
     nothingWritten(world);
   });
 
   it('regra da 56 recusada: o 422 dela segue, antes da conferência da mudança', async () => {
     const world = uploadWorld();
-    world.evaluation.assertValid.mockRejectedValueOnce(
+    world.evaluation.assertRules.mockRejectedValueOnce(
       new SpotRuleError('SPOT_COMPOSE_CARD_PRICE_INVALID', 'Preço inválido.'),
     );
     const next = changedDescriptor((d) => {
@@ -264,7 +264,7 @@ describe('SpotComposedArtUploadService: as recusas (nada é gravado)', () => {
   it('referência que sumiu (404 da avaliação): segue como veio', async () => {
     const world = uploadWorld();
     const { NotFoundException } = await import('@nestjs/common');
-    world.evaluation.assertValid.mockRejectedValueOnce(
+    world.evaluation.assertRules.mockRejectedValueOnce(
       new NotFoundException({ code: 'GALLERY_IMAGE_NOT_FOUND', message: 'Foto não encontrada.' }),
     );
 

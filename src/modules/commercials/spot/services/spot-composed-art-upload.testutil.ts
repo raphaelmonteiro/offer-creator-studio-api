@@ -87,6 +87,8 @@ interface UploadSpotOptions {
   document?: SpotDocument;
   /** O dono do spot (`UPLOAD_USER` por padrão). */
   ownerId?: string;
+  /** A avaliação da 56 no lugar do `jest.fn` que aceita tudo (a real, para provar o que ela chama). */
+  evaluation?: Pick<SpotComposeEvaluationService, 'assertRules'>;
 }
 
 /**
@@ -105,7 +107,7 @@ export function uploadWorld(options: UploadSpotOptions = {}) {
   const inserted: Array<Record<string, unknown>> = [];
   const hooks: { failInsert?: Error } = {};
   const dataSource = uploadDataSource({ spot, version }, inserted, hooks);
-  const evaluation = { assertValid: jest.fn(async () => ({})) };
+  const evaluation = { assertRules: jest.fn(async () => ({})) };
   const storage = {
     saveFile: jest.fn(async (dir: string, name: string) => `/uploads/${dir}/${name}`),
   };
@@ -116,7 +118,7 @@ export function uploadWorld(options: UploadSpotOptions = {}) {
   );
   const service = new SpotComposedArtUploadService(
     dataSource,
-    evaluation as unknown as SpotComposeEvaluationService,
+    (options.evaluation ?? evaluation) as unknown as SpotComposeEvaluationService,
     art,
   );
   return {

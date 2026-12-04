@@ -43,10 +43,21 @@ export class SpotComposeEvaluationService {
 
   /** Salvar, criar com `document` e `validate`: contexto, regras (422) e referências (404, a primeira que falta). */
   async assertValid(input: SpotComposeEvaluationInput): Promise<SpotComposeRuleContext> {
-    const loaded = await this.load(input);
-    assertComposeRules(input.document, { ...loaded, config: input.config, saved: input.saved });
+    const loaded = await this.assertRules(input);
     const [first] = await this.missingRefs(input, loaded);
     if (first) throw refNotFound(first);
+    return loaded;
+  }
+
+  /**
+   * Só o contexto e as regras (422), sem as referências (404): a arte recapturada do preço mudou, onde as referências do
+   * descritor novo são as do congelado e o servidor não lê nenhuma delas (a arte chega nos planos).
+   */
+  async assertRules(
+    input: Omit<SpotComposeEvaluationInput, 'draftId'>,
+  ): Promise<SpotComposeRuleContext> {
+    const loaded = await this.load(input);
+    assertComposeRules(input.document, { ...loaded, config: input.config, saved: input.saved });
     return loaded;
   }
 
@@ -61,7 +72,9 @@ export class SpotComposeEvaluationService {
     return { loaded, missingRefs: await this.missingRefs(input, loaded, true) };
   }
 
-  private async load(input: SpotComposeEvaluationInput): Promise<SpotComposeRuleContext> {
+  private async load(
+    input: Pick<SpotComposeEvaluationInput, 'userId' | 'document'>,
+  ): Promise<SpotComposeRuleContext> {
     const parts = await Promise.all(
       this.loaders.map((loader) => loader.load({ userId: input.userId, document: input.document })),
     );
