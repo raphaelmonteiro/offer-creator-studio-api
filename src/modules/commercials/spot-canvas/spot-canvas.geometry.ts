@@ -60,6 +60,19 @@ export function fractionToPx(box: FractionBox, size: { width: number; height: nu
   return { x, y, w: right - x, h: bottom - y };
 }
 
+/** Caixa onde o clipe é desenhado: `box` (o personagem com alfa, que pode passar das bordas, D-18) ou a região. */
+export function clipBox(clip: { region: PxRect; box?: PxRect }): PxRect {
+  return clip.box ?? clip.region;
+}
+
+/** `true` se alguma parte do retângulo cai dentro do quadro (encostar na borda sem entrar não conta). */
+export function rectIntersectsFrame(
+  rect: PxRect,
+  size: { width: number; height: number },
+): boolean {
+  return rect.x < size.width && rect.y < size.height && rect.x + rect.w > 0 && rect.y + rect.h > 0;
+}
+
 /** Cresce o retângulo pela folga, sem sair do quadro. */
 export function growRect(
   rect: PxRect,

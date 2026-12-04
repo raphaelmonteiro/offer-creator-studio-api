@@ -13,7 +13,7 @@ export const SPOT_CHARACTER_MIN_MARGIN = 0.02;
 /** Folga preferida por lado da janela sugerida em volta do personagem (D53); degrada até o mínimo (D54). */
 export const SPOT_CHARACTER_SUGGEST_MARGIN = 0.04;
 /** Lado em que a caixa encosta na borda da arte (≤ 1 %): a folga não é exigida ali (D54). */
-const EDGE_TOUCH = 0.01;
+export const EDGE_TOUCH = 0.01;
 const EPS = 1e-9;
 
 type Sides = { l: number; t: number; r: number; b: number };
@@ -72,12 +72,15 @@ const REASON: Record<SpotRegionIssue['code'], string> = {
   REGION_TOO_LARGE: 'TOO_LARGE',
 };
 
-/** "O personagem está cobrindo o preço da oferta 2. Arraste-o para outro canto." */
+/** "O personagem está cobrindo o preço da oferta 2. Arraste-o para outro canto." (`where` começa com espaço: " da oferta 2".) */
+export function coveringMessage(kind: SpotCoverageRegion['kind'], where: string): string {
+  return `O personagem está cobrindo ${KIND_LABEL[kind]}${where}. Arraste-o para outro canto.`;
+}
+
 function overlapMessage(region: SpotCoverageRegion, beats: SpotBeat[]): string {
   const offers = beats.filter((b) => b.kind === 'offer');
   const position = offers.findIndex((b) => b.id === region.offerBeatId);
-  const where = position >= 0 ? ` da oferta ${position + 1}` : ' da arte';
-  return `O personagem está cobrindo ${KIND_LABEL[region.kind]}${where}. Arraste-o para outro canto.`;
+  return coveringMessage(region.kind, position >= 0 ? ` da oferta ${position + 1}` : ' da arte');
 }
 
 /**

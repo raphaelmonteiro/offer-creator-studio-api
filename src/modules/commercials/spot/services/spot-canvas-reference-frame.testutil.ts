@@ -1,29 +1,8 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import * as sharp from 'sharp';
+import { pixelDiff } from './spot-canvas-pixel-diff.testutil';
 
 const FIXTURES = path.join(__dirname, '__fixtures__', 'spot-canvas');
-
-const rgba = async (png: Buffer) =>
-  (await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })).data;
-
-/** Primeiro pixel diferente (`x,y`) e quantos diferem, ou `null` se os dois PNGs são iguais. */
-async function pixelDiff(actual: Buffer, expected: Buffer): Promise<string | null> {
-  const [a, b] = await Promise.all([rgba(actual), rgba(expected)]);
-  if (a.length !== b.length) return 'tamanhos diferentes';
-  const width = (await sharp(actual).metadata()).width as number;
-  let count = 0;
-  let first = -1;
-  for (let i = 0; i < a.length; i += 4) {
-    if (a.compare(b, i, i + 4, i, i + 4) !== 0) {
-      count += 1;
-      if (first < 0) first = i / 4;
-    }
-  }
-  return count === 0
-    ? null
-    : `${count} pixels diferentes, o primeiro em ${first % width},${Math.floor(first / width)}`;
-}
 
 /**
  * Confere o quadro com o PNG `<name>.png` de `__fixtures__/spot-canvas/`: devolve `null` se são

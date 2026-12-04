@@ -8,6 +8,24 @@ import { composeIssuesOf, SPOT_COMPOSE_ISSUE_RULES } from './spot-compose-issue-
 import type { SpotComposeIssueInput } from './spot-compose-issue';
 import type { SpotComposeMissingRef } from './spot-compose-missing-ref';
 import { composeConfigFixture, composeIssueInput } from './spot-compose-rules.testutil';
+import {
+  characterCoversIssue,
+  characterCutoutFailedIssue,
+  cutLooseIssue,
+} from './spot-character-issue-rules';
+import { emptyTextIssues, headerLogoIssues } from './spot-compose-header-footer-issues';
+import { characterGoneIssue, clientGoneIssue, imageGoneIssue } from './spot-compose-issues-refs';
+import { backgroundGoneIssue } from './spot-compose-issues-background';
+import { cardCoveredIssue } from './spot-compose-issues-covered';
+import { durationOutOfRangeIssue } from './spot-compose-issues-speech';
+import { cardsLimitIssue, spokenLimitIssue } from './spot-compose-issues-limits';
+import {
+  characterHiddenIssue,
+  characterMissingIssue,
+  offersHiddenIssue,
+  spokenOfferMissingIssue,
+} from './spot-compose-issues-presence';
+import { presetUnavailableIssue, tierUnavailableIssue } from './spot-compose-issues-setup';
 
 type Mutation = (descriptor: SpotComposeDescriptor) => void;
 
@@ -21,10 +39,45 @@ function issuesOf(mutate: Mutation, input: Partial<SpotComposeIssueInput> = {}) 
 const offers = (d: SpotComposeDescriptor) => composeBlock(d, 'offers');
 const nothing: Mutation = () => undefined;
 
+/** As regras da change 56, na ordem das pendências da resposta. */
+const RULES_56 = [
+  characterMissingIssue,
+  spokenOfferMissingIssue,
+  characterHiddenIssue,
+  offersHiddenIssue,
+  imageGoneIssue,
+  clientGoneIssue,
+  characterGoneIssue,
+  tierUnavailableIssue,
+  presetUnavailableIssue,
+  cardsLimitIssue,
+  spokenLimitIssue,
+];
+/** A da change 58 (fundo gerado que sumiu). */
+const RULES_58 = [backgroundGoneIssue];
+/** As da change 59 (logo do topo e textos vazios). */
+const RULES_59 = [headerLogoIssues, emptyTextIssues];
+/** As da change 60 (duração da fala e card coberto). */
+const RULES_60 = [durationOutOfRangeIssue, cardCoveredIssue];
+/** As da change 61, no fim da lista, na ordem das tasks. */
+const RULES_61 = [cutLooseIssue, characterCoversIssue, characterCutoutFailedIssue];
+
 describe('SPOT_COMPOSE_ISSUE_RULES', () => {
-  it('o descritor de teste não tem pendência, e a lista tem as onze da 56, a do fundo da 58, as duas da 59 e as duas da 60', () => {
+  it('o descritor de teste não tem pendência', () => {
     expect(composeIssuesOf(composeIssueInput())).toEqual({ issues: [], canCreate: true });
-    expect(SPOT_COMPOSE_ISSUE_RULES).toHaveLength(16);
+  });
+
+  it('a lista tem as regras das changes 56, 58, 59, 60 e 61, cada uma uma vez, na ordem das pendências da resposta', () => {
+    // as da 59 entram depois da pendência do cliente (6.ª da 56); as da 58, da 60 e da 61 entram no fim, nessa ordem
+    const expected = [
+      ...RULES_56.slice(0, 6),
+      ...RULES_59,
+      ...RULES_56.slice(6),
+      ...RULES_58,
+      ...RULES_60,
+      ...RULES_61,
+    ];
+    expect(SPOT_COMPOSE_ISSUE_RULES).toEqual(expected);
   });
 
   it('falta o personagem (parte 5)', () => {

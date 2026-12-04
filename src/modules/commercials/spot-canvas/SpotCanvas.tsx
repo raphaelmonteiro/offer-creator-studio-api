@@ -7,7 +7,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
-import { fitTextFontSize, highlightOpacity, PxRect } from './spot-canvas.geometry';
+import { clipBox, fitTextFontSize, highlightOpacity, PxRect } from './spot-canvas.geometry';
 import { highlightSourceOf } from './spot-canvas.highlight-source';
 import { liftEffect } from './spot-canvas.lift';
 import type { SpotCanvasHighlight, SpotCanvasLayer, SpotCanvasProps } from './spot-canvas.props';
@@ -62,6 +62,31 @@ const ClipLayer: React.FC<{ clip: NonNullable<SpotCanvasProps['clip']> }> = ({ c
     </div>
   );
 };
+
+/**
+ * Personagem com alfa do modo "Compor a peça" (change 61, D-18): sem feather e sem o corte "cover", contido em
+ * `clip.box` (que pode passar das bordas do quadro: a parte de fora não aparece) e ancorado na base e no centro.
+ */
+const CharacterLayer: React.FC<{ clip: NonNullable<SpotCanvasProps['clip']> }> = ({ clip }) => (
+  <div style={rectStyle(clipBox(clip))}>
+    <OffthreadVideo
+      src={clip.src}
+      muted
+      transparent
+      style={{
+        width: '100%',
+        height: '100%',
+        objectFit: 'contain',
+        objectPosition: 'center bottom',
+      }}
+    />
+  </div>
+);
+
+/** Plano da frente (D-10): imagem estática com alfa do tamanho do quadro, por cima do clipe. */
+const ForegroundLayer: React.FC<{ src: string; size: PxRect }> = ({ src, size }) => (
+  <Img src={src} style={{ position: 'absolute', left: 0, top: 0, width: size.w, height: size.h }} />
+);
 
 /** Recorte PIXEL-EXATO da arte original (nunca passa pelo motor de vídeo). */
 const ArtPixels: React.FC<{ layer: SpotCanvasLayer; artSrc: string; size: PxRect }> = ({
@@ -189,7 +214,8 @@ const ChromaSheen: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) =
 
 /**
  * Composição do spot (design 10.7): camada 0 = arte intocada a 1:1; camada 1 = clipe recortado à
- * região com feather; por cima, blocos cobertos (pixel-exato ou redesenhados por código) e o
+ * região com feather (ou o personagem com alfa em `clip.box`), depois o plano da frente (`foreground`, 61);
+ * por cima, blocos cobertos (pixel-exato ou redesenhados por código) e o
  * destaque do beat. Áudio = a linha do tempo mestre emendada. PNG enviado: sem efeito algum.
  */
 export const SpotCanvas: React.FC<SpotCanvasProps> = (props) => {
@@ -203,7 +229,14 @@ export const SpotCanvas: React.FC<SpotCanvasProps> = (props) => {
         style={{ position: 'absolute', left: 0, top: 0, width: props.width, height: props.height }}
       />
       {props.background === 'chroma_default' ? <ChromaSheen frame={frame} fps={fps} /> : null}
-      {props.clip ? <ClipLayer clip={props.clip} /> : null}
+      {props.clip ? (
+        props.clip.alpha ? (
+          <CharacterLayer clip={props.clip} />
+        ) : (
+          <ClipLayer clip={props.clip} />
+        )
+      ) : null}
+      {props.foreground ? <ForegroundLayer src={props.foreground.src} size={size} /> : null}
       {props.layers.map((layer) => (
         <CoverageLayer key={layer.id} layer={layer} artSrc={props.artSrc} size={size} />
       ))}

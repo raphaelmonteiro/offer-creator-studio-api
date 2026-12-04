@@ -62,6 +62,7 @@ import { FalFlareCharacterImage } from './services/fal-flare-character-image';
 import { GeminiCharacterImage } from './services/gemini-character-image';
 import { ProductsModule } from '../products/products.module';
 import { SpotController } from './spot/spot.controller';
+import { SpotCharacterCutoutController } from './spot/spot-character-cutout.controller';
 import { SpotComposeController } from './spot/spot-compose.controller';
 import { SpotComposeBackgroundsController } from './spot/spot-compose-backgrounds.controller';
 import { SpotBackgroundProcessor } from './spot/processors/spot-background.processor';
@@ -69,7 +70,6 @@ import { SPOT_COMPOSE_PROVIDERS } from './spot/services/spot-compose.providers';
 import { SPOT_COMPOSE_BACKGROUND_PROVIDERS } from './spot/services/spot-compose-background.providers';
 import { GeneratedArtController } from './spot/generated-art.controller';
 import { SpotGalleryItemsService } from './spot/services/spot-gallery-items.service';
-import { SpotCharacterCutoutService } from './spot/services/spot-character-cutout.service';
 import { SpotCreateSourceService } from './spot/services/spot-create-source.service';
 import { SpotPieceArtService } from './spot/services/spot-piece-art.service';
 import { SpotPieceRenderer } from './spot/services/spot-piece-renderer';
@@ -118,6 +118,7 @@ import { SpotSpeechOperationService } from './spot/services/spot-speech-operatio
 import { SpotAutoProduceService } from './spot/services/spot-auto-produce.service';
 import { SpotReviewService } from './spot/services/spot-review.service';
 import { SpotIngestService } from './spot/services/spot-ingest.service';
+import { SpotComposedClipService } from './spot/services/spot-composed-clip.service';
 import { SpotInspectionService } from './spot/services/spot-inspection.service';
 import { SpotClipInputsService } from './spot/services/spot-clip-inputs.service';
 import { SpotCoverageDetectService } from './spot/services/spot-coverage-detect.service';
@@ -206,6 +207,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotComposeController,
     // 58: fundo por IA e cores do logo (parte 1 do "Compor a peça").
     SpotComposeBackgroundsController,
+    SpotCharacterCutoutController,
     GeneratedArtController,
     // spot-ator-unico (1.19): Bíblia do Personagem v0.
     BibleController,
@@ -292,6 +294,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotClipService,
     SpotClipCandidateService,
     SpotIngestService,
+    SpotComposedClipService,
     SpotAssembleProcessor,
     SpotAssemblyJobService,
     SpotLifecycleService,
@@ -305,7 +308,6 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotRefundService,
     SpotInspectionService,
     SpotClipInputsService,
-    SpotCharacterCutoutService,
     SpotTextVisionService,
     SpotCoverageDetectService,
     ...SPOT_COMPOSE_PROVIDERS,

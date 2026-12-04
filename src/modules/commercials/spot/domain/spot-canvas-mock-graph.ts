@@ -1,4 +1,4 @@
-import { PxRect } from '../../spot-canvas/spot-canvas.geometry';
+import { clipBox, PxRect } from '../../spot-canvas/spot-canvas.geometry';
 import { SpotCanvasProps } from '../../spot-canvas/spot-canvas.props';
 
 /** Arquivos locais das mídias das props (o mock lê do disco; o Remotion busca por http). */
@@ -6,6 +6,8 @@ export interface SpotMockFiles {
   art: string;
   clip: string;
   audio: string;
+  /** PNG do plano da frente (`props.foreground`), do tamanho do quadro; obrigatório quando as props o trazem. */
+  foreground?: string;
 }
 
 const hex = (value: string) => `0x${value.replace('#', '').slice(0, 6)}`;
@@ -48,6 +50,26 @@ function clipChain(clip: NonNullable<SpotCanvasProps['clip']>): string[] {
   ];
 }
 
+/**
+ * Personagem com alfa (D-18): o clipe é escalado para caber em `box` sem cortar (a mesma conta do `object-fit:
+ * contain` do Remotion) e o overlay o põe na base e no centro da caixa, que pode passar das bordas do quadro.
+ */
+function characterChain(clip: NonNullable<SpotCanvasProps['clip']>): string[] {
+  const b = clipBox(clip);
+  return [
+    `[1:v]scale=${b.w}:${b.h}:force_original_aspect_ratio=decrease,format=rgba[fg]`,
+    `[a0][fg]overlay=x=${b.x}+(${b.w}-w)/2:y=${b.y}+${b.h}-h:format=auto:shortest=1[o0]`,
+  ];
+}
+
+/** Clipe de hoje: recortado à região, com feather nas bordas internas, sobre a arte. */
+function regionChain(clip: NonNullable<SpotCanvasProps['clip']>): string[] {
+  return [
+    ...clipChain(clip),
+    `[a0][fg]overlay=x=${clip.region.x}:y=${clip.region.y}:format=auto:shortest=1[o0]`,
+  ];
+}
+
 /** Camadas de cobertura e destaque: o grafo de `[base]` até `[v]`. */
 function overlayFilters(props: SpotCanvasProps, start: string): string[] {
   const filters: string[] = [];
@@ -85,20 +107,29 @@ function filterGraph(props: SpotCanvasProps): string[] {
   ];
   let base = 'a0';
   if (props.clip) {
-    filters.push(...clipChain(props.clip));
-    filters.push(
-      `[a0][fg]overlay=x=${props.clip.region.x}:y=${props.clip.region.y}:format=auto:shortest=1[o0]`,
-    );
+    filters.push(...(props.clip.alpha ? characterChain(props.clip) : regionChain(props.clip)));
     base = 'o0';
   }
+  if (props.foreground) {
+    filters.push(`[${base}][3:v]overlay=x=0:y=0:format=auto:shortest=1[of]`);
+    base = 'of';
+  }
   return [...filters, ...overlayFilters(props, base)];
+}
+
+/** Quarta entrada do ffmpeg (depois da arte, do clipe e do áudio): o plano da frente, parado em loop como a arte. */
+function foregroundInput(props: SpotCanvasProps, files: SpotMockFiles): string[] {
+  if (!props.foreground) return [];
+  if (!files.foreground) throw new Error('Plano da frente sem arquivo para o render mock');
+  return ['-loop', '1', '-framerate', String(props.fps), '-i', files.foreground];
 }
 
 /**
  * Render mock do spot (`MC_PIPELINE_PROVIDER=mock`): MESMA geometria da composição, em ffmpeg —
  * arte a 1:1, clipe recortado à região com feather, camadas de cobertura por recorte pixel-exato
  * ou retângulo de fundo, moldura do destaque `frame` por `drawbox` (o `lift` não é desenhado no
- * mock: sem moldura e sem efeito; o aumento e a sombra só existem no render Remotion) — e saída
+ * mock: sem moldura e sem efeito; o aumento e a sombra só existem no render Remotion), o personagem
+ * com alfa em `clip.box` e o plano da frente (`foreground`) logo depois do clipe — e saída
  * SEM perdas (`libx264rgb -crf 0`, rgb24), o que permite provar a diferença zero bit a bit fora da região.
  * O destaque do mock é liga/desliga (sem o easing de 4 quadros da composição).
  */
@@ -111,7 +142,10 @@ export function buildSpotMockArgs(
   const args = [
     ...['-y', '-hide_banner', '-loglevel', 'error'],
     ...['-loop', '1', '-framerate', String(props.fps), '-i', files.art],
+    // o decodificador nativo do VP9 descarta o alfa do WebM: só o libvpx o lê
+    ...(props.clip?.alpha ? ['-c:v', 'libvpx-vp9'] : []),
     ...['-i', files.clip, '-i', files.audio],
+    ...foregroundInput(props, files),
     ...['-filter_complex', filterGraph(props).join(';'), '-map', '[v]', '-map', '2:a'],
     ...['-t', durationS.toFixed(3)],
     ...['-c:v', 'libx264rgb', '-crf', '0', '-pix_fmt', 'rgb24', '-r', String(props.fps)],

@@ -1,59 +1,10 @@
 import * as sharp from 'sharp';
-import { SpotDocument } from '../domain/spot-document';
+import {
+  facingDocument as doc,
+  facingPixel as pixel,
+  makeFacingArt as makeArt,
+} from './spot-model-facing.testutil';
 import { SpotModelFacingService } from './spot-model-facing.service';
-
-const W = 400;
-const H = 500;
-const BG = { r: 40, g: 90, b: 200 };
-
-/** Arte azul lisa com um "bloco de texto" branco (preço) e um "personagem" vermelho no canto. */
-async function makeArt(): Promise<Buffer> {
-  const price = await sharp({
-    create: { width: 120, height: 40, channels: 3, background: '#ffffff' },
-  })
-    .png()
-    .toBuffer();
-  const hero = await sharp({
-    create: { width: 100, height: 100, channels: 3, background: '#cc0000' },
-  })
-    .png()
-    .toBuffer();
-  return sharp({ create: { width: W, height: H, channels: 3, background: BG } })
-    .composite([
-      { input: price, left: 200, top: 300 },
-      { input: hero, left: 10, top: 10 },
-    ])
-    .png()
-    .toBuffer();
-}
-
-const doc = (over: Partial<SpotDocument> = {}) =>
-  ({
-    art: { widthPx: W, heightPx: H },
-    mode: 'over_art',
-    contextSource: 'art_as_is',
-    region: { x: 0, y: 0, w: 0.5, h: 0.4 },
-    coverage: {
-      status: 'confirmed',
-      source: 'operator',
-      regions: [
-        {
-          id: 'p',
-          kind: 'price',
-          box: { x: 0.5, y: 0.6, w: 0.3, h: 0.08 },
-          offerBeatId: null,
-          layer: { source: 'art_pixels' },
-        },
-      ],
-    },
-    ...over,
-  }) as unknown as SpotDocument;
-
-const pixel = async (png: Buffer, x: number, y: number) => {
-  const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
-  const at = (y * info.width + x) * info.channels;
-  return [data[at], data[at + 1], data[at + 2]];
-};
 
 describe('SpotModelFacingService', () => {
   const service = new SpotModelFacingService();

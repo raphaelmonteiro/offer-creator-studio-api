@@ -6,7 +6,8 @@ import {
   resolveSceneUploadPath,
   SCENE_UPLOADS_URL_PREFIX,
 } from '../../../shared/gc/template-scenes-gc.runner';
-import { FILENAME_PATTERN, UUID_PATTERN, writeFileAtomic } from './scene-file-io';
+import { writeFileAtomic } from '../../../shared/fs/write-file-atomic';
+import { FILENAME_PATTERN, UUID_PATTERN } from './scene-file-io';
 
 /** Prefixo público dos arquivos da cena; o GC só apaga sob ele. */
 export const SCENE_UPLOADS_PREFIX = SCENE_UPLOADS_URL_PREFIX;

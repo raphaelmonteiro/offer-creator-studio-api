@@ -47,9 +47,13 @@ export function assertChoosable(row: ReviewCandidate): void {
     );
   }
   if (row.framing?.ok === false) {
+    const leftover =
+      row.framing.reason === 'CUTOUT_LEFTOVER' && typeof row.framing.message === 'string';
     throw new SpotRuleError(
       'SPOT_CLIP_CROPPED',
-      'O personagem ficou cortado na janela. Escolha a outra gravação ou peça outra.',
+      leftover
+        ? String(row.framing.message)
+        : 'O personagem ficou cortado na janela. Escolha a outra gravação ou peça outra.',
       { reason: String(row.framing.reason ?? 'CROPPED_EDGE') },
     );
   }

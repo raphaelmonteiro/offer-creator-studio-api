@@ -2,7 +2,10 @@ import type { Provider } from '@nestjs/common';
 import { McStorageService } from '../../services/mc-storage.service';
 import { SpotBackgroundAfterDelete } from './spot-background-after-delete';
 import { SpotBackgroundFilesService } from './spot-background-files.service';
+import { SpotCharacterCutoutService } from './spot-character-cutout.service';
+import { SpotCharacterCoverageService } from './spot-character-coverage.service';
 import { SpotComposeBackgroundRefCheck } from './spot-compose-background-ref.check';
+import { SpotComposeCharacterContextLoader } from './spot-compose-character-context.loader';
 import { SpotComposeClientContextLoader } from './spot-compose-client-context.loader';
 import { SpotComposeClientRefCheck } from './spot-compose-client-ref.check';
 import { SpotComposeDraftSaveService } from './spot-compose-draft-save.service';
@@ -22,19 +25,27 @@ import {
  * A 56 não registra nenhum "depois de apagar"; a 58 registra a remoção da pasta de imagens dos fundos gerados.
  * `McStorageService` e `SpotBackgroundFilesService` entram aqui porque a conferência da referência e o "depois de apagar" da 58 os
  * usam e a suíte e2e da 56 monta esta lista sozinha; o `CommercialsModule` não os repete (PV-12).
+ * `SpotCharacterCutoutService` entra aqui porque o carregador do personagem da 61 o usa, e as suítes e2e do modo montam esta lista
+ * sozinhas; o `McStorageService` é uma linha só para a 58 e a 61.
  */
 export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
   McStorageService,
   SpotBackgroundFilesService,
+  SpotCharacterCutoutService,
   SpotComposeClientContextLoader,
+  SpotComposeCharacterContextLoader,
+  SpotCharacterCoverageService,
   SpotComposeGalleryRefCheck,
   SpotComposeClientRefCheck,
   SpotComposeKitRefCheck,
   SpotComposeBackgroundRefCheck,
   {
     provide: SPOT_COMPOSE_CONTEXT_LOADERS,
-    useFactory: (client: SpotComposeClientContextLoader) => [client],
-    inject: [SpotComposeClientContextLoader],
+    useFactory: (
+      client: SpotComposeClientContextLoader,
+      character: SpotComposeCharacterContextLoader,
+    ) => [client, character],
+    inject: [SpotComposeClientContextLoader, SpotComposeCharacterContextLoader],
   },
   {
     provide: SPOT_COMPOSE_REFERENCE_CHECKS,

@@ -22,20 +22,23 @@ export const logoSizeRule: SpotComposeDocumentRule = (descriptor, { config }) =>
   }
 };
 
+/** O mínimo do personagem (422): o texto vale também para meio corpo, busto e cortado na borda (change 61). */
+export const CHARACTER_TOO_SMALL_MESSAGE =
+  'Este é o menor tamanho permitido: menor que isso, a boca não fica legível na fala.';
+
 /** Personagem inteiro (`full`): a altura mínima (em % da altura da peça) deixa a boca legível na fala (422). */
 export const characterSizeRule: SpotComposeDocumentRule = (descriptor, { config }) => {
   const min = config.characterMinHeightPct;
   for (const block of composeBlocksOf(descriptor, 'character')) {
     if (block.framing !== 'full' || block.rect.h * 100 >= min - MIN_EPSILON) continue;
-    throw new SpotRuleError(
-      'SPOT_COMPOSE_CHARACTER_TOO_SMALL',
-      'Este é o menor tamanho permitido: menor que isso, a boca não fica legível na fala.',
-      { blockId: block.id, minPct: min },
-    );
+    throw new SpotRuleError('SPOT_COMPOSE_CHARACTER_TOO_SMALL', CHARACTER_TOO_SMALL_MESSAGE, {
+      blockId: block.id,
+      minPct: min,
+    });
   }
 };
 
-function insideFrame({ x, y, w, h }: SpotComposeRect): boolean {
+export function insideFrame({ x, y, w, h }: SpotComposeRect): boolean {
   const t = SPOT_COMPOSE_FRAME_TOLERANCE;
   return x >= -t && y >= -t && x + w <= 1 + t && y + h <= 1 + t;
 }

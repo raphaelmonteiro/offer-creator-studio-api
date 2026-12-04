@@ -11,7 +11,11 @@ import {
 } from '../domain/spot-model-facing';
 import { SpotDocument } from '../domain/spot-document';
 import { SpotRuleError } from '../domain/spot-errors';
+import type { McCutoutKeyColor } from '../../domain/mc-cutout-key';
 import { nearestAspectRatio } from '../domain/spot-planner';
+import type { SpotComposedCharacter } from '../domain/spot-composed-character';
+import { characterCutoutFailed } from '../domain/spot-character-cutout-failed';
+import { composedEngineImage } from './spot-composed-engine-image';
 
 export interface ModelFacingInput {
   /** Arte original (a imagem rasterizada, intocada). */
@@ -24,6 +28,13 @@ export interface ModelFacingInput {
    * obtém da vista mestre (`mc-body-tile`); sem ele o `composite` é recusado, nunca improvisado.
    */
   characterCutout?: Buffer;
+  /**
+   * Modo "Compor a peça" (change 61, D-17): a imagem do motor é a figura do enquadramento (`characterCutout`, a figura
+   * inteira) sobre a cor-chave, na razão de `aspectRatios` mais próxima do retângulo; `art` e `document` não entram.
+   * Sem ele, a entrada é a de hoje.
+   * Sem `characterCutout`, ou sem cor-chave segura, lança `SPOT_CHARACTER_CUTOUT_FAILED` antes de qualquer chamada ao motor.
+   */
+  composedCharacter?: SpotComposedCharacter;
 }
 
 export interface ModelFacingResult {
@@ -34,6 +45,10 @@ export interface ModelFacingResult {
   aspectRatio: string | null;
   /** Blocos cobertos (+4 px) trocados por cor lisa; vazio em `over_art`. */
   maskedBoxes: PxBox[];
+  /** Só com `composedCharacter`: a caixa da figura na imagem enviada, em px. */
+  figureBox?: { x: number; y: number; width: number; height: number };
+  /** Só com `composedCharacter`: a cor do fundo, que o ingest remove do clipe. */
+  keyColor?: McCutoutKeyColor;
 }
 
 const FLAT = (rgb: [number, number, number]) => ({ r: rgb[0], g: rgb[1], b: rgb[2] });
@@ -49,6 +64,7 @@ const FLAT = (rgb: [number, number, number]) => ({ r: rgb[0], g: rgb[1], b: rgb[
 @Injectable()
 export class SpotModelFacingService {
   async build(input: ModelFacingInput): Promise<ModelFacingResult> {
+    if (input.composedCharacter) return this.composed(input, input.composedCharacter);
     if (input.document.contextSource === 'composite' && !input.characterCutout) {
       throw new SpotRuleError(
         'SPOT_CHARACTER_CUTOUT_FAILED',
@@ -56,6 +72,19 @@ export class SpotModelFacingService {
       );
     }
     return input.document.mode === 'full_frame' ? this.fullFrame(input) : this.overArt(input);
+  }
+
+  private async composed(
+    input: ModelFacingInput,
+    character: SpotComposedCharacter,
+  ): Promise<ModelFacingResult> {
+    if (!input.characterCutout) throw characterCutoutFailed('NO_CUTOUT');
+    const result = await composedEngineImage({
+      cutout: input.characterCutout,
+      character,
+      aspectRatios: input.aspectRatios,
+    });
+    return { ...result, maskedBoxes: [] };
   }
 
   private async overArt(input: ModelFacingInput): Promise<ModelFacingResult> {

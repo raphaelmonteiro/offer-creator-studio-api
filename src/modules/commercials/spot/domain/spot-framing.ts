@@ -101,10 +101,12 @@ const EDGE_LABEL: Record<FrameEdge, string> = {
 
 export interface FramingResult {
   ok: boolean;
-  reason?: 'CROPPED_EDGE' | 'LOW_ALIGN_SCORE';
+  reason?: 'CROPPED_EDGE' | 'LOW_ALIGN_SCORE' | 'CUTOUT_LEFTOVER';
   /** pt-BR: aparece na revisão (aviso, ou o motivo da tomada não ser escolhível). */
   message?: string;
   edges?: FrameEdge[];
+  /** Só em `CUTOUT_LEFTOVER` (modo "Compor a peça"): os motivos da conferência de recorte. */
+  cutoutReasons?: string[];
   bbox: FractionBoxLike | null;
   score: number;
 }
@@ -112,15 +114,17 @@ export interface FramingResult {
 /**
  * Reprova (`CROPPED_EDGE`) se a caixa do movimento encosta (≤ 2 %) numa borda da região que NÃO
  * coincide com a borda do quadro: o caso Q do bake-off. Alinhamento abaixo do limiar vira aviso
- * (`LOW_ALIGN_SCORE`) sem reprovar.
+ * (`LOW_ALIGN_SCORE`) sem reprovar. `openEdges` (modo "Compor a peça", D-20) lista bordas que também
+ * ficam livres, como a do corte do busto; o padrão `[]` é a conferência de sempre.
  */
 export function judgeFraming(args: {
   bbox: FractionBoxLike | null;
   edgesOnFrame: Record<FrameEdge, boolean>;
   score: number;
   lowScore: boolean;
+  openEdges?: FrameEdge[];
 }): FramingResult {
-  const { bbox } = args;
+  const { bbox, openEdges = [] } = args;
   const edges: FrameEdge[] = [];
   if (bbox) {
     const touches: Record<FrameEdge, boolean> = {
@@ -130,7 +134,7 @@ export function judgeFraming(args: {
       bottom: bbox.y + bbox.h >= 1 - FRAMING_EDGE_MARGIN,
     };
     (Object.keys(touches) as FrameEdge[]).forEach((edge) => {
-      if (touches[edge] && !args.edgesOnFrame[edge]) edges.push(edge);
+      if (touches[edge] && !args.edgesOnFrame[edge] && !openEdges.includes(edge)) edges.push(edge);
     });
   }
   if (edges.length > 0) {

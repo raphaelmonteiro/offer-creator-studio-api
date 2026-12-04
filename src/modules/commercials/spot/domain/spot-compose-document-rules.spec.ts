@@ -6,6 +6,15 @@ import {
 } from './spot-compose-descriptor.testutil';
 import { SpotComposeDescriptor } from './spot-compose-descriptor';
 import { assertComposeRules, SPOT_COMPOSE_DOCUMENT_RULES } from './spot-compose-document-rules';
+import {
+  characterCutOnFaceRule,
+  characterFaceInFrameRule,
+  characterMinSizeRule,
+} from './spot-character-rules';
+import { backgroundsLimitRule } from './spot-compose-rules-background';
+import { characterSizeRule, frameRule, logoSizeRule } from './spot-compose-rules-geometry';
+import { offerNameRule, offerPriceRule, originalPriceRule } from './spot-compose-rules-offers';
+import { speechPriceRule } from './spot-compose-rules-speech';
 import { composeConfigFixture, composeRuleContext } from './spot-compose-rules.testutil';
 import type { SpotComposeDocumentRuleContext } from './spot-compose-rule-context';
 
@@ -41,10 +50,27 @@ const character = (d: SpotComposeDescriptor) => composeBlock(d, 'character');
 const ids = (count: number): string[] =>
   Array.from({ length: count }, (_, i) => COMPOSE_IDS.image(i + 1));
 
+/** As regras da change 56, na ordem de execução. */
+const RULES_56 = [
+  backgroundsLimitRule,
+  logoSizeRule,
+  characterSizeRule,
+  frameRule,
+  offerPriceRule,
+  offerNameRule,
+  originalPriceRule,
+  speechPriceRule,
+];
+/** As da change 61, na ordem de `design.md`, depois das da 56. */
+const RULES_61 = [characterMinSizeRule, characterCutOnFaceRule, characterFaceInFrameRule];
+
 describe('SPOT_COMPOSE_DOCUMENT_RULES (422)', () => {
-  it('o descritor de teste passa em todas as regras, e a lista tem as oito da change 56, em ordem', () => {
+  it('o descritor de teste passa em todas as regras', () => {
     expect(refusal(() => undefined)).toBeNull();
-    expect(SPOT_COMPOSE_DOCUMENT_RULES).toHaveLength(8);
+  });
+
+  it('a lista tem as regras da 56 e da 61, cada uma uma vez, na ordem de design.md (as changes 58 a 60 não acrescentaram regra de documento)', () => {
+    expect(SPOT_COMPOSE_DOCUMENT_RULES).toEqual([...RULES_56, ...RULES_61]);
   });
 
   it('com mais de uma violação, a primeira da lista responde (o preço antes do nome)', () => {

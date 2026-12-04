@@ -1,3 +1,4 @@
+import type { SpotCharacterRuleContext } from './spot-character-rule-context';
 import type { SpotComposeDescriptor } from './spot-compose-descriptor';
 import type { SpotComposedConfig } from './spot-compose-config';
 
@@ -9,10 +10,12 @@ export interface SpotComposeClientContext {
 
 /**
  * O que os carregadores de `SPOT_COMPOSE_CONTEXT_LOADERS` juntam antes das regras. Cada chave tem um dono; a 56 traz
- * `client` (`null` sem `clientId` ou com o cliente apagado), e a 61 acrescenta `character` aqui.
+ * `client` (`null` sem `clientId` ou com o cliente apagado), e a 61 acrescentou `character`.
  */
 export interface SpotComposeRuleContext {
   client: SpotComposeClientContext | null;
+  /** `null`: sem bloco de personagem, ou kit ou ficha que não existe (ou em rascunho); ausente: carregador não rodou. */
+  character?: SpotCharacterRuleContext | null;
 }
 
 /** Regra do descritor: lança `SpotRuleError` (422) na primeira violação; pura (sem I/O). */

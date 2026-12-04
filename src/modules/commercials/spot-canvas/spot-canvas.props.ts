@@ -1,4 +1,4 @@
-import { PxRect } from './spot-canvas.geometry';
+import { PxRect, rectIntersectsFrame } from './spot-canvas.geometry';
 
 /** Estilo do texto desenhado por código (preço/nome novo do `update_offer`, design D3). */
 export interface SpotCanvasTextStyle {
@@ -57,8 +57,23 @@ export type SpotCanvasProps = {
     placement: PxRect;
     featherPx: number;
     feather: { left: boolean; top: boolean; right: boolean; bottom: boolean };
+    /**
+     * Clipe com canal alfa (o personagem do modo "Compor a peça", change 61, D-18): sem feather e sem o corte
+     * "cover", contido em `box` e ancorado na base e no centro. Ausente = `false`, o clipe de hoje.
+     */
+    alpha?: boolean;
+    /**
+     * Caixa do clipe com alfa; ausente = `region`. Com `alpha` pode passar das bordas do quadro, desde que alguma
+     * parte fique dentro (a de fora não aparece). Sem `alpha` não desenha nada e vale como as outras caixas.
+     */
+    box?: PxRect;
   };
   audioSrc: string;
+  /**
+   * Plano da frente (change 61, D-10): imagem estática com alfa, do tamanho do quadro, desenhada logo depois do clipe
+   * e antes das camadas de cobertura. Ausente ou `null` = sem plano da frente, os pixels de hoje.
+   */
+  foreground?: { src: string } | null;
   layers: SpotCanvasLayer[];
   highlights: SpotCanvasHighlight[];
   /** Fundo animado: só para arte do Chroma (1 preset); `none` em PNG enviado. */
@@ -103,11 +118,24 @@ function highlightIssues(h: SpotCanvasHighlight, props: SpotCanvasProps): string
   return issues;
 }
 
+/** A caixa do clipe com alfa pode sair do quadro; a de um clipe sem alfa é recusada fora, como as outras. */
+function clipBoxIssue(clip: NonNullable<SpotCanvasProps['clip']>, props: SpotCanvasProps) {
+  const { box } = clip;
+  if (!box) return null;
+  if (!clip.alpha) return rectIssue('caixa do clipe', box, props);
+  if (![box.x, box.y, box.w, box.h].every(Number.isFinite) || box.w <= 0 || box.h <= 0) {
+    return 'caixa do clipe inválida';
+  }
+  return rectIntersectsFrame(box, props) ? null : 'clipe fora do quadro';
+}
+
 function clipIssues(clip: NonNullable<SpotCanvasProps['clip']>, props: SpotCanvasProps): string[] {
   const issues: string[] = [];
   const region = rectIssue('região do clipe', clip.region, props);
   if (region) issues.push(region);
   if (!clip.src) issues.push('clipe sem URL');
+  const box = clipBoxIssue(clip, props);
+  if (box) issues.push(box);
   return issues;
 }
 
@@ -115,6 +143,10 @@ function highlightSrcIssues(props: SpotCanvasProps): string[] {
   return props.highlightSrc !== undefined && !props.highlightSrc
     ? ['fonte do destaque (highlightSrc) vazia']
     : [];
+}
+
+function foregroundIssues(props: SpotCanvasProps): string[] {
+  return props.foreground && !props.foreground.src ? ['plano da frente sem imagem'] : [];
 }
 
 /** Validação manual das props (sem `zod` novo, design 10.7): lista de problemas, vazia = válidas. */
@@ -128,6 +160,7 @@ export function spotCanvasPropsIssues(props: SpotCanvasProps): string[] {
   if (!props.audioSrc) issues.push('áudio sem URL');
   issues.push(...highlightSrcIssues(props));
   if (props.clip) issues.push(...clipIssues(props.clip, props));
+  issues.push(...foregroundIssues(props));
   for (const layer of props.layers) issues.push(...layerIssues(layer, props));
   for (const h of props.highlights) issues.push(...highlightIssues(h, props));
   return issues;
