@@ -31,9 +31,16 @@ export interface SpotCanvasHighlight {
    * pelo centro, com sombra (60, D-19); `color` e `thickness` não valem para ele.
    */
   style?: 'frame' | 'lift';
+  /**
+   * Ausente = `'over_clip'`, a ordem de hoje (arte, brilho, clipe, plano da frente, camadas de cobertura, destaques,
+   * vinheta). `'under_clip'` (change 62, D-24) desenha o destaque logo depois da arte e do brilho, antes do clipe: o
+   * card que fica atrás do personagem sobe sem esconder nenhuma parte dele.
+   */
+  layer?: 'over_clip' | 'under_clip';
 }
 
 const HIGHLIGHT_STYLES: ReadonlyArray<string> = ['frame', 'lift'];
+const HIGHLIGHT_LAYERS: ReadonlyArray<string> = ['over_clip', 'under_clip'];
 
 /** Props da composição `SpotCanvas` (JSON puro: vão por `inputProps`). */
 export type SpotCanvasProps = {
@@ -112,6 +119,9 @@ function highlightIssues(h: SpotCanvasHighlight, props: SpotCanvasProps): string
   if (h.toFrame <= h.fromFrame) issues.push(`destaque ${h.id} com intervalo vazio`);
   if (h.style !== undefined && !HIGHLIGHT_STYLES.includes(h.style)) {
     issues.push(`destaque ${h.id} com estilo desconhecido (${String(h.style)})`);
+  }
+  if (h.layer !== undefined && !HIGHLIGHT_LAYERS.includes(h.layer)) {
+    issues.push(`destaque ${h.id} com camada desconhecida (${String(h.layer)})`);
   }
   const box = rectIssue(`destaque ${h.id}`, h.box, props);
   if (box) issues.push(box);

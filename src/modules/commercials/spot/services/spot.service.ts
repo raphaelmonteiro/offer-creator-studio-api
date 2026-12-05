@@ -7,7 +7,7 @@ import { assertSpotFormatEnabled } from '../../domain/mc-pipeline.config';
 import { McCharacterKit } from '../../entities/mc-character-kit.entity';
 import { CreateSpotDto, ListSpotsQueryDto } from '../dto/create-spot.dto';
 import { assertOfferCount, buildSpotDocument } from '../domain/spot-document.builder';
-import { SPOT_DOCUMENT_SCHEMA_VERSION, SpotDocument } from '../domain/spot-document';
+import { SpotDocument } from '../domain/spot-document';
 import { spotErrorToHttp } from '../domain/spot-errors';
 import { assertTierAndMode } from '../domain/spot-planner';
 import { SPOT_STATUSES } from '../domain/spot-state-machine';
@@ -22,6 +22,7 @@ import {
 } from './spot-lookup';
 import { spotDocumentInput } from './spot-create-input';
 import { SpotCreateSourceService } from './spot-create-source.service';
+import { insertNewSpot } from './spot-new-spot-rows';
 import { SpotViewService } from './spot-view.service';
 
 const notFound = (code: string, message: string) => new NotFoundException({ code, message });
@@ -89,43 +90,10 @@ export class SpotService {
     mode: SpotMode;
     document: SpotDocument;
   }): Promise<{ spot: McSpot; version: McSpotVersion }> {
-    const { userId, dto, kit, bible } = args;
-    return this.dataSource.transaction(async (manager) => {
-      const savedSpot = await manager.save(
-        manager.create(McSpot, {
-          userId,
-          title: dto.title.trim(),
-          kitId: kit.id,
-          bibleVersion: bible.version,
-          bibleVersionId: bible.id,
-          tier: args.tier,
-          mode: args.mode,
-          status: 'draft',
-        }),
-      );
-      const savedVersion = await manager.save(
-        manager.create(McSpotVersion, {
-          spotId: savedSpot.id,
-          version: 1,
-          origin: 'create',
-          status: 'draft',
-          schemaVersion: SPOT_DOCUMENT_SCHEMA_VERSION,
-          document: args.document as unknown as Record<string, unknown>,
-        }),
-      );
-      savedSpot.currentVersionId = savedVersion.id;
-      await manager.save(savedSpot);
-      await this.commercials.appendEvent(manager, {
-        userId,
-        refKind: 'spot',
-        refId: savedSpot.id,
-        kind: 'transition',
-        fromStatus: null,
-        toStatus: 'draft',
-        detail: { version: 1, bibleVersion: bible.version },
-      });
-      return { spot: savedSpot, version: savedVersion };
-    });
+    const { dto, ...rows } = args;
+    return this.dataSource.transaction((manager) =>
+      insertNewSpot(manager, this.commercials, { ...rows, title: dto.title }),
+    );
   }
 
   private async approvedBible(kitId: string, version?: number): Promise<McCharacterBibleVersion> {

@@ -41,10 +41,21 @@ export class SpotSpeechOperationService {
 
   /** `false` = outra confirmação da mesma cotação venceu (o chamador devolve o replay). */
   async confirm(ctx: OperationContext): Promise<boolean> {
-    const document = await this.nextDocument(ctx);
+    return this.confirmDocument(ctx, await this.nextDocument(ctx));
+  }
+
+  /**
+   * Cria a versão N+1 com o `document` já montado. `afterClaim` roda na mesma transação, logo depois de a cotação ser
+   * consumida: o spot composto grava ali o uso único da arte recapturada (se lança, a transação inteira desfaz).
+   */
+  async confirmDocument(
+    ctx: OperationContext,
+    document: SpotDocument,
+    afterClaim?: (manager: EntityManager) => Promise<void>,
+  ): Promise<boolean> {
     const compiled = ctx.version.compiled as unknown as SpotCompiled;
     this.providers.resolve(roundCost({ document, audioMs: compiled.totalMs }).plan.engine.key);
-    return this.dataSource.transaction((manager) => this.apply(manager, ctx, document));
+    return this.dataSource.transaction((manager) => this.apply(manager, ctx, document, afterClaim));
   }
 
   private async nextDocument(ctx: OperationContext): Promise<SpotDocument> {
@@ -93,9 +104,11 @@ export class SpotSpeechOperationService {
     manager: EntityManager,
     ctx: OperationContext,
     document: SpotDocument,
+    afterClaim?: (manager: EntityManager) => Promise<void>,
   ): Promise<boolean> {
     const versionId = randomUUID();
     if (!(await claimQuote(manager, ctx.quote.id, versionId))) return false;
+    await afterClaim?.(manager);
     const next = await spawnNextVersion(manager, {
       spot: ctx.spot,
       base: ctx.version,

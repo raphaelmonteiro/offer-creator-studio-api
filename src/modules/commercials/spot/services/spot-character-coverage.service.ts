@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { assertCharacterUncovered } from '../domain/spot-character-coverage';
 import type { SpotComposeDescriptor } from '../domain/spot-compose-descriptor';
+import type { SpotDocument } from '../domain/spot-document';
 import { SpotComposeCharacterContextLoader } from './spot-compose-character-context.loader';
 
 /**
@@ -15,5 +16,14 @@ export class SpotCharacterCoverageService {
   async assertUncovered(userId: string, descriptor: SpotComposeDescriptor): Promise<void> {
     const { character } = await this.loader.load({ userId, document: descriptor });
     assertCharacterUncovered(descriptor, character);
+  }
+
+  /**
+   * A guarda do personagem do spot (C-6, change 62): no spot composto confere o descritor congelado em `art.composed`; nos
+   * outros modos não faz nada, porque a guarda deles é a da janela (`assertRegionFree`, que já roda nos mesmos pontos).
+   */
+  async assertSpotUncovered(userId: string, document: SpotDocument): Promise<void> {
+    if (document.art.kind !== 'composed') return;
+    await this.assertUncovered(userId, document.art.composed.descriptor);
   }
 }

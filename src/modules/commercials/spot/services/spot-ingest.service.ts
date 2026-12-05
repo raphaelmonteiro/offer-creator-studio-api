@@ -26,7 +26,9 @@ import { ClipContext } from './spot-clip-candidate.service';
 import { extractGrayFrames, extractInspectionFrames, thumbSize } from './spot-clip-frames';
 import { SpotInspectionService } from './spot-inspection.service';
 import { SpotModelFacingService } from './spot-model-facing.service';
+import { SpotCharacterCutoutService } from './spot-character-cutout.service';
 import { SpotComposedClipService } from './spot-composed-clip.service';
+import { SentReference, sentReferenceOf } from './spot-sent-reference';
 
 /** Número de quadros da caixa do movimento (design 10.6 passo 4). */
 const MOTION_FRAMES = 8;
@@ -41,12 +43,6 @@ export interface IngestedClip {
   measured: Record<string, unknown>;
   framing: FramingResult;
   inspection: CandidateInspection;
-}
-
-interface SentReference {
-  width: number;
-  height: number;
-  png: Buffer;
 }
 
 /** `mc_spot_candidates.measured`: a saída conformada, o arquivo original e o plano aplicado. */
@@ -89,6 +85,7 @@ export class SpotIngestService {
     private readonly modelFacing: SpotModelFacingService,
     private readonly inspection: SpotInspectionService,
     private readonly composedClip: SpotComposedClipService,
+    private readonly cutout: SpotCharacterCutoutService,
   ) {}
 
   async ingest(ctx: ClipContext, clip: Buffer): Promise<IngestedClip> {
@@ -178,12 +175,10 @@ export class SpotIngestService {
     try {
       const document = ctx.document;
       const art = await this.readAsset(document.art.assetId);
-      const built = await this.modelFacing.build({
-        art,
-        document,
-        aspectRatios: ctx.engine.aspectRatios,
-      });
-      return { width: built.width, height: built.height, png: built.image };
+      return await sentReferenceOf(
+        { modelFacing: this.modelFacing, cutout: this.cutout },
+        { art, document, aspectRatios: ctx.engine.aspectRatios },
+      );
     } catch (err) {
       this.logger.warn(
         `Entrada enviada ao motor indisponível para o alinhamento: ${(err as Error).message}`,

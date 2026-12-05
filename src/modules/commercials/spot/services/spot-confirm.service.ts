@@ -21,10 +21,12 @@ import { McSpotQuote } from '../entities/mc-spot-quote.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { claimQuote } from './spot-quote-claim';
 import { revisionConflict } from './spot-revision-conflict';
+import { SpotComposedOfferService } from './spot-composed-offer.service';
 import { OperationContext, SpotOperationsService } from './spot-operations.service';
 import { SpotSpeechOperationService } from './spot-speech-operation.service';
 import { SpotRoundOpener } from './spot-round-opener';
 import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
+import { SpotCharacterCoverageService } from './spot-character-coverage.service';
 import { SpotLedgerService } from './spot-ledger.service';
 import { currentVersionOf, findOwnedSpot } from './spot-lookup';
 import { SpotCommandResult } from './spot-prepare.service';
@@ -53,6 +55,8 @@ export class SpotConfirmService {
     private readonly providers: SpotClipProviderResolver,
     private readonly regions: SpotOperationsService,
     private readonly speech: SpotSpeechOperationService,
+    private readonly coverage: SpotCharacterCoverageService,
+    private readonly composedOffer: SpotComposedOfferService,
   ) {}
 
   async confirm(userId: string, spotId: string, dto: SpotConfirmDto): Promise<SpotCommandResult> {
@@ -116,6 +120,9 @@ export class SpotConfirmService {
   private newVersion(ctx: OperationContext): Promise<boolean> {
     assertBaseState(ctx.quote.operation as SpotOperation, ctx.version.status);
     if (ctx.quote.operation === 'set_region') return this.regions.setRegion(ctx);
+    if (ctx.quote.operation === 'update_offer' && ctx.document.art.kind === 'composed') {
+      return this.composedOffer.confirm(ctx);
+    }
     if (SPEECH_OPERATIONS.includes(ctx.quote.operation as SpotOperation)) {
       return this.speech.confirm(ctx);
     }
@@ -143,6 +150,7 @@ export class SpotConfirmService {
       beats: document.beats,
       mode: document.mode,
     });
+    await this.coverage.assertSpotUncovered(spot.userId, document);
     const round = roundCost({ document, audioMs: compiled.totalMs });
     this.providers.resolve(round.plan.engine.key);
     assertVersionCostCeiling({

@@ -70,7 +70,7 @@ const version = (over: Partial<McSpotVersion> = {}) =>
 
 describe('SpotViewService', () => {
   it('documento sai com URLs, voz do catálogo e SEM ids de asset, voiceId real nem hash', async () => {
-    const view = await service().documentView(doc);
+    const view = await service().documentView(doc, 'spot-1');
     expect(view.art.url).toBe('http://cdn/uploads/art.png');
     expect(view.character.masterViewUrl).toBe('http://cdn/uploads/mv.png');
     expect(view.character.voice).toEqual({ id: 'cat-1', name: 'Marina' });
@@ -112,7 +112,7 @@ describe('SpotViewService', () => {
         },
       ],
     };
-    const view = await service().documentView(generated);
+    const view = await service().documentView(generated, 'spot-1');
     expect(view.art.kind).toBe('generated');
     expect(view.art.piece).toEqual({
       layoutVersion: 1,

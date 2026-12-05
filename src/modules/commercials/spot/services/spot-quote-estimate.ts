@@ -11,6 +11,7 @@ import {
 } from '../domain/spot-document';
 import { normalizeTypedItem } from '../domain/spot-piece-descriptor';
 import { SpotRuleError } from '../domain/spot-errors';
+import { invalidParams } from '../domain/spot-invalid-params';
 import { SpotOperationParams } from '../domain/spot-operation-params';
 import {
   buildQuoteEstimate,
@@ -57,9 +58,6 @@ const notFoundOffer = () =>
     { code: 'SPOT_OFFER_NOT_FOUND', message: 'Esta oferta não faz parte do vídeo.' },
     HttpStatus.NOT_FOUND,
   );
-
-const invalidParams = (message: string) =>
-  new HttpException({ code: 'VALIDATION_ERROR', message }, HttpStatus.BAD_REQUEST);
 
 /**
  * `update_offer` de item digitado: nome/preço/unidade novos (os ausentes ficam como estão), com as
@@ -135,7 +133,7 @@ export function offerIdentityChanged(old: SpotBeat, next: SpotBeat): boolean {
   return old.productId !== next.productId;
 }
 
-function beatDurationMs(compiled: SpotCompiled, beatId: string): number | null {
+export function beatDurationMs(compiled: SpotCompiled, beatId: string): number | null {
   return compiled.beats.find((b) => b.beatId === beatId)?.durationMs ?? null;
 }
 

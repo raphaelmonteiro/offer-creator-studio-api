@@ -21,6 +21,9 @@ import { SpotStateService } from './spot-state.service';
 import { spawnNextVersion } from './spot-version-spawn';
 import { AnimationQueueService } from '../../../../shared/queue/animation-queue.service';
 
+/** O começo da chave única do job de montagem de cada operação que só remonta. */
+const ASSEMBLY_TOKEN = { set_region: 'region', update_offer: 'offer' } as const;
+
 export interface OperationContext {
   spot: McSpot;
   version: McSpotVersion;
@@ -60,7 +63,39 @@ export class SpotOperationsService {
       });
     }
     return this.dataSource.transaction((manager) =>
-      this.apply(manager, { ...ctx, chosen, region: params.region, framing }),
+      this.apply(manager, {
+        ...ctx,
+        chosen,
+        region: params.region,
+        framing,
+        next: { ...ctx.document, region: params.region },
+        origin: 'set_region',
+      }),
+    );
+  }
+
+  /**
+   * Só remonta com um documento novo, sem crédito (o card "só na tela" do spot composto, D-19): a versão N+1 nasce
+   * aprovada com o roteiro herdado e a tomada escolhida copiada como rodada 0, e a montagem usa a arte nova. `afterClaim`
+   * roda na mesma transação, logo depois de a cotação ser consumida (o uso único da arte recapturada).
+   */
+  async reassemble(
+    ctx: OperationContext,
+    next: SpotDocument,
+    afterClaim?: (manager: EntityManager) => Promise<void>,
+  ): Promise<boolean> {
+    const chosen = await this.chosenCandidate(ctx.version);
+    const framing = chosen.framing ?? {};
+    return this.dataSource.transaction((manager) =>
+      this.apply(manager, {
+        ...ctx,
+        chosen,
+        region: ctx.document.region,
+        framing,
+        next,
+        origin: 'update_offer',
+        afterClaim,
+      }),
     );
   }
 
@@ -79,17 +114,21 @@ export class SpotOperationsService {
     ctx: OperationContext & {
       chosen: McSpotCandidate;
       region: SpotDocument['region'];
-      framing: FramingResult;
+      framing: object;
+      /** O documento da versão N+1. */
+      next: SpotDocument;
+      origin: 'set_region' | 'update_offer';
+      afterClaim?: (manager: EntityManager) => Promise<void>;
     },
   ): Promise<boolean> {
     const versionId = randomUUID();
     if (!(await claimQuote(manager, ctx.quote.id, versionId))) return false;
-    const document = { ...ctx.document, region: ctx.region };
+    await ctx.afterClaim?.(manager);
     const next = await spawnNextVersion(manager, {
       spot: ctx.spot,
       base: ctx.version,
-      origin: 'set_region',
-      document,
+      origin: ctx.origin,
+      document: ctx.next,
       status: 'approved',
       expectedRevision: ctx.dto.expectedRevision,
       credits: 0,
@@ -100,7 +139,12 @@ export class SpotOperationsService {
     await manager.update(McSpotVersion, { id: next.id }, { chosenCandidateId: copy.id });
     const move = { spotId: ctx.spot.id, versionId: next.id };
     await this.state.move(manager, { ...move, from: 'approved', to: 'assembling' });
-    await enqueueAssembly(this.queue, manager, move, `region:${ctx.spot.revision}`);
+    await enqueueAssembly(
+      this.queue,
+      manager,
+      move,
+      `${ASSEMBLY_TOKEN[ctx.origin]}:${ctx.spot.revision}`,
+    );
     return true;
   }
 }
@@ -125,7 +169,7 @@ function inheritedCandidate(
   ctx: OperationContext & {
     chosen: McSpotCandidate;
     region: SpotDocument['region'];
-    framing: FramingResult;
+    framing: object;
   },
   next: McSpotVersion,
 ): Partial<McSpotCandidate> {

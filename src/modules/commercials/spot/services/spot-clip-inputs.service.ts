@@ -5,7 +5,9 @@ import { DataSource } from 'typeorm';
 import { AnimationAsset } from '../../../../shared/media-assets/animation-asset.entity';
 import { TerminalProviderError } from '../../../../shared/providers/provider-errors';
 import { McStorageService } from '../../services/mc-storage.service';
+import type { McCutoutKeyColor } from '../../domain/mc-cutout-key';
 import { SpotClipFile } from '../domain/spot-clip-provider';
+import { composedCharacterOf } from '../domain/spot-composed-character-of';
 import { SpotCompiled } from '../domain/spot-compiled';
 import { SpotDocument } from '../domain/spot-document';
 import { medianBorderColor } from '../domain/spot-model-facing';
@@ -24,6 +26,11 @@ export interface RoundMeta {
   side: 'left' | 'right';
   /** `false` = visão indisponível: a tomada segue ao gate humano com a nota de "não conferido". */
   checkedByVision: boolean;
+  /**
+   * Só no spot composto (change 62, contrato da 61): a cor de fundo da imagem que o motor recebeu
+   * (`ModelFacingResult.keyColor`), que o ingest remove do clipe. Ausente nos modos atuais.
+   */
+  keyColor?: McCutoutKeyColor;
 }
 
 /** O que a rodada envia ao motor, montado UMA vez (mesmos arquivos para as duas tomadas). */
@@ -61,6 +68,7 @@ export class SpotClipInputsService {
     const { document, compiled } = args;
     const art = await this.readAsset(document.art.assetId, 'da arte');
     const audio = await this.readAsset(compiled.audioAssetId, 'do áudio');
+    const composedCharacter = composedCharacterOf(document);
     const built = await this.modelFacing.build({
       art,
       document,
@@ -69,6 +77,7 @@ export class SpotClipInputsService {
         document.contextSource === 'composite'
           ? await this.cutout.build(document.character.masterViewAssetId)
           : undefined,
+      ...(composedCharacter ? { composedCharacter } : {}),
     });
     const checkedByVision =
       document.mode === 'full_frame'
@@ -85,6 +94,7 @@ export class SpotClipInputsService {
       background: describeBackground(await this.borderColor(built.image)),
       side: sideOppositeRegion(document.region),
       checkedByVision,
+      ...(built.keyColor ? { keyColor: built.keyColor } : {}),
     };
   }
 

@@ -1,4 +1,6 @@
 import { computeCompileHash } from '../domain/spot-compiled';
+import { composedSpotDocument } from '../domain/spot-composed-document.testutil';
+import { SpotRuleError } from '../domain/spot-errors';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { SpotPrepareService } from './spot-prepare.service';
@@ -66,6 +68,7 @@ function setup(version: Record<string, unknown>, runs = 1) {
   const queue = { publish: jest.fn().mockResolvedValue('job') };
   const views = { load: jest.fn().mockResolvedValue({ id: 's1' }) };
   const executions = { countSpeechRuns: jest.fn().mockResolvedValue(runs) };
+  const coverage = { assertSpotUncovered: jest.fn().mockResolvedValue(undefined) };
   const service = new SpotPrepareService(
     dataSource as never,
     state as never,
@@ -73,8 +76,9 @@ function setup(version: Record<string, unknown>, runs = 1) {
     views as never,
     executions as never,
     { assertRenderAvailable: jest.fn().mockResolvedValue(undefined) } as never,
+    coverage as never,
   );
-  return { service, state, queue };
+  return { service, state, queue, coverage };
 }
 
 beforeAll(() => {
@@ -171,5 +175,75 @@ describe('SpotPrepareService', () => {
     await expect(service.regenerateSpeech('u1', 's1', 'nada', 3)).rejects.toMatchObject({
       response: expect.objectContaining({ code: 'SPOT_BEAT_NOT_FOUND' }),
     });
+  });
+});
+
+describe('SpotPrepareService: guarda do personagem no spot composto (C-6)', () => {
+  /** O spot composto com a janela do personagem em cima de um card: a guarda da janela recusaria, a da silhueta decide. */
+  const composedOverCard = () => {
+    const document = composedSpotDocument();
+    document.region = { x: 0.06, y: 0.12, w: 0.3, h: 0.1 };
+    return document;
+  };
+  const refusal = () =>
+    new SpotRuleError('SPOT_REGION_INVALID', 'O personagem cobre o preço.', {
+      reason: 'CHARACTER_COVERS',
+      blocks: [],
+    });
+
+  it('a janela sobre um card e a silhueta livre: prepare passa e enfileira o roteiro', async () => {
+    const document = composedOverCard();
+    const { service, queue, coverage } = setup({ status: 'draft', document });
+
+    const result = await service.prepare('u1', 's1', 3);
+
+    expect(result.replayed).toBe(false);
+    expect(coverage.assertSpotUncovered).toHaveBeenCalledWith('u1', document);
+    expect(queue.publish).toHaveBeenCalledTimes(1);
+  });
+
+  it('a silhueta sobre o preço: 422 SPOT_REGION_INVALID com CHARACTER_COVERS, nada enfileirado', async () => {
+    const { service, queue, state, coverage } = setup({
+      status: 'draft',
+      document: composedOverCard(),
+    });
+    coverage.assertSpotUncovered.mockRejectedValue(refusal());
+
+    await expect(service.prepare('u1', 's1', 3)).rejects.toMatchObject({
+      status: 422,
+      response: expect.objectContaining({
+        code: 'SPOT_REGION_INVALID',
+        details: expect.objectContaining({ reason: 'CHARACTER_COVERS' }),
+      }),
+    });
+
+    expect(state.move).not.toHaveBeenCalled();
+    expect(queue.publish).not.toHaveBeenCalled();
+  });
+
+  it('arte enviada com a janela sobre a cobertura: segue 422 SPOT_REGION_INVALID pela guarda da janela', async () => {
+    const covered = doc({
+      region: { x: 0.4, y: 0.4, w: 0.3, h: 0.3 },
+      coverage: {
+        status: 'confirmed',
+        source: 'operator',
+        regions: [
+          {
+            id: 'r1',
+            kind: 'price',
+            box: { x: 0.5, y: 0.5, w: 0.2, h: 0.1 },
+            offerBeatId: 'o1',
+            layer: { source: 'art_pixels' },
+          },
+        ],
+      },
+    });
+    const { service, queue } = setup({ status: 'draft', document: covered });
+
+    await expect(service.prepare('u1', 's1', 3)).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'SPOT_REGION_INVALID' }),
+    });
+
+    expect(queue.publish).not.toHaveBeenCalled();
   });
 });

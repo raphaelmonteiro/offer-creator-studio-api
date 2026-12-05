@@ -2,6 +2,8 @@ import { mcFailurePresentation } from '../../domain/mc-failure-messages';
 import { McSpotExecution } from '../entities/mc-spot-execution.entity';
 import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
+import { composedClipOf } from '../domain/spot-composed-clip-of';
+import type { SpotDocument } from '../domain/spot-document';
 import { buildPresetPrompt } from '../domain/spot-presets';
 import type { ClipContext } from './spot-clip-candidate.service';
 import { RoundInputs, RoundMeta } from './spot-clip-inputs.service';
@@ -13,13 +15,27 @@ export interface SubmitRound {
 }
 
 export function roundMetaOf(inputs: RoundInputs): RoundMeta {
-  const { aspectRatio, background, side, checkedByVision } = inputs;
-  return { aspectRatio, background, side, checkedByVision };
+  const { aspectRatio, background, side, checkedByVision, keyColor } = inputs;
+  return { aspectRatio, background, side, checkedByVision, ...(keyColor ? { keyColor } : {}) };
 }
 
 export function savedInputsOf(execution: McSpotExecution): RoundMeta | null {
   const saved = (execution.meta as { roundInputs?: RoundMeta } | null)?.roundInputs;
   return saved?.background && saved.side ? saved : null;
+}
+
+/**
+ * Põe `composed` (cor-chave e enquadramento) em cada contexto da rodada depois que a entrada do motor existe: os contextos
+ * nascem antes dela, e o ingest roda na mesma execução do submit (change 62, task 1.9). Nos modos atuais não muda nada.
+ */
+export function withComposed(
+  contexts: ClipContext[],
+  document: SpotDocument,
+  inputs: Pick<RoundMeta, 'keyColor'>,
+): void {
+  const composed = composedClipOf(document, inputs);
+  if (!composed) return;
+  for (const ctx of contexts) ctx.composed = composed;
 }
 
 export function uploadsOf(execution: McSpotExecution) {

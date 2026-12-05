@@ -140,6 +140,7 @@ describeIf('SpotIngestService, matte do clipe no modo novo (MC_TEST_FFMPEG=1)', 
       modelFacing as never,
       inspection as never,
       composedClip,
+      {} as never,
     );
   }
 

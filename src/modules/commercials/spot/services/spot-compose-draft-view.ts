@@ -40,11 +40,12 @@ export function composeAssessmentView(
   >,
   config: SpotComposedConfig,
 ): SpotComposeAssessmentView {
+  const speech = composeSpeechOf(input.document, config);
   return {
     issues: input.issues,
     canCreate: input.canCreate,
-    speech: composeSpeechOf(input.document, config),
-    video: composeVideoOf({ tier: input.tier, config }),
+    speech,
+    video: composeVideoOf({ tier: input.tier, config, document: input.document, speech }),
   };
 }
 
