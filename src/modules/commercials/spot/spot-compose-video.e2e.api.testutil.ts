@@ -33,5 +33,6 @@ export function spotVideoApi(
       .attach('art', art, 'art.png');
   const operation = (spotId: string, step: 'quote' | 'confirm', body: object) =>
     auth(h.http().post(`${SPOTS_BASE}/${spotId}/operations/${step}`)).send(body);
-  return { createVideo, uploadArt, operation };
+  const getSpot = (spotId: string) => auth(h.http().get(`${SPOTS_BASE}/${spotId}`));
+  return { createVideo, uploadArt, operation, getSpot };
 }

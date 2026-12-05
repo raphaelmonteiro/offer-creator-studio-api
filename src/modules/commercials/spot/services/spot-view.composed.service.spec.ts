@@ -1,7 +1,12 @@
 import { DataSource } from 'typeorm';
 import { AnimationAsset } from '../../../../shared/media-assets/animation-asset.entity';
 import { VoiceCatalogEntry } from '../../../../shared/voice/voice-catalog.entity';
-import { composeBlock, composeDescriptorFixture } from '../domain/spot-compose-descriptor.testutil';
+import { GalleryImage } from '../../../gallery/entities/gallery-image.entity';
+import {
+  composeBlock,
+  composeDescriptorFixture,
+  COMPOSE_IDS,
+} from '../domain/spot-compose-descriptor.testutil';
 import type { SpotComposeDescriptor } from '../domain/spot-compose-descriptor';
 import { COMPOSED_ASSETS, composedSpotDocument } from '../domain/spot-composed-document.testutil';
 import { McSpot } from '../entities/mc-spot.entity';
@@ -9,6 +14,7 @@ import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { McSpotComposeBackground } from '../entities/mc-spot-compose-background.entity';
 import { McSpotComposeDraft } from '../entities/mc-spot-compose-draft.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { composeFixtureGalleryUrls, galleryRepository } from './spot-compose-draft.testutil';
 import { spotDocFixture } from './spot-ops.fixture';
 import { SpotViewService } from './spot-view.service';
 import { matchesWhere } from './typeorm-where.testutil';
@@ -35,6 +41,8 @@ const PIECE = {
 interface World {
   drafts?: Row[];
   generations?: Row[];
+  /** Os ids de foto que existem na galeria (por padrão, as seis do descritor de teste). */
+  images?: string[];
 }
 
 /** O `DataSource` simulado com o spot do usuário, os assets da arte e, por opção, os rascunhos e as gerações de fundo. */
@@ -44,6 +52,8 @@ function setup(world: World = {}) {
     async (where: Row) => generations.find((row) => matchesWhere(row, where)) ?? null,
   );
   const drafts = world.drafts ?? [{ id: DRAFT, userId: OWNER }];
+  const images = new Set(world.images ?? Object.keys(composeFixtureGalleryUrls()));
+  let galleryQueries = 0;
   const repos = new Map<unknown, unknown>([
     [McSpot, { findOneByOrFail: async () => ({ id: SPOT, userId: OWNER }) }],
     [
@@ -51,6 +61,7 @@ function setup(world: World = {}) {
       { findOneBy: async (where: Row) => drafts.find((row) => matchesWhere(row, where)) ?? null },
     ],
     [McSpotComposeBackground, { findOneBy: backgroundFind }],
+    [GalleryImage, galleryRepository(images, () => galleryQueries++)],
     [McSpotCandidate, { findBy: async () => [] }],
     [VoiceCatalogEntry, { findOneBy: async () => null }],
     [
@@ -66,7 +77,11 @@ function setup(world: World = {}) {
   const dataSource = {
     getRepository: (entity: unknown) => repos.get(entity),
   } as unknown as DataSource;
-  return { view: new SpotViewService(dataSource), backgroundFind };
+  return {
+    view: new SpotViewService(dataSource),
+    backgroundFind,
+    galleryQueries: () => galleryQueries,
+  };
 }
 
 const withAiBackground = (): SpotComposeDescriptor => {
@@ -95,6 +110,7 @@ describe('SpotViewService: vista do spot composto (62, 1.18)', () => {
       draftId: DRAFT,
       draftAvailable: true,
       descriptor,
+      galleryImageUrls: composeFixtureGalleryUrls(),
       flatUrl: BACK_URL,
       backgroundUrl: null,
       estimate: { usd: 2.44, durationS: 24 },
@@ -154,6 +170,7 @@ describe('SpotViewService: vista do spot composto (62, 1.18)', () => {
       draftId: DRAFT,
       draftAvailable: false,
       descriptor,
+      galleryImageUrls: composeFixtureGalleryUrls(),
       flatUrl: BACK_URL,
       backgroundUrl: null,
       estimate: { usd: 2.44, durationS: 24 },
@@ -205,6 +222,57 @@ describe('SpotViewService: vista do spot composto (62, 1.18)', () => {
     expect(view.document.art.composed.draftAvailable).toBe(true);
   });
 
+  describe('galleryImageUrls (62, 1.20, D-31)', () => {
+    it('Grade com seis fotos: uma chave por foto com o url da galeria, em uma consulta, e o descritor sem endereço', async () => {
+      const descriptor = composeDescriptorFixture();
+      const world = setup();
+
+      const { art } = await world.view.documentView(composedSpotDocument(descriptor), SPOT);
+
+      expect(art.composed.galleryImageUrls).toStrictEqual(composeFixtureGalleryUrls());
+      expect(art.composed.descriptor).toEqual(descriptor);
+      expect(JSON.stringify(art.composed.descriptor)).not.toContain('http://cdn');
+      expect(world.galleryQueries()).toBe(1);
+    });
+
+    it('foto que saiu da galeria: a vista responde, sem a chave dela (nem null nem texto vazio) e com as dos outros', async () => {
+      const gone = COMPOSE_IDS.image(3);
+      const world = setup({
+        images: Object.keys(composeFixtureGalleryUrls()).filter((id) => id !== gone),
+      });
+
+      const { art } = await world.view.documentView(composedSpotDocument(), SPOT);
+
+      const { [gone]: removed, ...others } = composeFixtureGalleryUrls();
+      expect(removed).toBeDefined();
+      expect(art.composed.galleryImageUrls).toStrictEqual(others);
+    });
+
+    it('dois cards com a mesma foto: uma chave; bloco de ofertas escondido: as fotos dele entram', async () => {
+      const descriptor = composeDescriptorFixture();
+      const offers = composeBlock(descriptor, 'offers');
+      offers.cards[1].galleryImageId = offers.cards[0].galleryImageId;
+      offers.visible = false;
+
+      const { art } = await setup().view.documentView(composedSpotDocument(descriptor), SPOT);
+
+      expect(Object.keys(art.composed.galleryImageUrls)).toEqual(
+        [1, 3, 4, 5, 6].map((n) => COMPOSE_IDS.image(n)),
+      );
+    });
+
+    it('peça sem card: {} e nenhuma consulta da galeria', async () => {
+      const descriptor = composeDescriptorFixture();
+      composeBlock(descriptor, 'offers').cards = [];
+      const world = setup();
+
+      const { art } = await world.view.documentView(composedSpotDocument(descriptor), SPOT);
+
+      expect(art.composed.galleryImageUrls).toStrictEqual({});
+      expect(world.galleryQueries()).toBe(0);
+    });
+  });
+
   it.each([
     ['Enviar arquivo', {}, ['aspectRatio', 'heightPx', 'kind', 'sourceArt', 'url', 'widthPx']],
     [
@@ -221,8 +289,11 @@ describe('SpotViewService: vista do spot composto (62, 1.18)', () => {
     const raw = spotDocFixture();
     raw.art = { ...raw.art, ...art };
 
-    const view = await setup().view.documentView(raw, SPOT);
+    const world = setup();
+
+    const view = await world.view.documentView(raw, SPOT);
 
     expect(Object.keys(view.art).sort()).toEqual(keys);
+    expect(world.galleryQueries()).toBe(0);
   });
 });

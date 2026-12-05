@@ -88,6 +88,18 @@ function draftRepository(rows: McSpotComposeDraft[]) {
   };
 }
 
+/** O repositório da galeria em memória: `findBy({ id: In(ids) })` devolve as fotos que existem, com o `fakeGalleryUrl`; `onQuery` conta cada consulta. */
+export function galleryRepository(images: Set<string>, onQuery: () => void) {
+  return {
+    findBy: async (where: { id: { value: string[] } }) => {
+      onQuery();
+      return where.id.value
+        .filter((id) => images.has(id))
+        .map((id) => ({ id, url: fakeGalleryUrl(id) }));
+    },
+  };
+}
+
 export interface ComposeWorld {
   /** As linhas de `mc_spot_compose_drafts`. */
   drafts: McSpotComposeDraft[];
@@ -148,17 +160,7 @@ function lookupRepositories(data: ComposeWorldData): Map<unknown, unknown> {
   const { drafts, images, clients, kits, bibles, queries } = data;
   return new Map<unknown, unknown>([
     [McSpotComposeDraft, draftRepository(drafts)],
-    [
-      GalleryImage,
-      {
-        findBy: async (where: { id: { value: string[] } }) => {
-          queries.gallery++;
-          return where.id.value
-            .filter((id) => images.has(id))
-            .map((id) => ({ id, url: fakeGalleryUrl(id) }));
-        },
-      },
-    ],
+    [GalleryImage, galleryRepository(images, () => queries.gallery++)],
     [
       Client,
       {
