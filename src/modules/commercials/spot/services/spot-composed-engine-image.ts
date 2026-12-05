@@ -3,8 +3,7 @@ import { characterCutoutFailed } from '../domain/spot-character-cutout-failed';
 import { engineFigureOf } from '../domain/spot-character-cut';
 import { composedEnginePlacement } from '../domain/spot-composed-engine-placement';
 import { hexToRgb, McCutoutKeyColor } from '../../domain/mc-cutout-key';
-import { ratioOfLabel } from '../domain/spot-model-facing';
-import { nearestAspectRatio } from '../domain/spot-planner';
+import { composedEngineRatio } from '../domain/spot-composed-engine-ratio';
 import { decideKey, readRaw } from '../../services/mc-body-tile-image';
 import type { SpotComposedCharacter } from '../domain/spot-composed-character';
 
@@ -34,14 +33,8 @@ export async function composedEngineImage(args: {
   const figure = engineFigureOf(whole, character.framing, character.cutRatio);
   const key = (await decideKey({ ...figure, data: Buffer.from(figure.data) })).chosen;
   if (!key) throw characterCutoutFailed('CUTOUT_KEY_UNSAFE');
-  const label =
-    aspectRatios && aspectRatios.length > 0
-      ? nearestAspectRatio(character.targetAspect, aspectRatios)
-      : null;
-  const { canvas, box } = composedEnginePlacement(
-    figure,
-    label ? ratioOfLabel(label) : character.targetAspect,
-  );
+  const { label, ratio } = composedEngineRatio(character, aspectRatios);
+  const { canvas, box } = composedEnginePlacement(figure, ratio);
   const [r, g, b] = hexToRgb(key);
   const body = await sharp(Buffer.from(figure.data), {
     raw: { width: figure.width, height: figure.height, channels: 4 },
