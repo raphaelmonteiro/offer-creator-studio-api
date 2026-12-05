@@ -29,6 +29,7 @@ describe('galleryImageUrls no estado do rascunho (D-28 da 60)', () => {
     const dto = createDto();
 
     const first = await world.service.create(USER, dto, world.config);
+    const firstQueries = world.queries.gallery;
     world.queries.gallery = 0;
     const again = await world.service.create(USER, dto, world.config);
 
@@ -36,7 +37,7 @@ describe('galleryImageUrls no estado do rascunho (D-28 da 60)', () => {
     expect(first.state.galleryImageUrls).toStrictEqual(ALL_URLS);
     expect(again.state.galleryImageUrls).toStrictEqual(ALL_URLS);
     expect(first.state.draft.document).toStrictEqual(composeDescriptorFixture());
-    expect(world.queries.gallery).toBe(1);
+    expect([firstQueries, world.queries.gallery]).toEqual([1, 1]);
   });
 
   it('ler: as seis fotos, em uma consulta da galeria', async () => {
