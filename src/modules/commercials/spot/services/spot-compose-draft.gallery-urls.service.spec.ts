@@ -7,11 +7,14 @@ import {
 import type { CreateSpotComposeDraftDto } from '../dto/spot-compose-draft.dto';
 import { asDescriptorDto } from '../dto/spot-compose-dto.testutil';
 import { saveBody, worldWithDraft } from './spot-compose-draft-save.testutil';
-import { composeWorld, fakeGalleryUrl, httpFailure, USER } from './spot-compose-draft.testutil';
+import {
+  composeFixtureGalleryUrls,
+  composeWorld,
+  httpFailure,
+  USER,
+} from './spot-compose-draft.testutil';
 
-const ALL_URLS = Object.fromEntries(
-  [1, 2, 3, 4, 5, 6].map((n) => [COMPOSE_IDS.image(n), fakeGalleryUrl(COMPOSE_IDS.image(n))]),
-);
+const ALL_URLS = composeFixtureGalleryUrls();
 
 const createDto = (over: Record<string, unknown> = {}) =>
   ({

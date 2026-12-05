@@ -30,6 +30,13 @@ export const USER = '00000000-0000-4000-8000-0000000000a1';
 
 /** O `url` que a galeria simulada devolve para a foto `id` (o que `galleryImageUrls` da resposta deve trazer). */
 export const fakeGalleryUrl = (id: string): string => `http://cdn/${id}.jpg`;
+
+/** O `url` de cada uma das seis fotos do descritor de teste, por `galleryImageId` (o `galleryImageUrls` esperado do rascunho de teste). */
+export function composeFixtureGalleryUrls(): Record<string, string> {
+  return Object.fromEntries(
+    [1, 2, 3, 4, 5, 6].map((n) => [COMPOSE_IDS.image(n), fakeGalleryUrl(COMPOSE_IDS.image(n))]),
+  );
+}
 export const OTHER_USER = '00000000-0000-4000-8000-0000000000a2';
 
 /** Um `where` simples do TypeORM aplicado a um objeto: igualdade por campo e `IsNull()`. */

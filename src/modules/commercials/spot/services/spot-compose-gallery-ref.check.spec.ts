@@ -3,13 +3,10 @@ import {
   composeDescriptorFixture,
   COMPOSE_IDS,
 } from '../domain/spot-compose-descriptor.testutil';
-import { fakeGalleryUrl } from './spot-compose-draft.testutil';
+import { composeFixtureGalleryUrls } from './spot-compose-draft.testutil';
 import { SpotComposeGalleryRefCheck } from './spot-compose-gallery-ref.check';
 
-const allUrls = () =>
-  new Map(
-    [1, 2, 3, 4, 5, 6].map((n) => [COMPOSE_IDS.image(n), fakeGalleryUrl(COMPOSE_IDS.image(n))]),
-  );
+const allUrls = () => new Map(Object.entries(composeFixtureGalleryUrls()));
 
 const check = (galleryUrls: Map<string, string>) =>
   new SpotComposeGalleryRefCheck().check({

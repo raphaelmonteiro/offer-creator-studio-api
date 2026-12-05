@@ -1,22 +1,20 @@
 import type { Response } from 'express';
 import { randomUUID } from 'crypto';
 import { overrideEnv } from '../../../shared/testing/e2e-app';
-import { composeDescriptorFixture, COMPOSE_IDS } from './domain/spot-compose-descriptor.testutil';
+import { composeDescriptorFixture } from './domain/spot-compose-descriptor.testutil';
 import type { CreateSpotComposeDraftDto } from './dto/spot-compose-draft.dto';
 import { asDescriptorDto } from './dto/spot-compose-dto.testutil';
 import { saveBody, validateBody } from './services/spot-compose-draft-save.testutil';
 import {
+  composeFixtureGalleryUrls,
   composeWorld,
-  fakeGalleryUrl,
   httpFailure,
   USER,
 } from './services/spot-compose-draft.testutil';
 import { SpotComposeController } from './spot-compose.controller';
 
 const user = { id: USER };
-const ALL_URLS = Object.fromEntries(
-  [1, 2, 3, 4, 5, 6].map((n) => [COMPOSE_IDS.image(n), fakeGalleryUrl(COMPOSE_IDS.image(n))]),
-);
+const ALL_URLS = composeFixtureGalleryUrls();
 
 function setup() {
   const world = composeWorld();

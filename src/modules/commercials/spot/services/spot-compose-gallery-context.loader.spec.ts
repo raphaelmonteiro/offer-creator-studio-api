@@ -5,7 +5,12 @@ import {
   composeId,
 } from '../domain/spot-compose-descriptor.testutil';
 import type { SpotComposeOffersBlock } from '../domain/spot-compose-descriptor';
-import { composeWorld, fakeGalleryUrl, USER } from './spot-compose-draft.testutil';
+import {
+  composeFixtureGalleryUrls,
+  composeWorld,
+  fakeGalleryUrl,
+  USER,
+} from './spot-compose-draft.testutil';
 import { SpotComposeGalleryContextLoader } from './spot-compose-gallery-context.loader';
 
 function loaderWorld() {
@@ -34,7 +39,7 @@ describe('SpotComposeGalleryContextLoader (D-28 da 60): as fotos dos cards da re
 
     const urls = await load();
 
-    expect([...urls.keys()]).toEqual([1, 2, 3, 4, 5, 6].map((n) => COMPOSE_IDS.image(n)));
+    expect([...urls.keys()]).toEqual(Object.keys(composeFixtureGalleryUrls()));
     expect(urls.get(COMPOSE_IDS.image(3))).toBe(fakeGalleryUrl(COMPOSE_IDS.image(3)));
     expect(world.queries.gallery).toBe(1);
   });
