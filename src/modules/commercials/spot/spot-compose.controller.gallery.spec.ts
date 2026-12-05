@@ -1,5 +1,6 @@
 import type { Response } from 'express';
 import { randomUUID } from 'crypto';
+import { overrideEnv } from '../../../shared/testing/e2e-app';
 import { composeDescriptorFixture, COMPOSE_IDS } from './domain/spot-compose-descriptor.testutil';
 import type { CreateSpotComposeDraftDto } from './dto/spot-compose-draft.dto';
 import { asDescriptorDto } from './dto/spot-compose-dto.testutil';
@@ -13,7 +14,6 @@ import {
 import { SpotComposeController } from './spot-compose.controller';
 
 const user = { id: USER };
-const ENV = ['MC_FORMATS', 'MC_SPOT_COMPOSED_ENABLED'] as const;
 const ALL_URLS = Object.fromEntries(
   [1, 2, 3, 4, 5, 6].map((n) => [COMPOSE_IDS.image(n), fakeGalleryUrl(COMPOSE_IDS.image(n))]),
 );
@@ -32,18 +32,11 @@ function setup() {
 }
 
 describe('SpotComposeController: galleryImageUrls ao lado de document (D-28 da 60)', () => {
-  const saved: Record<string, string | undefined> = {};
+  let restoreEnv: () => void;
   beforeEach(() => {
-    for (const name of ENV) saved[name] = process.env[name];
-    process.env.MC_FORMATS = 'spot';
-    process.env.MC_SPOT_COMPOSED_ENABLED = 'true';
+    restoreEnv = overrideEnv({ MC_FORMATS: 'spot', MC_SPOT_COMPOSED_ENABLED: 'true' });
   });
-  afterEach(() => {
-    for (const name of ENV) {
-      if (saved[name] === undefined) delete process.env[name];
-      else process.env[name] = saved[name];
-    }
-  });
+  afterEach(() => restoreEnv());
 
   it('POST (201 e 200), GET e PUT (replayed falso e verdadeiro) trazem o campo, e document segue sem endereço', async () => {
     const { controller, create } = setup();
