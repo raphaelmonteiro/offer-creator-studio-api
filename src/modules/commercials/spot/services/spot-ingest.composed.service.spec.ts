@@ -12,10 +12,11 @@ import {
 import { McCutoutQualityService } from '../../services/mc-cutout-quality.service';
 import type { SpotDocument } from '../domain/spot-document';
 import type { SpotClipComposed } from '../domain/spot-clip-composed';
-import { ClipContext } from './spot-clip-candidate.service';
 import { SpotComposedClipService } from './spot-composed-clip.service';
-import { SpotIngestService } from './spot-ingest.service';
-import { compiledFixture, spotDocFixture } from './spot-ops.fixture';
+import { ingestContext } from './spot-ingest-context.testutil';
+import { ingestServiceWith } from './spot-ingest-service.testutil';
+import { sineAudio } from './spot-sine-audio.testutil';
+import { webmFirstFrame } from './spot-webm-first-frame.testutil';
 
 /**
  * Matte do clipe só no modo novo, com ffmpeg REAL e dois clipes de fixture gerados na hora, sem provedor (change 61,
@@ -91,18 +92,7 @@ describeIf('SpotIngestService, matte do clipe no modo novo (MC_TEST_FFMPEG=1)', 
 
   beforeAll(async () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), 'spot-ingest-composed-'));
-    const mp3 = path.join(dir, 'a.mp3');
-    await ffmpeg([
-      '-y',
-      '-loglevel',
-      'error',
-      '-f',
-      'lavfi',
-      '-i',
-      'sine=frequency=440:duration=2',
-      mp3,
-    ]);
-    audio = await fs.readFile(mp3);
+    audio = await sineAudio(dir);
     sent = await sharp({ create: { width: 720, height: 1440, channels: 3, background: '#00B140' } })
       .png()
       .toBuffer();
@@ -119,67 +109,16 @@ describeIf('SpotIngestService, matte do clipe no modo novo (MC_TEST_FFMPEG=1)', 
     verify.mockClear();
   });
 
-  function service(modelImage: Buffer = sent) {
-    const dataSource = {
-      getRepository: () => ({
-        findOneBy: async ({ id }: { id: string }) => ({ fileUrl: `/uploads/${id}` }),
-      }),
-    };
-    const storage = {
-      readUploadsFile: async (url: string) => (url.endsWith('audio-1') ? audio : sent),
-    };
-    const modelFacing = { build: async () => ({ image: modelImage, width: 720, height: 1440 }) };
-    const inspection = {
-      needsFrames: () => false,
-      inspect: jest.fn(async () => ({ status: 'ok', notes: [] as string[] })),
-    };
-    return new SpotIngestService(
-      dataSource as never,
+  const service = (modelImage: Buffer = sent) =>
+    ingestServiceWith({
       runner,
-      storage as never,
-      modelFacing as never,
-      inspection as never,
+      audio,
+      modelImage: { image: modelImage, width: 720, height: 1440 },
       composedClip,
-      {} as never,
-    );
-  }
+    });
 
   const ctx = (composed?: SpotClipComposed, region?: SpotDocument['region']) =>
-    ({
-      spot: { id: 's', userId: 'u' },
-      version: { id: 'v' },
-      compiled: compiledFixture(2000),
-      document: spotDocFixture(region ? { region } : {}),
-      candidate: { id: 'c' },
-      execution: { id: 'e', attempt: 1 },
-      engine: { aspectRatios: ['9:16'] },
-      ...(composed ? { composed } : {}),
-    }) as never as ClipContext;
-
-  /** O primeiro quadro do WebM decodificado com o decodificador VP9 (o que lê o alfa), em RGBA. */
-  async function firstFrame(
-    webm: Buffer,
-  ): Promise<{ data: Buffer; width: number; height: number }> {
-    const file = path.join(dir, `decoded-${Date.now()}.webm`);
-    await fs.writeFile(file, webm);
-    const png = `${file}.png`;
-    await ffmpeg([
-      '-y',
-      '-loglevel',
-      'error',
-      '-c:v',
-      'libvpx-vp9',
-      '-i',
-      file,
-      '-frames:v',
-      '1',
-      '-pix_fmt',
-      'rgba',
-      png,
-    ]);
-    const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
-    return { data, width: info.width, height: info.height };
-  }
+    ingestContext({ composed, region, aspectRatios: ['9:16'] });
 
   const alphaAt = (frame: { data: Buffer; width: number }, x: number, y: number) =>
     frame.data[(y * frame.width + x) * 4 + 3];
@@ -193,7 +132,7 @@ describeIf('SpotIngestService, matte do clipe no modo novo (MC_TEST_FFMPEG=1)', 
     expect(result.measured).toMatchObject({ alpha: true, keyColor: '#00B140' });
     expect(result.framing.ok).toBe(true);
     expect(result.framing.reason).not.toBe('CUTOUT_LEFTOVER');
-    const frame = await firstFrame(result.file);
+    const frame = await webmFirstFrame(dir, result.file);
     expect(alphaAt(frame, 5, 5)).toBe(0); // o canto: a cor-chave virou transparente
     expect(alphaAt(frame, 360, 1000)).toBe(255); // o corpo da figura fica opaco
     expect(verify).toHaveBeenCalledTimes(1);
