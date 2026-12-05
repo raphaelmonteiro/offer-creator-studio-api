@@ -70,6 +70,17 @@ describeIfE2eDb('Compor a peça: o personagem (e2e)', () => {
     }
   });
 
+  it('kitId que não é UUID: 400 BAD_REQUEST do filtro global, com a mensagem do campo (as outras bordas são do DTO)', async () => {
+    const res = await h
+      .http()
+      .get(`${SPOT_COMPOSE_BASE}/character-cutout`)
+      .query({ kitId: 'não-é-uuid', bibleVersion: 1 })
+      .set({ Authorization: `Bearer ${token}` });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.body.error.details).toEqual([expect.stringContaining('kitId')]);
+  });
+
   it('a prévia do kit da semente: figura com as medidas, PNG e JSON em disco, e a segunda chamada não os reescreve', async () => {
     const first = await preview(0);
     expect(first.status).toBe(200);
