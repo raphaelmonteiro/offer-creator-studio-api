@@ -26,7 +26,11 @@ export class SpotCharacterCutoutController {
     summary:
       'Compor a peça: a figura recortada do personagem (kit e versão da ficha) com pescoço, rosto, linhas padrão e faixas da silhueta',
   })
-  @ApiResponse({ status: 400, description: 'VALIDATION_ERROR (kitId ou bibleVersion inválidos)' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'BAD_REQUEST (kitId que não é UUID ou bibleVersion que não é inteiro ≥ 1; details traz a lista de mensagens)',
+  })
   @ApiResponse({
     status: 404,
     description: 'MC_DISABLED, SPOT_COMPOSED_DISABLED ou BIBLE_NOT_FOUND',
