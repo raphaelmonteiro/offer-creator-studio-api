@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { In } from 'typeorm';
 import { overrideEnv } from '../../../shared/testing/e2e-app';
 import { useE2eHarness } from '../../../shared/testing/e2e-harness';
 import { describeIfE2eDb } from '../../../shared/testing/e2e-test-db';
@@ -8,8 +9,11 @@ import {
 } from '../../../shared/testing/spot-compose-seed.testutil';
 import type { SpotComposeDescriptor } from './domain/spot-compose-descriptor';
 import { composeDescriptorHash } from './domain/spot-compose-descriptor-hash';
+import { GalleryImage } from '../../gallery/entities/gallery-image.entity';
 import { composeBlock } from './domain/spot-compose-descriptor.testutil';
+import { McSpotVersion } from './entities/mc-spot-version.entity';
 import { backPlane } from './services/spot-composed-art.testutil';
+import { SpotViewService } from './services/spot-view.service';
 import { composeApi, SPOT_COMPOSE_BASE } from './spot-compose-e2e.testutil';
 import { spotVideoApi } from './spot-compose-video.e2e.api.testutil';
 import { gcWouldDelete } from './spot-compose-video.e2e.gc.testutil';
@@ -138,6 +142,15 @@ describeIfE2eDb('Compor a peça: criar o vídeo e o preço mudou (e2e)', () => {
       [draft.id],
     );
     expect(row.spotId).toBe(spotId);
+
+    const ids = composeBlock(draft.document, 'offers').cards.map((card) => card.galleryImageId);
+    const photos = await h.dataSource.getRepository(GalleryImage).findBy({ id: In(ids) });
+    const versionRow = await h.dataSource.getRepository(McSpotVersion).findOneByOrFail({ spotId });
+    const { document } = await h.app.app.get(SpotViewService).versionView(versionRow);
+    const { composed } = document.art;
+    expect(photos).toHaveLength(new Set(ids).size);
+    expect(composed.galleryImageUrls).toEqual(Object.fromEntries(photos.map((p) => [p.id, p.url])));
+    expect(JSON.stringify(composed.descriptor)).not.toContain('/gallery/');
 
     const other = await created();
     made.drafts.push(other.id);
