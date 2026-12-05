@@ -1,10 +1,10 @@
 import { composeDescriptorHash } from '../domain/spot-compose-descriptor-hash';
 import { SPOT_PIECE_SIZE } from '../domain/spot-piece-layout';
 import type { SpotDocument } from '../domain/spot-document';
-import { httpFailure, USER } from './spot-compose-draft.testutil';
+import { fakeGalleryUrl, httpFailure, USER } from './spot-compose-draft.testutil';
 import { validRequest, videoWorld } from './spot-compose-video.testutil';
 import { frontPlane } from './spot-composed-art.testutil';
-import { composeBlock } from '../domain/spot-compose-descriptor.testutil';
+import { composeBlock, COMPOSE_IDS } from '../domain/spot-compose-descriptor.testutil';
 
 const config = (world: Awaited<ReturnType<typeof videoWorld>>) => world.config;
 
@@ -80,9 +80,10 @@ describe('Rota de criação do vídeo: criação', () => {
     });
     const offers = document.beats.filter((beat) => beat.kind === 'offer');
     expect(offers).toHaveLength(5);
-    expect(offers[0]).toMatchObject({
-      snapshot: { imageUrl: expect.stringMatching(/^http:\/\/cdn\/.*\.jpg$/) },
-    });
+    expect(offers.map((beat) => (beat.snapshot as { imageUrl: string }).imageUrl)).toEqual(
+      [1, 2, 3, 4, 5].map((n) => fakeGalleryUrl(COMPOSE_IDS.image(n))),
+    );
+    expect(world.queries.gallery).toBe(2);
   });
 
   it('com bloco na frente do personagem: os três arquivos e as três linhas de animation_assets, o plano da frente com alfa, e o documento aponta para os três', async () => {

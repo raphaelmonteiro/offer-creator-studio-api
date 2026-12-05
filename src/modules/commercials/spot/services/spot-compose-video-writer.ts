@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { CommercialsService } from '../../commercials.service';
-import { composeBlocksOf } from '../domain/spot-compose-blocks-of';
 import { composeDescriptorHash } from '../domain/spot-compose-descriptor-hash';
 import type { SpotComposeVideoRequest } from '../domain/spot-compose-video-body';
 import { buildComposedSpotDocument } from '../domain/spot-composed-document';
@@ -11,9 +10,9 @@ import {
   SpotComposedArtAssetsService,
   SpotComposedStoredArt,
 } from './spot-composed-art-assets.service';
+import { composeGalleryUrlsOf } from './spot-compose-gallery-urls-of';
 import type { SpotComposePinnedCharacter } from './spot-compose-video-checks';
 import { spotCharacterOf } from './spot-create-input';
-import { galleryImageUrls } from './spot-gallery-urls';
 import { insertNewSpot } from './spot-new-spot-rows';
 
 /** Os arquivos já gravados de uma criação: quem chama os apaga (`discard`) se a transação falhar depois de `persist` gravá-los. */
@@ -61,7 +60,7 @@ export class SpotComposeVideoWriter {
         flatHash: stored.flat.hash,
       },
       estimate: write.estimate,
-      imageUrls: await galleryImageUrls(this.dataSource, cardImageIds(draft)),
+      imageUrls: await composeGalleryUrlsOf(this.dataSource, draft.document),
     });
     const origin = { userId: draft.userId, draftId: draft.id, format: draft.document.format };
     await this.art.register(manager, { ...origin, descriptorHash }, stored);
@@ -83,10 +82,4 @@ export class SpotComposeVideoWriter {
   async discard(written: SpotComposeWritten): Promise<void> {
     await this.art.discardQuietly(written.stored);
   }
-}
-
-/** Os ids de foto dos cards do descritor, sem repetir. */
-function cardImageIds(draft: McSpotComposeDraft): string[] {
-  const cards = composeBlocksOf(draft.document, 'offers').flatMap((block) => block.cards);
-  return [...new Set(cards.map((card) => card.galleryImageId))];
 }
