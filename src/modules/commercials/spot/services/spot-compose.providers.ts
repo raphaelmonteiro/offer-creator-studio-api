@@ -11,6 +11,7 @@ import { SpotComposeClientRefCheck } from './spot-compose-client-ref.check';
 import { SpotComposeDraftSaveService } from './spot-compose-draft-save.service';
 import { SpotComposeDraftService } from './spot-compose-draft.service';
 import { SpotComposeEvaluationService } from './spot-compose-evaluation.service';
+import { SpotComposeGalleryContextLoader } from './spot-compose-gallery-context.loader';
 import { SpotComposeGalleryRefCheck } from './spot-compose-gallery-ref.check';
 import { SpotComposeKitRefCheck } from './spot-compose-kit-ref.check';
 import {
@@ -34,6 +35,7 @@ export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
   SpotCharacterCutoutService,
   SpotComposeClientContextLoader,
   SpotComposeCharacterContextLoader,
+  SpotComposeGalleryContextLoader,
   SpotCharacterCoverageService,
   SpotComposeGalleryRefCheck,
   SpotComposeClientRefCheck,
@@ -44,8 +46,13 @@ export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
     useFactory: (
       client: SpotComposeClientContextLoader,
       character: SpotComposeCharacterContextLoader,
-    ) => [client, character],
-    inject: [SpotComposeClientContextLoader, SpotComposeCharacterContextLoader],
+      gallery: SpotComposeGalleryContextLoader,
+    ) => [client, character, gallery],
+    inject: [
+      SpotComposeClientContextLoader,
+      SpotComposeCharacterContextLoader,
+      SpotComposeGalleryContextLoader,
+    ],
   },
   {
     provide: SPOT_COMPOSE_REFERENCE_CHECKS,

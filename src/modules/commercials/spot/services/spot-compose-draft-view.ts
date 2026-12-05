@@ -25,6 +25,8 @@ export interface SpotComposeDraftView extends SpotComposeAssessmentView {
   savedAt: Date;
   spotId: string | null;
   document: SpotComposeDescriptor;
+  /** Fora de `document`, que segue igual ao guardado (a 62 hasheia `document`): o `url` da foto de cada card, por `galleryImageId`. */
+  galleryImageUrls: Record<string, string>;
 }
 
 /**
@@ -46,6 +48,7 @@ export function composeAssessmentView(
   };
 }
 
+/** A resposta de `POST /drafts`, `GET /drafts/:id` e `PUT /drafts/:id`: o rascunho, `galleryImageUrls` e a parte comum da conferência. */
 export function composeDraftView(
   state: SpotComposeDraftState,
   config: SpotComposedConfig,
@@ -60,6 +63,7 @@ export function composeDraftView(
     savedAt: draft.updatedAt,
     spotId: draft.spotId,
     document: draft.document,
+    galleryImageUrls: state.galleryImageUrls,
     ...composeAssessmentView({ ...state, document: draft.document, tier: draft.tier }, config),
   };
 }

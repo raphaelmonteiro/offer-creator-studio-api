@@ -10,6 +10,8 @@ export interface SpotComposeDraftState {
   draft: McSpotComposeDraft;
   issues: SpotComposeIssue[];
   canCreate: boolean;
+  /** O `url` de cada foto dos cards que existe na galeria, por `galleryImageId` (a resposta o leva ao lado de `document`). */
+  galleryImageUrls: Record<string, string>;
 }
 
 /** O estado do rascunho a partir do contexto carregado e das referências que faltam (`[]` depois de validar). */
@@ -27,5 +29,5 @@ export function composeDraftState(
     config,
     missingRefs,
   });
-  return { draft, ...result };
+  return { draft, ...result, galleryImageUrls: Object.fromEntries(loaded.galleryUrls) };
 }

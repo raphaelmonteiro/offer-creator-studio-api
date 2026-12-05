@@ -17,6 +17,7 @@ import { SpotComposeClientRefCheck } from './spot-compose-client-ref.check';
 import { SpotComposeDraftSaveService } from './spot-compose-draft-save.service';
 import { SpotComposeDraftService } from './spot-compose-draft.service';
 import { SpotComposeEvaluationService } from './spot-compose-evaluation.service';
+import { SpotComposeGalleryContextLoader } from './spot-compose-gallery-context.loader';
 import { SpotComposeGalleryRefCheck } from './spot-compose-gallery-ref.check';
 import { SpotComposeKitRefCheck } from './spot-compose-kit-ref.check';
 import type {
@@ -26,6 +27,9 @@ import type {
 } from './spot-compose-tokens';
 
 export const USER = '00000000-0000-4000-8000-0000000000a1';
+
+/** O `url` que a galeria simulada devolve para a foto `id` (o que `galleryImageUrls` da resposta deve trazer). */
+export const fakeGalleryUrl = (id: string): string => `http://cdn/${id}.jpg`;
 export const OTHER_USER = '00000000-0000-4000-8000-0000000000a2';
 
 /** Um `where` simples do TypeORM aplicado a um objeto: igualdade por campo e `IsNull()`. */
@@ -144,7 +148,7 @@ function lookupRepositories(data: ComposeWorldData): Map<unknown, unknown> {
           queries.gallery++;
           return where.id.value
             .filter((id) => images.has(id))
-            .map((id) => ({ id, url: `http://cdn/${id}.jpg` }));
+            .map((id) => ({ id, url: fakeGalleryUrl(id) }));
         },
       },
     ],
@@ -214,9 +218,13 @@ export function composeWorld(extra: ComposeWorldExtra = {}): ComposeWorld {
   const data = initialWorldData();
   const dataSource = fakeDataSource(lookupRepositories(data), data);
   const evaluation = new SpotComposeEvaluationService(
-    [new SpotComposeClientContextLoader(dataSource), ...(extra.loaders ?? [])],
     [
-      new SpotComposeGalleryRefCheck(dataSource),
+      new SpotComposeClientContextLoader(dataSource),
+      new SpotComposeGalleryContextLoader(dataSource),
+      ...(extra.loaders ?? []),
+    ],
+    [
+      new SpotComposeGalleryRefCheck(),
       new SpotComposeClientRefCheck(),
       new SpotComposeKitRefCheck(dataSource),
       ...(extra.checks ?? []),

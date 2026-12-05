@@ -5,6 +5,8 @@ import {
   applySpotComposeSeed,
   SpotComposeSeed,
 } from '../../../shared/testing/spot-compose-seed.testutil';
+import { In } from 'typeorm';
+import { GalleryImage } from '../../gallery/entities/gallery-image.entity';
 import { McEnabledGuard } from '../mc-enabled.guard';
 import { composeBlock } from './domain/spot-compose-descriptor.testutil';
 import { composeApi } from './spot-compose-e2e.testutil';
@@ -79,6 +81,20 @@ describeIfE2eDb('Compor a peça: ofertas e fala (e2e)', () => {
     expect(checked.body.data.speech).toEqual(saved.body.data.speech);
     expect(codes(checked.body.data.issues)).toEqual(['SPOT_DURATION_OUT_OF_RANGE']);
     expect((await call('get', `/drafts/${draft.id}`)).body.data.revision).toBe(2);
+  });
+
+  it('a leitura da peça de exemplo traz galleryImageUrls com o url de gallery_images de cada foto, e nenhum endereço em document (D-28)', async () => {
+    const draft = await created();
+    const document = seededSpeechExample(spot);
+    await save(draft, { document });
+    const ids = composeBlock(document, 'offers').cards.map((card) => card.galleryImageId);
+    const rows = await h.dataSource.getRepository(GalleryImage).findBy({ id: In(ids) });
+
+    const reopened = (await call('get', `/drafts/${draft.id}`)).body.data;
+
+    expect(rows).toHaveLength(new Set(ids).size);
+    expect(reopened.galleryImageUrls).toEqual(Object.fromEntries(rows.map((r) => [r.id, r.url])));
+    expect(JSON.stringify(reopened.document)).not.toContain('/gallery/');
   });
 
   it('card sobre outro card: a pendência fica no de baixo e bloqueia; afastar e salvar tira a pendência', async () => {
