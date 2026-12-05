@@ -144,7 +144,10 @@ describe('planComposedOffer: o update_offer do spot composto com a arte recaptur
       planComposedOffer(composedSpotDocument(), composedUploadMeta(next), COFFEE),
     );
 
-    expect(error.getResponse?.()).toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(error.getResponse?.()).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      message: 'offerBeatId: não é o card da arte enviada.',
+    });
   });
 
   it('o descritor da versão corrente já mudou de outro card depois do upload (base velha): SPOT_COMPOSED_CHANGE_INVALID', () => {

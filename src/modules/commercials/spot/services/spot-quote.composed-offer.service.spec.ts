@@ -178,13 +178,20 @@ describe('SpotQuoteService: as recusas do update_offer composto, na ordem', () =
     });
   });
 
-  it('6. offerBeatId que não é o card do upload: 400 VALIDATION_ERROR', async () => {
-    const { service } = setup(finalized(), { assets: [macaroni()] });
+  it('6. offerBeatId que não é o card do upload: 400 VALIDATION_ERROR com a mensagem da spec', async () => {
+    const { service, saved } = setup(finalized(), { assets: [macaroni()] });
 
-    expect(await refused(service.quote('u1', 's1', body(OFFER_CARDS.coffee)))).toEqual({
+    const refusal = await service.quote('u1', 's1', body(OFFER_CARDS.coffee)).then(
+      () => null,
+      (e) => ({ status: e.status, ...e.response }),
+    );
+
+    expect(refusal).toEqual({
       status: 400,
       code: 'VALIDATION_ERROR',
+      message: 'offerBeatId: não é o card da arte enviada.',
     });
+    expect(saved).toHaveLength(0);
   });
 
   it('o estado da versão vem antes de tudo: fora de finalized é 409 sem ler o upload', async () => {
