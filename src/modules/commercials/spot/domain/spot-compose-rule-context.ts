@@ -10,10 +10,12 @@ export interface SpotComposeClientContext {
 
 /**
  * O que os carregadores de `SPOT_COMPOSE_CONTEXT_LOADERS` juntam antes das regras. Cada chave tem um dono; a 56 traz
- * `client` (`null` sem `clientId` ou com o cliente apagado), e a 61 acrescentou `character`.
+ * `client` (`null` sem `clientId` ou com o cliente apagado), a 60 acrescentou `galleryUrls` e a 61 acrescentou `character`.
  */
 export interface SpotComposeRuleContext {
   client: SpotComposeClientContext | null;
+  /** O `url` de cada foto de card que ainda está na galeria, por `galleryImageId`; a que sumiu não tem chave (D-28 da 60). */
+  galleryUrls: Map<string, string>;
   /** `null`: sem bloco de personagem, ou kit ou ficha que não existe (ou em rascunho); ausente: carregador não rodou. */
   character?: SpotCharacterRuleContext | null;
 }

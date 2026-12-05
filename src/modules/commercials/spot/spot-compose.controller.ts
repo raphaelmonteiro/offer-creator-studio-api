@@ -65,7 +65,7 @@ export class SpotComposeController {
   @Post('drafts')
   @ApiOperation({
     summary:
-      'Compor a peça: cria o rascunho (201; 200 com o mesmo rascunho para a mesma creationKey). Sem document nasce a peça nova',
+      'Compor a peça: cria o rascunho (201; 200 com o mesmo rascunho para a mesma creationKey). Sem document nasce a peça nova. A resposta traz galleryImageUrls, o url da foto de cada card',
   })
   @ApiResponse(INVALID)
   @ApiResponse(NOT_FOUND)
@@ -91,7 +91,10 @@ export class SpotComposeController {
   }
 
   @Get('drafts/:id')
-  @ApiOperation({ summary: 'Compor a peça: reabre o rascunho com as pendências recalculadas' })
+  @ApiOperation({
+    summary:
+      'Compor a peça: reabre o rascunho com as pendências recalculadas e galleryImageUrls, o url da foto de cada card',
+  })
   @ApiResponse(NOT_FOUND)
   async get(
     @CurrentUser() user: { id: string },
@@ -104,7 +107,7 @@ export class SpotComposeController {
   @Put('drafts/:id')
   @ApiOperation({
     summary:
-      'Compor a peça: salva o rascunho inteiro (CAS por expectedRevision; o mesmo mutationId devolve replayed: true sem gravar)',
+      'Compor a peça: salva o rascunho inteiro (CAS por expectedRevision; o mesmo mutationId devolve replayed: true sem gravar). A resposta traz galleryImageUrls, o url da foto de cada card',
   })
   @ApiResponse(INVALID)
   @ApiResponse(NOT_FOUND)

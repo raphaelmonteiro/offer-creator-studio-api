@@ -23,6 +23,7 @@ export function composeRuleContext(
     config: composeConfigFixture(),
     saved: null,
     client: { id: COMPOSE_IDS.client, hasLogo: true },
+    galleryUrls: new Map(),
     ...overrides,
   };
 }
@@ -38,6 +39,7 @@ export function composeIssueInput(
     config: composeConfigFixture(),
     missingRefs: [],
     client: { id: COMPOSE_IDS.client, hasLogo: true },
+    galleryUrls: new Map(),
     ...overrides,
   };
 }
