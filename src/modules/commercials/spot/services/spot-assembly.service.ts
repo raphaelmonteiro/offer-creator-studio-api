@@ -29,6 +29,9 @@ export interface AssembleArgs {
   onProgress?: (pct: number) => Promise<void> | void;
 }
 
+const missingMedia = () =>
+  new TerminalProviderError('Mídia do spot não encontrada', 'missing_input_asset');
+
 /**
  * Montagem final do spot: props do `SpotCanvas` (arte intocada + clipe na região + camadas por
  * código + destaque) → render (Remotion ou mock ffmpeg) → finalize (loudnorm, perfil do canal) →
@@ -46,16 +49,40 @@ export class SpotAssemblyService {
     private readonly ffmpeg: FfmpegRunner,
   ) {}
 
-  async assemble(args: AssembleArgs): Promise<AnimationAsset> {
+  /** As mídias da montagem: a arte (o plano de trás no spot composto), o clipe e o áudio. */
+  private async loadAssets(args: AssembleArgs) {
     const assets = this.dataSource.getRepository(AnimationAsset);
     const [art, clip, audio] = await Promise.all([
       assets.findOneBy({ id: args.document.art.assetId }),
       assets.findOneBy({ id: args.clipAssetId }),
       assets.findOneBy({ id: args.compiled.audioAssetId }),
     ]);
-    if (!art?.fileUrl || !clip?.fileUrl || !audio?.fileUrl) {
-      throw new TerminalProviderError('Mídia do spot não encontrada', 'missing_input_asset');
+    if (!art?.fileUrl || !clip?.fileUrl || !audio?.fileUrl) throw missingMedia();
+    const composed = args.document.art.kind === 'composed' ? args.document.art.composed : null;
+    return { art, clip, audio, planes: composed ? await this.composedPlanes(composed) : null };
+  }
+
+  /**
+   * No spot composto (change 62, task 1.9) vêm também o plano da frente (se a peça tem) e a arte achatada, de onde o
+   * destaque `lift` tira os pixels do card. Um dos dois que a peça tem e não está no armazenamento é erro terminal.
+   */
+  private async composedPlanes(composed: {
+    foregroundAssetId: string | null;
+    flatAssetId: string;
+  }) {
+    const assets = this.dataSource.getRepository(AnimationAsset);
+    const [foreground, flat] = await Promise.all([
+      composed.foregroundAssetId ? assets.findOneBy({ id: composed.foregroundAssetId }) : null,
+      assets.findOneBy({ id: composed.flatAssetId }),
+    ]);
+    if (!flat?.fileUrl || (composed.foregroundAssetId && !foreground?.fileUrl)) {
+      throw missingMedia();
     }
+    return { foreground, flat };
+  }
+
+  async assemble(args: AssembleArgs): Promise<AnimationAsset> {
+    const { art, clip, audio, planes } = await this.loadAssets(args);
     const base = mcRenderAssetBaseUrl();
     const props = buildSpotCanvasProps({
       document: args.document,
@@ -65,6 +92,12 @@ export class SpotAssemblyService {
         clip: `${base}${clip.fileUrl}`,
         audio: `${base}${audio.fileUrl}`,
         layerImages: layerImageUrls(args.document, base),
+        ...(planes
+          ? {
+              foreground: planes.foreground ? `${base}${planes.foreground.fileUrl}` : null,
+              highlight: `${base}${planes.flat.fileUrl}`,
+            }
+          : {}),
       },
       window: args.window,
     });
@@ -73,7 +106,7 @@ export class SpotAssemblyService {
       const composed = path.join(tempDir, 'composed.mp4');
       await this.renderer.render({
         props,
-        files: this.localFiles({ art, clip, audio }),
+        files: this.localFiles({ art, clip, audio, foreground: planes?.foreground ?? null }),
         outputPath: composed,
         onProgress: args.onProgress,
       });
@@ -93,13 +126,24 @@ export class SpotAssemblyService {
     }
   }
 
-  private localFiles(assets: Record<'art' | 'clip' | 'audio', AnimationAsset>) {
+  /** Os arquivos locais que o mock lê; o plano da frente é a quarta entrada, só do spot composto que o tem. */
+  private localFiles(assets: {
+    art: AnimationAsset;
+    clip: AnimationAsset;
+    audio: AnimationAsset;
+    foreground: AnimationAsset | null;
+  }) {
     const local = (asset: AnimationAsset) => {
       const file = this.storage.absoluteFromUrl(asset.fileUrl as string);
       if (!file) throw new TerminalProviderError('Mídia fora do bucket', 'missing_input_asset');
       return file;
     };
-    return { art: local(assets.art), clip: local(assets.clip), audio: local(assets.audio) };
+    return {
+      art: local(assets.art),
+      clip: local(assets.clip),
+      audio: local(assets.audio),
+      ...(assets.foreground ? { foreground: local(assets.foreground) } : {}),
+    };
   }
 
   private async publish(args: AssembleArgs, finalPath: string, sizeBytes: number) {

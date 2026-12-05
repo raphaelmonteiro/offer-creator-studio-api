@@ -1,6 +1,7 @@
 import { isSpotFormatEnabled } from '../../domain/mc-pipeline.config';
 import { SPOT_PRESETS } from './spot-document';
-import { parseSpotConfig } from './spot-engine-config';
+import { parseSpotConfig, SpotConfig, spotEngines } from './spot-engine-config';
+import type { SpotEngineCapability, SpotEngineKey } from './spot-engines';
 import {
   SpotComposedConfigView,
   SpotConfigView,
@@ -18,6 +19,10 @@ export interface SpotComposedConfig extends SpotComposedConfigView {
   tierCeilingUsd: { economico: number; premium: number };
   tiers: SpotConfigView['tiers'];
   presets: readonly string[];
+  /** As tarifas e os limites de hoje (visão, TTS, STT, teto): a conta do `video` das respostas (change 62) lê daqui. */
+  engineConfig: SpotConfig;
+  /** O registro dos motores (tarifa e arredondamento por qualidade): o mesmo que a cotação de hoje lê do ambiente. */
+  engines: Record<SpotEngineKey, SpotEngineCapability>;
 }
 
 /**
@@ -45,5 +50,7 @@ export function spotComposedConfig(
     tierCeilingUsd: config.tierCeilingUsd,
     tiers: spotTiersView(env),
     presets: SPOT_PRESETS,
+    engineConfig: config,
+    engines: spotEngines(env),
   };
 }

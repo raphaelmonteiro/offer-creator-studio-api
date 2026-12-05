@@ -1,16 +1,12 @@
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
+import { GLOBAL_VALIDATION_OPTIONS } from '../../../../common/config/http-app.config';
 import { SpotComposeDescriptorDto } from './spot-compose-descriptor.dto';
 
 type DtoClass = new () => object;
 
-/** A configuração do pipe global do app (`configureHttpApp`): `whitelist`, `forbidNonWhitelisted` e `transform`. */
-const pipe = new ValidationPipe({
-  whitelist: true,
-  forbidNonWhitelisted: true,
-  transform: true,
-  skipMissingProperties: false,
-});
+/** O pipe global do app (`configureHttpApp`), com as mesmas opções. */
+const pipe = new ValidationPipe(GLOBAL_VALIDATION_OPTIONS);
 
 export type PipeResult<T> = { ok: true; value: T } | { ok: false; messages: string[] };
 

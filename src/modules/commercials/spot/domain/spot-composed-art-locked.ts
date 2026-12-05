@@ -20,7 +20,11 @@ export function assertPatchKeepsComposedArt(
   if (patch.coverage) throw composedArtLocked('coverage');
 }
 
-/** Trocar uma oferta (`update_offer`) não vale no spot composto: a oferta é um card do descritor. */
+/**
+ * Trocar a oferta pelo catálogo ou pelo texto (o `update_offer` de hoje) não vale no spot composto: a oferta é um card do
+ * descritor e muda pela arte recapturada (`planComposedOffer`, `SpotComposedOfferService`). Guarda dos dois caminhos de hoje,
+ * que o composto nunca deveria alcançar.
+ */
 export function assertOfferEditable(document: SpotDocument): void {
   if (document.art.kind === 'composed') throw composedArtLocked('offers');
 }

@@ -14,6 +14,7 @@ import {
 } from '../../spot-canvas/spot-canvas.geometry';
 import { SpotCanvasLayer, SpotCanvasProps } from '../../spot-canvas/spot-canvas.props';
 import { SpotCompiled } from './spot-compiled';
+import { composedCanvasParts, SpotComposedCanvasUrls } from './spot-composed-canvas-parts';
 import { SpotCoverageRegion, SpotDocument } from './spot-document';
 
 /**
@@ -38,7 +39,12 @@ export interface BuildCanvasPropsInput {
   document: SpotDocument;
   compiled: Pick<SpotCompiled, 'totalMs' | 'highlights'>;
   /** URLs http que o navegador do render enxerga (base + `/uploads/...`). */
-  urls: { art: string; clip: string; audio: string; layerImages?: Record<string, string> };
+  urls: {
+    art: string;
+    clip: string;
+    audio: string;
+    layerImages?: Record<string, string>;
+  } & SpotComposedCanvasUrls;
   /** Janela estimada no ingest (1.10); sem ela o clipe cobre a região. */
   window?: { scale: number; dx: number; dy: number };
 }
@@ -66,11 +72,42 @@ function layersFor(input: BuildCanvasPropsInput, size: { width: number; height: 
   });
 }
 
+/** Os destaques do roteiro compilado em px do quadro; no spot composto sem moldura (`lift`) e com a camada de D-24. */
+function highlightsOf(
+  input: BuildCanvasPropsInput,
+  size: { width: number; height: number },
+  parts: ReturnType<typeof composedCanvasParts>,
+): SpotCanvasProps['highlights'] {
+  const { document, compiled } = input;
+  const byId = new Map(document.coverage.regions.map((r) => [r.id, r]));
+  const composed = document.art.kind === 'composed';
+  return compiled.highlights.flatMap((h, i) =>
+    h.coverageRegionIds.flatMap((id) => {
+      const target = byId.get(id);
+      if (!target || (composed && STRIP_KINDS.includes(target.kind))) return [];
+      return [
+        {
+          id: `${id}#${i}`,
+          box: fractionToPx(target.box, size),
+          fromFrame: msToFrame(h.fromMs),
+          toFrame: Math.max(msToFrame(h.fromMs) + 1, msToFrame(h.toMs)),
+          color: SPOT_HIGHLIGHT_COLOR,
+          thickness: highlightThickness(size.width),
+          ...(composed ? { style: 'lift' as const } : {}),
+          ...(parts ? { layer: parts.layerOf(target.offerBeatId ?? null) } : {}),
+        },
+      ];
+    }),
+  );
+}
+
 /**
  * Props do `SpotCanvas` a partir do documento e do roteiro compilado (puro). A arte entra a 1:1;
  * o clipe é recortado à região (quadro inteiro em `full_frame`) com feather nas bordas internas;
  * o destaque usa a janela de fala de cada beat (`compiled.highlights`). No spot de arte composta o
- * destaque é `lift` (sem moldura), na foto do card (`:photo`) e não nas faixas `:name` e `:price`.
+ * destaque é `lift` (sem moldura), na foto do card (`:photo`) e não nas faixas `:name` e `:price`, e a arte é o plano de
+ * trás: o plano da frente, o personagem com alfa (`clip.alpha` e `clip.box`), a arte achatada em `highlightSrc` e a
+ * camada de cada destaque (`under_clip` no card de bloco abaixo do personagem) entram só nele (change 62, task 1.9).
  */
 export function buildSpotCanvasProps(input: BuildCanvasPropsInput): SpotCanvasProps {
   const { document, compiled } = input;
@@ -79,40 +116,26 @@ export function buildSpotCanvasProps(input: BuildCanvasPropsInput): SpotCanvasPr
   const region = full
     ? { x: 0, y: 0, w: size.width, h: size.height }
     : fractionToPx(document.region, size);
-  const byId = new Map(document.coverage.regions.map((r) => [r.id, r]));
-  const composed = document.art.kind === 'composed';
+  const parts = composedCanvasParts(document, input.urls, size);
   return {
     width: size.width,
     height: size.height,
     fps: SPOT_CANVAS_FPS,
     durationInFrames: durationFrames(compiled.totalMs),
     artSrc: input.urls.art,
+    ...(parts?.highlightSrc ? { highlightSrc: parts.highlightSrc } : {}),
     clip: {
       src: input.urls.clip,
       region,
       placement: clipPlacement(region, input.window),
       featherPx: featherPx(size.width),
       feather: featherEdges(region, size),
+      ...(parts?.clip ?? {}),
     },
     audioSrc: input.urls.audio,
+    ...(parts ? { foreground: parts.foreground } : {}),
     layers: layersFor(input, size),
-    highlights: compiled.highlights.flatMap((h, i) =>
-      h.coverageRegionIds.flatMap((id) => {
-        const target = byId.get(id);
-        if (!target || (composed && STRIP_KINDS.includes(target.kind))) return [];
-        return [
-          {
-            id: `${id}#${i}`,
-            box: fractionToPx(target.box, size),
-            fromFrame: msToFrame(h.fromMs),
-            toFrame: Math.max(msToFrame(h.fromMs) + 1, msToFrame(h.toMs)),
-            color: SPOT_HIGHLIGHT_COLOR,
-            thickness: highlightThickness(size.width),
-            ...(composed ? { style: 'lift' as const } : {}),
-          },
-        ];
-      }),
-    ),
+    highlights: highlightsOf(input, size, parts),
     background: document.finish.backgroundPreset,
     vignette: document.finish.vignette,
   };

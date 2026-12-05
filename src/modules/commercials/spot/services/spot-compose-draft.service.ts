@@ -21,6 +21,7 @@ import {
 } from '../dto/spot-compose-draft.dto';
 import { McSpotComposeDraft } from '../entities/mc-spot-compose-draft.entity';
 import type { SpotTier } from '../entities/mc-spot.entity';
+import { findOwnedDraft } from './spot-compose-draft-find';
 import { composeDraftState, type SpotComposeDraftState } from './spot-compose-draft-state';
 import { SpotComposeEvaluationService } from './spot-compose-evaluation.service';
 import {
@@ -59,7 +60,7 @@ export class SpotComposeDraftService {
 
   /** O rascunho do usuário, ou 404 `SPOT_COMPOSE_DRAFT_NOT_FOUND`. */
   async findOwned(userId: string, id: string): Promise<McSpotComposeDraft> {
-    const draft = await this.dataSource.getRepository(McSpotComposeDraft).findOneBy({ id, userId });
+    const draft = await findOwnedDraft(this.dataSource, userId, id);
     if (!draft) throw spotComposeDraftNotFound();
     return draft;
   }

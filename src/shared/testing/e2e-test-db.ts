@@ -7,6 +7,8 @@ import { Mascot } from '../../modules/mascots/entities/mascot.entity';
 import { AnimationAsset } from '../media-assets/animation-asset.entity';
 import { McCharacterKit } from '../../modules/commercials/entities/mc-character-kit.entity';
 import { McCharacterBibleVersion } from '../../modules/commercials/spot/entities/mc-character-bible-version.entity';
+import { VoiceCatalogEntry } from '../voice/voice-catalog.entity';
+import { McEvent } from '../../modules/commercials/entities/mc-event.entity';
 import { McProviderCall } from '../../modules/commercials/spot/entities/mc-provider-call.entity';
 import { McSpot } from '../../modules/commercials/spot/entities/mc-spot.entity';
 import { McSpotCandidate } from '../../modules/commercials/spot/entities/mc-spot-candidate.entity';
@@ -121,6 +123,8 @@ export const E2E_TEST_ENTITIES = [
   McSpotComposeDraft,
   McSpotComposeBackground,
   McProviderCall,
+  McEvent,
+  VoiceCatalogEntry,
 ];
 
 /** A mesma trava do harness das cenas (A-5): os dois nunca montam o banco ao mesmo tempo. */

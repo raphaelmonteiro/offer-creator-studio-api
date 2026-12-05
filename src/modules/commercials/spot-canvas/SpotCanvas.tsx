@@ -8,6 +8,7 @@ import {
   useVideoConfig,
 } from 'remotion';
 import { clipBox, fitTextFontSize, highlightOpacity, PxRect } from './spot-canvas.geometry';
+import { highlightsByLayer } from './spot-canvas.highlight-layer';
 import { highlightSourceOf } from './spot-canvas.highlight-source';
 import { liftEffect } from './spot-canvas.lift';
 import type { SpotCanvasHighlight, SpotCanvasLayer, SpotCanvasProps } from './spot-canvas.props';
@@ -198,6 +199,23 @@ const LiftHighlight: React.FC<{
   );
 };
 
+/** Um destaque do beat no estilo dele: `lift` (recorte que cresce, lido de `highlightSrc ?? artSrc`) ou a moldura. */
+const HighlightOf: React.FC<{
+  highlight: SpotCanvasHighlight;
+  props: SpotCanvasProps;
+  frame: number;
+}> = ({ highlight, props, frame }) =>
+  highlight.style === 'lift' ? (
+    <LiftHighlight
+      highlight={highlight}
+      frame={frame}
+      src={highlightSourceOf(props)}
+      size={{ x: 0, y: 0, w: props.width, h: props.height }}
+    />
+  ) : (
+    <Highlight highlight={highlight} frame={frame} />
+  );
+
 /** Único preset de fundo (arte do Chroma): um brilho suave que cruza o quadro a cada 4 s. */
 const ChromaSheen: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   const phase = (frame % (fps * 4)) / (fps * 4);
@@ -216,12 +234,13 @@ const ChromaSheen: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) =
  * Composição do spot (design 10.7): camada 0 = arte intocada a 1:1; camada 1 = clipe recortado à
  * região com feather (ou o personagem com alfa em `clip.box`), depois o plano da frente (`foreground`, 61);
  * por cima, blocos cobertos (pixel-exato ou redesenhados por código) e o
- * destaque do beat. Áudio = a linha do tempo mestre emendada. PNG enviado: sem efeito algum.
+ * destaque do beat (o de `layer: 'under_clip'` sai antes do clipe, D-24). Áudio = a linha do tempo mestre emendada. PNG enviado: sem efeito algum.
  */
 export const SpotCanvas: React.FC<SpotCanvasProps> = (props) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const size: PxRect = { x: 0, y: 0, w: props.width, h: props.height };
+  const { under, over } = highlightsByLayer(props.highlights);
   return (
     <AbsoluteFill style={{ backgroundColor: '#000' }}>
       <Img
@@ -229,6 +248,9 @@ export const SpotCanvas: React.FC<SpotCanvasProps> = (props) => {
         style={{ position: 'absolute', left: 0, top: 0, width: props.width, height: props.height }}
       />
       {props.background === 'chroma_default' ? <ChromaSheen frame={frame} fps={fps} /> : null}
+      {under.map((h) => (
+        <HighlightOf key={h.id} highlight={h} props={props} frame={frame} />
+      ))}
       {props.clip ? (
         props.clip.alpha ? (
           <CharacterLayer clip={props.clip} />
@@ -240,19 +262,9 @@ export const SpotCanvas: React.FC<SpotCanvasProps> = (props) => {
       {props.layers.map((layer) => (
         <CoverageLayer key={layer.id} layer={layer} artSrc={props.artSrc} size={size} />
       ))}
-      {props.highlights.map((h) =>
-        h.style === 'lift' ? (
-          <LiftHighlight
-            key={h.id}
-            highlight={h}
-            frame={frame}
-            src={highlightSourceOf(props)}
-            size={size}
-          />
-        ) : (
-          <Highlight key={h.id} highlight={h} frame={frame} />
-        ),
-      )}
+      {over.map((h) => (
+        <HighlightOf key={h.id} highlight={h} props={props} frame={frame} />
+      ))}
       {props.vignette ? (
         <AbsoluteFill
           style={{

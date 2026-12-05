@@ -128,9 +128,9 @@ describe('SpotComposeController', () => {
       for (const response of [created, read, put, checked]) {
         expect(response.speech).toEqual({ estimatedS: 26.3, minS: 15, maxS: 30 });
         expect(response.video).toEqual({
-          estimateUsd: null,
-          durationS: null,
-          takes: null,
+          estimateUsd: 2.64,
+          durationS: 26,
+          takes: 2,
           ceilingUsd: 3,
           unavailableReason: null,
         });
@@ -150,6 +150,21 @@ describe('SpotComposeController', () => {
       expect(economy.video.ceilingUsd).toBe(3);
       const back = await controller.save(user, premium.id, body(2, { tier: 'premium' }));
       expect(back.video.ceilingUsd).toBe(7);
+    });
+
+    it('a estimativa acompanha a qualidade do rascunho: Premium sem o motor liberado não tem número, e o Econômico volta a ter', async () => {
+      const { controller, create, body } = setup();
+      const premium = await create({ tier: 'premium' });
+      expect(premium.video).toMatchObject({
+        estimateUsd: null,
+        durationS: 26,
+        takes: null,
+        ceilingUsd: 7,
+        unavailableReason: 'tier_unavailable',
+      });
+
+      const economy = await controller.save(user, premium.id, body(1, { tier: 'economico' }));
+      expect(economy.video).toMatchObject({ estimateUsd: 2.64, takes: 2, unavailableReason: null });
     });
 
     it('um ponto só: trocar composeSpeechOf e composeVideoOf muda as quatro respostas, sem outra mudança', async () => {

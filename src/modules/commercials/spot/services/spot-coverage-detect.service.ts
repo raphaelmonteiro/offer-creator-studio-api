@@ -15,8 +15,10 @@ import {
   SPOT_COVERAGE_DETECT_MOCK,
   SPOT_COVERAGE_DETECT_PROMPT,
 } from '../domain/spot-coverage-detect';
+import { assertComposedRegionsFixed } from '../domain/spot-composed-operations';
 import { SpotBox } from '../domain/spot-document';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
+import { spotErrorToHttp } from '../domain/spot-errors';
 import { SPOT_EDITABLE_STATUSES } from '../domain/spot-state-machine';
 import { SpotLedgerService } from './spot-ledger.service';
 import { currentVersionOf, findOwnedSpot } from './spot-lookup';
@@ -67,6 +69,12 @@ export class SpotCoverageDetectService {
   async detect(userId: string, spotId: string): Promise<CoverageDetectResult> {
     const spot = await findOwnedSpot(this.dataSource, userId, spotId);
     const version = await currentVersionOf(this.dataSource, spot);
+    const document = migrateSpotDocument(version.document);
+    try {
+      assertComposedRegionsFixed(document);
+    } catch (err) {
+      throw spotErrorToHttp(err);
+    }
     if (!(SPOT_EDITABLE_STATUSES as readonly string[]).includes(version.status)) {
       throw new ConflictException({
         code: 'SPOT_INVALID_STATE',
@@ -75,13 +83,12 @@ export class SpotCoverageDetectService {
       });
     }
     const model = isSpotVisionMock() ? 'mock' : GEMINI_VISION_MODEL;
-    const document = migrateSpotDocument(version.document);
     if (document.art.kind === 'generated') {
       // peça montada: a cobertura nasce do layout, sem visão e sem custo (design 8)
       return { regions: [], model: '', error: 'ART_GENERATED' };
     }
-    // arte do Chroma e peça composta: a cobertura nasce do layout, sem visão (D-10 da change 56 para a composta)
-    if (document.art.kind === 'chroma' || document.art.kind === 'composed') {
+    // arte do Chroma: a cobertura nasce do layout, sem visão (a peça composta nem chega aqui: 422 acima, D-18)
+    if (document.art.kind === 'chroma') {
       return { regions: [], model, error: 'A cobertura desta arte já vem do layout.' };
     }
     if (isSpotVisionMock()) {

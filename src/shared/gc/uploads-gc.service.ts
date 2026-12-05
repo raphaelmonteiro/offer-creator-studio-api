@@ -359,7 +359,8 @@ export class UploadsGcService implements OnModuleInit, OnModuleDestroy {
           [backgroundIds],
         )) as Array<{ id: string }>)
       : [];
-    // Spots (spot-ator-unico): arte e vista mestre usadas por alguma versão/Bíblia não saem.
+    // Spots (spot-ator-unico): arte e vista mestre usadas por alguma versão/Bíblia não saem; no spot composto, também o
+    // plano da frente e a arte achatada (`art.composed`), que são linhas `video_art` sem outra referência.
     const spotRows = (await this.dataSource.query(
       `SELECT a.id::text AS id
          FROM animation_assets a
@@ -367,6 +368,8 @@ export class UploadsGcService implements OnModuleInit, OnModuleDestroy {
           AND (
             EXISTS (SELECT 1 FROM mc_spot_versions v
                      WHERE v.document->'art'->>'assetId' = a.id::text
+                        OR v.document->'art'->'composed'->>'foregroundAssetId' = a.id::text
+                        OR v.document->'art'->'composed'->>'flatAssetId' = a.id::text
                         OR v.document->'character'->>'masterViewAssetId' = a.id::text)
             OR EXISTS (SELECT 1 FROM mc_character_bible_versions b
                         WHERE b."masterViewAssetId"::text = a.id::text)

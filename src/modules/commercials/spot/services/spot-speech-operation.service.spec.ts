@@ -1,3 +1,4 @@
+import { composedSpotDocument } from '../domain/spot-composed-document.testutil';
 import { OFFER_ID, compiledFixture, spotDocFixture } from './spot-ops.fixture';
 import { SpotSpeechOperationService } from './spot-speech-operation.service';
 
@@ -159,6 +160,36 @@ describe('SpotSpeechOperationService', () => {
     });
     expect(same.saved).toHaveLength(0);
     expect(gone.saved).toHaveLength(0);
+  });
+
+  it('confirmDocument com o gancho do uso único: roda depois de a cotação ser consumida e antes da versão; se lança, nada é criado', async () => {
+    const ok = setup();
+    const order: string[] = [];
+    const document = composedSpotDocument();
+    await ok.service.confirmDocument(
+      ctx0(ok, 'update_offer', { offerBeatId: OFFER_ID }),
+      document,
+      async () => {
+        order.push(`gancho, ${ok.saved.length} versões salvas`);
+      },
+    );
+    expect(order).toEqual(['gancho, 0 versões salvas']);
+    expect(ok.saved.some(([e]) => e === 'McSpotVersion')).toBe(true);
+
+    const refused = setup();
+    expect(
+      await fail(
+        refused.service.confirmDocument(
+          ctx0(refused, 'update_offer', { offerBeatId: OFFER_ID }),
+          document,
+          async () => {
+            throw Object.assign(new Error('usada'), { code: 'SPOT_COMPOSED_ART_USED' });
+          },
+        ),
+      ),
+    ).toMatchObject({ code: 'SPOT_COMPOSED_ART_USED' });
+    expect(refused.saved).toHaveLength(0);
+    expect(refused.queue.publish).not.toHaveBeenCalled();
   });
 
   it('perdeu a corrida da cotação: false, sem versão e sem job (nunca cobra duas vezes)', async () => {

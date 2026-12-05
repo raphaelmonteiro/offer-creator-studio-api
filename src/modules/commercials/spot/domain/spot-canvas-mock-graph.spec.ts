@@ -65,7 +65,7 @@ describe('buildSpotMockArgs (puro)', () => {
         '/t/out.mp4',
       ).args;
     const graphOf = (args: string[]) => args[args.indexOf('-filter_complex') + 1];
-    const marks = (graph: string) => graph.match(/drawbox=[^,;]*t=\d+/g) ?? [];
+    const marks = (graph: string): string[] => graph.match(/drawbox=[^,;]*t=\d+/g) ?? [];
     const lastStep = (graph: string) => graph.split(';').slice(-1)[0];
 
     const mixed = graphOf(withStyles(['lift', 'frame']));

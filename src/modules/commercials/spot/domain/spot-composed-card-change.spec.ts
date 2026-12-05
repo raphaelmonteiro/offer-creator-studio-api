@@ -1,0 +1,156 @@
+import type { SpotComposeDescriptor } from './spot-compose-descriptor';
+import { composeBlock, composeDescriptorFixture } from './spot-compose-descriptor.testutil';
+import { composedCardChange } from './spot-composed-card-change';
+
+const cardsOf = (descriptor: SpotComposeDescriptor) => composeBlock(descriptor, 'offers').cards;
+
+/** O descritor de teste com a mudança que o teste faz (devolve o novo; o atual é o `composeDescriptorFixture()` de cada chamada). */
+const changed = (change: (descriptor: SpotComposeDescriptor) => void): SpotComposeDescriptor => {
+  const next = composeDescriptorFixture();
+  change(next);
+  return next;
+};
+
+const refusedWith = (next: SpotComposeDescriptor) => {
+  try {
+    composedCardChange(composeDescriptorFixture(), next);
+  } catch (err) {
+    return err as { code: string; message: string };
+  }
+  throw new Error('a mudança devia ser recusada');
+};
+
+const CHANGE_INVALID = {
+  code: 'SPOT_COMPOSED_CHANGE_INVALID',
+  message: 'Só o nome, os preços e a unidade de um card podem mudar aqui.',
+};
+
+describe('composedCardChange (D-19)', () => {
+  it('preço de um card falado: devolve o id do card e spoken true', () => {
+    const next = changed((d) => (cardsOf(d)[1].price = '3,99'));
+
+    expect(composedCardChange(composeDescriptorFixture(), next)).toEqual({
+      cardId: cardsOf(next)[1].id,
+      spoken: true,
+    });
+  });
+
+  it('preço de um card só na tela: spoken false', () => {
+    const next = changed((d) => (cardsOf(d)[5].price = '13,90'));
+
+    expect(composedCardChange(composeDescriptorFixture(), next)).toEqual({
+      cardId: cardsOf(next)[5].id,
+      spoken: false,
+    });
+  });
+
+  it.each([
+    ['o nome', (d: SpotComposeDescriptor) => (cardsOf(d)[2].name = 'Frango Assado Grande')],
+    ['o preço "de"', (d: SpotComposeDescriptor) => (cardsOf(d)[1].originalPrice = '5,99')],
+    ['o preço "de" que sai', (d: SpotComposeDescriptor) => (cardsOf(d)[0].originalPrice = null)],
+    ['a unidade', (d: SpotComposeDescriptor) => (cardsOf(d)[0].unit = 'kg')],
+    ['a unidade que sai', (d: SpotComposeDescriptor) => (cardsOf(d)[4].unit = null)],
+  ])('muda só %s de um card: vale', (_name, change) => {
+    const next = changed(change);
+
+    expect(composedCardChange(composeDescriptorFixture(), next).cardId).toEqual(expect.any(String));
+  });
+
+  it('os quatro campos permitidos de um card ao mesmo tempo: vale, ainda um card só', () => {
+    const next = changed((d) => {
+      Object.assign(cardsOf(d)[3], {
+        name: 'Leite Integral 1L Tipo A',
+        price: '5,19',
+        originalPrice: '6,49',
+        unit: 'cx',
+      });
+    });
+
+    expect(composedCardChange(composeDescriptorFixture(), next).cardId).toBe(cardsOf(next)[3].id);
+  });
+
+  it('nada mudou: SPOT_OFFER_UNCHANGED', () => {
+    expect(refusedWith(composeDescriptorFixture())).toMatchObject({
+      code: 'SPOT_OFFER_UNCHANGED',
+    });
+  });
+
+  it('dois cards mudaram: SPOT_COMPOSED_CHANGE_INVALID', () => {
+    const next = changed((d) => {
+      cardsOf(d)[0].price = '17,90';
+      cardsOf(d)[1].price = '3,99';
+    });
+
+    expect(refusedWith(next)).toMatchObject(CHANGE_INVALID);
+  });
+
+  it.each([
+    ['o slogan', (d: SpotComposeDescriptor) => (d.speech.opening.text = 'Outra abertura!')],
+    ['a posição do card', (d: SpotComposeDescriptor) => (cardsOf(d)[0].rect.x = 0.1)],
+    ['a ordem da fala do card', (d: SpotComposeDescriptor) => (cardsOf(d)[5].spokenOrder = 6)],
+    ['a foto do card', (d: SpotComposeDescriptor) => (cardsOf(d)[0].galleryImageId = 'outra')],
+    ['o selo do card', (d: SpotComposeDescriptor) => (cardsOf(d)[1].badge = 'Novo')],
+    [
+      'o estilo do bloco de ofertas',
+      (d: SpotComposeDescriptor) => (composeBlock(d, 'offers').style.priceColor = '#FF0000'),
+    ],
+    ['o formato', (d: SpotComposeDescriptor) => (d.format = '4:5')],
+    ['o arranjo', (d: SpotComposeDescriptor) => (d.arrangement = 'blank')],
+    ['o personagem', (d: SpotComposeDescriptor) => (composeBlock(d, 'character').rect.y = 0.5)],
+    ['o fundo', (d: SpotComposeDescriptor) => (composeBlock(d, 'background').visible = false)],
+  ])(
+    'mudou também %s: SPOT_COMPOSED_CHANGE_INVALID, mesmo com o preço de um card certo',
+    (_n, change) => {
+      const next = changed((d) => {
+        cardsOf(d)[1].price = '3,99';
+        change(d);
+      });
+
+      expect(refusedWith(next)).toMatchObject(CHANGE_INVALID);
+    },
+  );
+
+  it('mudou só uma coisa fora dos campos permitidos, sem preço novo: SPOT_COMPOSED_CHANGE_INVALID e não SPOT_OFFER_UNCHANGED', () => {
+    const next = changed((d) => (d.speech.closing.text = 'Volte sempre!'));
+
+    expect(refusedWith(next)).toMatchObject(CHANGE_INVALID);
+  });
+
+  it('card novo ou card que saiu: SPOT_COMPOSED_CHANGE_INVALID', () => {
+    const added = changed((d) => {
+      const offers = composeBlock(d, 'offers');
+      offers.cards.push({ ...offers.cards[0], id: 'card-novo' });
+    });
+    const removed = changed((d) => composeBlock(d, 'offers').cards.pop());
+
+    expect(refusedWith(added)).toMatchObject(CHANGE_INVALID);
+    expect(refusedWith(removed)).toMatchObject(CHANGE_INVALID);
+  });
+
+  it('o id do card trocado por outro: SPOT_COMPOSED_CHANGE_INVALID', () => {
+    const next = changed((d) => (cardsOf(d)[0].id = 'outro-id'));
+
+    expect(refusedWith(next)).toMatchObject(CHANGE_INVALID);
+  });
+
+  it('um card mudou e a lista de cards perdeu a ordem: SPOT_COMPOSED_CHANGE_INVALID', () => {
+    const next = changed((d) => {
+      const offers = composeBlock(d, 'offers');
+      offers.cards.reverse();
+      offers.cards[0].price = '13,90';
+    });
+
+    expect(refusedWith(next)).toMatchObject(CHANGE_INVALID);
+  });
+
+  it('o descritor atual não é alterado', () => {
+    const current = composeDescriptorFixture();
+    const before = JSON.stringify(current);
+    composedCardChange(
+      current,
+      changed((d) => (cardsOf(d)[1].price = '3,99')),
+    );
+
+    expect(JSON.stringify(current)).toBe(before);
+  });
+});

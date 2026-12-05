@@ -111,15 +111,26 @@ describe('SpotCoverageDetectService', () => {
     expect(gemini.describeImages).not.toHaveBeenCalled();
   });
 
-  it('peça composta: a cobertura vem dos blocos, sem visão e sem linha no ledger', async () => {
+  it('peça composta: 422 SPOT_COMPOSED_OPERATION_UNAVAILABLE com "as regiões vêm da peça", sem visão e sem linha no ledger', async () => {
     process.env.MC_KIT_PROVIDER = 'gemini';
     const { service, gemini, ledger } = await setup({ artKind: 'composed' });
-    await expect(service.detect('u', 's')).resolves.toMatchObject({
-      regions: [],
-      error: 'A cobertura desta arte já vem do layout.',
+    await expect(service.detect('u', 's')).rejects.toMatchObject({
+      status: 422,
+      response: {
+        code: 'SPOT_COMPOSED_OPERATION_UNAVAILABLE',
+        message: 'Na peça composta, as regiões vêm da peça e não mudam aqui.',
+      },
     });
     expect(gemini.describeImages).not.toHaveBeenCalled();
     expect(ledger.recordPaidCall).not.toHaveBeenCalled();
+  });
+
+  it('peça composta em estado que já não edita: segue 422 da peça, e não o 409 do estado', async () => {
+    const { service } = await setup({ artKind: 'composed', status: 'generating' });
+    await expect(service.detect('u', 's')).rejects.toMatchObject({
+      status: 422,
+      response: { code: 'SPOT_COMPOSED_OPERATION_UNAVAILABLE' },
+    });
   });
 
   it('peça montada: ART_GENERATED, sem visão e sem linha no ledger', async () => {
