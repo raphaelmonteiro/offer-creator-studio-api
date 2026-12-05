@@ -87,6 +87,13 @@ describeIfE2eDb('Compor a peça: criar o vídeo e o preço mudou (e2e)', () => {
   const quoteOf = async (spotId: string, params: object) =>
     (await api.operation(spotId, 'quote', { operation: 'update_offer', params })).body.data;
 
+  /** A cotação do `update_offer` com a arte recapturada e o `confirm` dela: o corpo do `confirm` (para repetir) e a resposta. */
+  async function confirmRecapture(spotId: string, cardId: string, uploadId: string) {
+    const quote = await quoteOf(spotId, { offerBeatId: cardId, composedArtUploadId: uploadId });
+    const body = { quoteId: quote.quoteId, expectedRevision: quote.expectedRevision };
+    return { quote, body, confirmed: await api.operation(spotId, 'confirm', body) };
+  }
+
   it('sem token: 401 nas duas rotas multipart; com o modo desligado: 404 SPOT_COMPOSED_DISABLED; nenhum spot criado', async () => {
     const url = `${SPOT_COMPOSE_BASE}/drafts/${randomUUID()}/video`;
     const anonymous = await h.http().post(url);
@@ -145,9 +152,7 @@ describeIfE2eDb('Compor a peça: criar o vídeo e o preço mudou (e2e)', () => {
     const { upload, cardId, next } = await recapturedCoffee(spotId, draft.document, '13,90');
     const { uploadId } = upload.body.data;
 
-    const quote = await quoteOf(spotId, { offerBeatId: cardId, composedArtUploadId: uploadId });
-    const body = { quoteId: quote.quoteId, expectedRevision: quote.expectedRevision };
-    const confirmed = await api.operation(spotId, 'confirm', body);
+    const { quote, body, confirmed } = await confirmRecapture(spotId, cardId, uploadId);
     const replay = await api.operation(spotId, 'confirm', body);
 
     expect(upload.status).toBe(201);
@@ -205,7 +210,7 @@ describeIfE2eDb('Compor a peça: criar o vídeo e o preço mudou (e2e)', () => {
     expect(meta.usedAt).not.toBeNull();
   });
 
-  it('GC aos 31 dias: as três artes da versão do spot composto ficam e a arte recapturada sem uso sai (video_art_unreferenced)', async () => {
+  it('GC aos 31 dias: as artes das versões 1 e 2 do spot composto ficam (a corrente é a 2) e a arte recapturada sem uso sai (video_art_unreferenced)', async () => {
     const { draft, spotId } = await finalizedSpot();
     const [{ backId }] = await h.dataSource.query(
       `SELECT document->'art'->>'assetId' AS "backId" FROM mc_spot_versions WHERE "spotId" = $1`,
@@ -213,14 +218,22 @@ describeIfE2eDb('Compor a peça: criar o vídeo e o preço mudou (e2e)', () => {
     );
     const { frontId, flatId } = await splitComposedPlanes(h.dataSource, spotId, backId);
     made.uploads.push(frontId, flatId);
-    const unused = await recapturedCoffee(spotId, draft.document, '11,90');
-    const { uploadId } = unused.upload.body.data;
+    const second = await recapturedCoffee(spotId, draft.document, '13,90');
+    const secondId = second.upload.body.data.uploadId;
+    expect((await confirmRecapture(spotId, second.cardId, secondId)).confirmed.status).toBe(202);
+    const [current] = await h.dataSource.query(
+      `SELECT v.version FROM mc_spots s JOIN mc_spot_versions v ON v.id = s."currentVersionId" WHERE s.id = $1`,
+      [spotId],
+    );
+    const unused = await recapturedCoffee(spotId, second.next, '11,90');
+    const unusedId = unused.upload.body.data.uploadId;
 
     const selected = await gcWouldDelete(h.dataSource, new Date(Date.now() + 31 * DAY_MS));
 
-    const mine = new Set([backId, frontId, flatId, uploadId]);
+    expect(current.version).toBe(2);
+    const mine = new Set([backId, frontId, flatId, secondId, unusedId]);
     expect(selected.filter((item) => mine.has(item.assetId))).toEqual([
-      { assetId: uploadId, reason: 'video_art_unreferenced' },
+      { assetId: unusedId, reason: 'video_art_unreferenced' },
     ]);
   });
 });
