@@ -175,4 +175,17 @@ describeIf('clipe do provedor falso no modo "Compor a peça" (MC_TEST_FFMPEG=1)'
     });
     expect(result.framing.bbox).toMatchObject({ x: 0, w: 1 });
   });
+
+  it('o segundo defeito, que o primeiro escondia: o clipe de sempre sem corte (razão 8:7 do próprio clipe) fica com o fundo cinza opaco e o recorte o veta', async () => {
+    const result = await service(320 / 280).ingest(
+      ctx('full'),
+      await mockClipBuffer(runner, 2000, 'ok'),
+    );
+
+    expect(result.framing).toMatchObject({
+      ok: false,
+      reason: 'CUTOUT_LEFTOVER',
+      cutoutReasons: ['matte_full'],
+    });
+  });
 });
