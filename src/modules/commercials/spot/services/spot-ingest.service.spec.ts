@@ -1,25 +1,19 @@
-import { spawn } from 'child_process';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import * as sharp from 'sharp';
 import { FfmpegRunner } from '../../../../shared/ffmpeg/ffmpeg-runner';
-import { ClipContext } from './spot-clip-candidate.service';
 import { mockClipBuffer } from './spot-clip-mock';
 import { SpotComposedClipService } from './spot-composed-clip.service';
-import { SpotIngestService } from './spot-ingest.service';
-import { compiledFixture, spotDocFixture } from './spot-ops.fixture';
+import { ingestContext } from './spot-ingest-context.testutil';
+import { ingestServiceWith } from './spot-ingest-service.testutil';
+import { spotDocFixture } from './spot-ops.fixture';
+import { sineAudio } from './spot-sine-audio.testutil';
 
 const REAL = process.env.MC_TEST_FFMPEG === '1';
 const maybe = REAL ? describe : describe.skip;
 
 jest.setTimeout(120_000);
-
-const run = (args: string[]) =>
-  new Promise<void>((resolve, reject) => {
-    const p = spawn('ffmpeg', ['-y', '-loglevel', 'error', ...args]);
-    p.on('close', (c) => (c === 0 ? resolve() : reject(new Error(`ffmpeg ${c}`))));
-  });
 
 maybe('SpotIngestService — ffmpeg real (MC_TEST_FFMPEG=1)', () => {
   const ffmpeg = new FfmpegRunner({ get: (_k: string, d?: string) => d } as never);
@@ -29,9 +23,7 @@ maybe('SpotIngestService — ffmpeg real (MC_TEST_FFMPEG=1)', () => {
 
   beforeAll(async () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), 'spot-ingest-'));
-    const file = path.join(dir, 'a.mp3');
-    await run(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', file]);
-    audio = await fs.readFile(file);
+    audio = await sineAudio(dir);
     sent = await sharp({
       create: { width: 486, height: 459, channels: 3, background: '#808080' },
     })
@@ -41,40 +33,20 @@ maybe('SpotIngestService — ffmpeg real (MC_TEST_FFMPEG=1)', () => {
   afterAll(() => fs.rm(dir, { recursive: true, force: true }));
 
   function service(inspect = { status: 'ok', notes: [] as string[] }) {
-    const dataSource = {
-      getRepository: () => ({
-        findOneBy: async ({ id }: { id: string }) => ({ fileUrl: `/uploads/${id}` }),
-      }),
-    };
-    const storage = {
-      readUploadsFile: async (url: string) => (url.endsWith('audio-1') ? audio : sent),
-    };
-    const modelFacing = { build: async () => ({ image: sent, width: 486, height: 459 }) };
     const inspection = { needsFrames: () => false, inspect: jest.fn(async () => inspect) };
     return {
       inspection,
-      ingest: new SpotIngestService(
-        dataSource as never,
-        ffmpeg,
-        storage as never,
-        modelFacing as never,
-        inspection as never,
-        new SpotComposedClipService(ffmpeg, {} as never),
-        {} as never,
-      ),
+      ingest: ingestServiceWith({
+        runner: ffmpeg,
+        audio,
+        modelImage: { image: sent, width: 486, height: 459 },
+        composedClip: new SpotComposedClipService(ffmpeg, {} as never),
+        inspection,
+      }),
     };
   }
 
-  const ctx = (totalMs = 2000) =>
-    ({
-      spot: { id: 's', userId: 'u' },
-      version: { id: 'v' },
-      compiled: compiledFixture(totalMs),
-      document: spotDocFixture(),
-      candidate: { id: 'c' },
-      execution: { id: 'e', attempt: 1 },
-      engine: { aspectRatios: ['1:1'] },
-    }) as never as ClipContext;
+  const ctx = (totalMs = 2000) => ingestContext({ totalMs });
 
   it('corta ao áudio (clipe de 3 s vira 2 s), mede a SAÍDA real e guarda a janela', async () => {
     const result = await service().ingest.ingest(ctx(), await mockClipBuffer(ffmpeg, 3000, 'ok'));

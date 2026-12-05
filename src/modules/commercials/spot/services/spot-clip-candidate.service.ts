@@ -38,6 +38,7 @@ import {
   setSubmitted,
   submitFailureSettle,
 } from './spot-clip-asset';
+import { composedMockInputOf } from '../domain/spot-composed-mock-input';
 import { mockClipBuffer } from './spot-clip-mock';
 import { SpotIngestService } from './spot-ingest.service';
 import { spotFailureFrom } from './spot-failure';
@@ -230,7 +231,12 @@ export class SpotClipCandidateService {
   private async store(ctx: ClipContext, result: SpotClipResult): Promise<void> {
     const { spot, version, candidate } = ctx;
     const raw = isMock()
-      ? await mockClipBuffer(this.ffmpeg, ctx.compiled.totalMs, spotEngineMockScenario())
+      ? await mockClipBuffer(
+          this.ffmpeg,
+          ctx.compiled.totalMs,
+          spotEngineMockScenario(),
+          composedMockInputOf(ctx.document, ctx.composed, ctx.engine.aspectRatios),
+        )
       : await downloadClip(result.videoUrl, parseSpotConfig().downloadHosts);
     const ingested = await this.ingestor.ingest(ctx, raw);
     const measured = ingested.measured as { widthPx: number; heightPx: number; durationMs: number };

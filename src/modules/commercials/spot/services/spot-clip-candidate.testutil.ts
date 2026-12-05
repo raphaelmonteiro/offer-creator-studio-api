@@ -1,6 +1,6 @@
 import { SpotEngineMock } from './spot-engine-mock';
 import { SpotClipCandidateService } from './spot-clip-candidate.service';
-import { compiledFixture } from './spot-ops.fixture';
+import { compiledFixture, spotDocFixture } from './spot-ops.fixture';
 
 /** Montagem comum dos specs do `SpotClipCandidateService` (submit, poll e o modo "Compor a peça"); sem banco e sem rede. */
 
@@ -85,6 +85,7 @@ export function setup(
     spot: { id: 's1', userId: 'u1', title: 'Spot' },
     version: { id: 'v1', version: 1 },
     compiled: compiledFixture(18_181),
+    document: spotDocFixture(),
     candidate: {
       id: 'c0',
       round: 0,
