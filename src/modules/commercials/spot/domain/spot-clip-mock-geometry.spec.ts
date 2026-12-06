@@ -10,11 +10,9 @@ import type { MockClipComposed } from './spot-clip-mock-geometry';
 import { judgeFraming, motionBox } from './spot-framing';
 import type { FrameEdge } from './spot-framing';
 import type { SpotComposeFraming } from './spot-compose-descriptor';
-
-/** As razões do motor Hedra (`spot-engines.ts`) e três retângulos sem razão aceita (motor sem o campo). */
-const HEDRA_RATIOS = ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'];
+import { HEDRA_ASPECT_RATIOS } from './spot-hedra-aspect-ratios.testutil';
 const RATIOS: Array<[string, number]> = [
-  ...HEDRA_RATIOS.map((label): [string, number] => {
+  ...HEDRA_ASPECT_RATIOS.map((label): [string, number] => {
     const [w, h] = label.split(':').map(Number);
     return [label, w / h];
   }),

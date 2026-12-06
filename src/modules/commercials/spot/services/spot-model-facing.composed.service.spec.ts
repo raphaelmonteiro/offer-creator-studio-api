@@ -7,9 +7,7 @@ import {
   makeFacingFigure,
 } from './spot-model-facing.testutil';
 import type { SpotComposedCharacter } from '../domain/spot-composed-character';
-
-/** Razões que a Hedra aceita (design do spot-ator-unico, 8.1). */
-const HEDRA = ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'];
+import { HEDRA_ASPECT_RATIOS } from '../domain/spot-hedra-aspect-ratios.testutil';
 const KEY_GREEN = [0, 177, 64];
 const KEY_BLUE = [0, 71, 187];
 
@@ -24,7 +22,7 @@ async function build(
   return new SpotModelFacingService().build({
     art: await makeFacingArt(),
     document: facingDocument(),
-    aspectRatios: options.aspectRatios === undefined ? HEDRA : options.aspectRatios,
+    aspectRatios: options.aspectRatios === undefined ? HEDRA_ASPECT_RATIOS : options.aspectRatios,
     ...(figure ? { characterCutout: figure } : {}),
     ...(composedCharacter ? { composedCharacter } : {}),
   });

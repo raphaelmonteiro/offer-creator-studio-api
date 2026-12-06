@@ -15,6 +15,7 @@ import { ingestContext } from './spot-ingest-context.testutil';
 import { ingestServiceWith } from './spot-ingest-service.testutil';
 import { sineAudio } from './spot-sine-audio.testutil';
 import { webmFirstFrame } from './spot-webm-first-frame.testutil';
+import { HEDRA_ASPECT_RATIOS } from '../domain/spot-hedra-aspect-ratios.testutil';
 
 /**
  * O clipe do provedor falso no modo "Compor a peça", com ffmpeg REAL, do clipe falso ao ingest com matte (change 62, task
@@ -26,7 +27,6 @@ const describeIf = FFMPEG_FIXTURES_ENABLED ? describe : describe.skip;
 jest.setTimeout(180_000);
 
 const KEY = '#00B140' as const;
-const HEDRA_RATIOS = ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'];
 describeIf('clipe do provedor falso no modo "Compor a peça" (MC_TEST_FFMPEG=1)', () => {
   const runner = new FfmpegRunner({ get: (_key: string, fallback?: string) => fallback } as never);
   let dir: string;
@@ -56,7 +56,7 @@ describeIf('clipe do provedor falso no modo "Compor a peça" (MC_TEST_FFMPEG=1)'
   const ctx = (framing: SpotClipComposed['framing']) =>
     ingestContext({
       region: { x: 0.1, y: 0.1, w: 0.5, h: 0.8 },
-      aspectRatios: HEDRA_RATIOS,
+      aspectRatios: HEDRA_ASPECT_RATIOS,
       composed: { keyColor: KEY, framing },
     });
 
@@ -69,7 +69,10 @@ describeIf('clipe do provedor falso no modo "Compor a peça" (MC_TEST_FFMPEG=1)'
     f.data[(y * f.width + x) * 4 + 3];
 
   it.each(
-    HEDRA_RATIOS.map((label) => [label, Number(label.split(':')[0]) / Number(label.split(':')[1])]),
+    HEDRA_ASPECT_RATIOS.map((label) => [
+      label,
+      Number(label.split(':')[0]) / Number(label.split(':')[1]),
+    ]),
   )(
     'razão %s, personagem inteiro: o enquadramento e o recorte passam e o clipe sai em WebM com alfa',
     async (_label, ratio) => {

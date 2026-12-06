@@ -1,5 +1,6 @@
 import { windowOf, SpotAssemblyJobService } from './spot-assembly-job.service';
 import { compiledFixture, spotDocFixture } from './spot-ops.fixture';
+import { HEDRA_ASPECT_RATIOS } from '../domain/spot-hedra-aspect-ratios.testutil';
 
 type Row = Record<string, any>;
 
@@ -73,7 +74,7 @@ describe('SpotAssemblyJobService', () => {
         clipAssetId: 'clip-1',
         versionNumber: 2,
         window: { scale: 0.97, dx: 3, dy: -2 },
-        engineAspectRatios: ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'],
+        engineAspectRatios: HEDRA_ASPECT_RATIOS,
       }),
     );
     expect(moves).toEqual([

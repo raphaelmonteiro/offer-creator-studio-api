@@ -4,16 +4,16 @@ import { composedEnginePlacement } from './spot-composed-engine-placement';
 import { composedEngineWindow, SPOT_ENGINE_SIDE_GAP } from './spot-composed-engine-window';
 import { judgeFraming } from './spot-framing';
 import type { FractionBoxLike } from './spot-framing';
+import { HEDRA_ASPECT_RATIOS } from './spot-hedra-aspect-ratios.testutil';
 
 /**
  * A varredura da regra da janela do motor (62, task 1.22, L-25), SEM passar pelo clipe falso (que não sabe onde está a figura:
  * `design.md`, "B3"): para cada enquadramento, lista de razões, proporção e altura da figura, a caixa em repouso que sai do
  * posicionamento tem a folga da regra, e essa caixa alargada pela amplitude suposta do motor passa em `judgeFraming`.
  */
-const HEDRA = ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'];
 const FRAMINGS: SpotComposeFraming[] = ['full', 'edge_cut', 'half_body', 'bust'];
 const LISTS: Array<[string, string[] | null]> = [
-  ['a lista da Hedra', HEDRA],
+  ['a lista da Hedra', HEDRA_ASPECT_RATIOS],
   ['uma razão só (16:9)', ['16:9']],
   ['motor sem lista', null],
 ];
@@ -97,8 +97,12 @@ describe('a janela do motor, varredura (62, 1.22): folga e conferência de enqua
   });
 
   it.each<[string, number, string[] | null]>([
-    ['figura encolhida (nenhuma razão da Hedra dá a folga), proporção 2,5', 2.5, HEDRA],
-    ['figura encolhida, proporção 3', 3, HEDRA],
+    [
+      'figura encolhida (nenhuma razão da Hedra dá a folga), proporção 2,5',
+      2.5,
+      HEDRA_ASPECT_RATIOS,
+    ],
+    ['figura encolhida, proporção 3', 3, HEDRA_ASPECT_RATIOS],
     ['motor sem lista, proporção 1,129', 1.129, null],
     ['motor sem lista, proporção 0,35', 0.35, null],
   ])(

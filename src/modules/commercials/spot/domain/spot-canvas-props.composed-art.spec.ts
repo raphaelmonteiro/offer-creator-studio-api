@@ -4,6 +4,7 @@ import { composeBlock, composeDescriptorFixture } from './spot-compose-descripto
 import { composedSpotDocument } from './spot-composed-document.testutil';
 import { buildSpotCanvasProps } from './spot-canvas-props';
 import type { SpotDocument } from './spot-document';
+import { HEDRA_ASPECT_RATIOS } from './spot-hedra-aspect-ratios.testutil';
 
 const SIZE = { width: 1080, height: 1920 };
 const urls = {
@@ -71,7 +72,7 @@ describe('buildSpotCanvasProps do spot composto: os planos e o personagem com al
     expect(spotCanvasPropsIssues(props)).toEqual([]);
   });
 
-  it('com a lista da Hedra, a caixa leva a razão da imagem do motor (a proporção 0,75 do retângulo vai em 16:9): a engineAspectRatios muda o clip.box', () => {
+  it('com a lista da Hedra, a caixa leva a razão da imagem do motor (a proporção 0,75 do retângulo vai em 4:3, a razão pedida é 1,125): a engineAspectRatios muda o clip.box', () => {
     const descriptor = composeDescriptorFixture();
     composeBlock(descriptor, 'character').rect = { x: 0.05, y: 0.82, w: 0.4, h: 0.3 };
     const document = composedSpotDocument(descriptor);
@@ -79,7 +80,7 @@ describe('buildSpotCanvasProps do spot composto: os planos e o personagem com al
       document,
       compiled: compiledFor(document),
       urls,
-      engineAspectRatios: ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'],
+      engineAspectRatios: HEDRA_ASPECT_RATIOS,
     });
 
     expect(props.clip?.box).toEqual({ x: -157, y: 1510, w: 853, h: 640 });

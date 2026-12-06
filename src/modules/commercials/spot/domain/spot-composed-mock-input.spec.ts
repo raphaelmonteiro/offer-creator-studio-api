@@ -3,8 +3,7 @@ import { composedEngineWindow } from './spot-composed-engine-window';
 import { composedMockInputOf } from './spot-composed-mock-input';
 import { composedSpotDocument } from './spot-composed-document.testutil';
 import { composeBlock, composeDescriptorFixture } from './spot-compose-descriptor.testutil';
-
-const HEDRA_RATIOS = ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'];
+import { HEDRA_ASPECT_RATIOS } from './spot-hedra-aspect-ratios.testutil';
 const KEY = '#00B140' as const;
 
 describe('composedMockInputOf: o que o clipe falso lê do contexto (62, 1.21)', () => {
@@ -13,11 +12,11 @@ describe('composedMockInputOf: o que o clipe falso lê do contexto (62, 1.21)', 
   it('a razão é a da imagem do motor: a janela do retângulo do personagem (1:1 da semente, a mais estreita que deixa 20 % de folga)', () => {
     const { targetAspect } = composedCharacterOf(document)!;
 
-    expect(composedMockInputOf(document, { keyColor: KEY }, HEDRA_RATIOS)).toEqual({
+    expect(composedMockInputOf(document, { keyColor: KEY }, HEDRA_ASPECT_RATIOS)).toEqual({
       keyColor: KEY,
-      ratio: composedEngineWindow(targetAspect, HEDRA_RATIOS).ratio,
+      ratio: composedEngineWindow(targetAspect, HEDRA_ASPECT_RATIOS).ratio,
     });
-    expect(composedMockInputOf(document, { keyColor: KEY }, HEDRA_RATIOS)?.ratio).toBe(1);
+    expect(composedMockInputOf(document, { keyColor: KEY }, HEDRA_ASPECT_RATIOS)?.ratio).toBe(1);
   });
 
   it('o retângulo do personagem de outra proporção escolhe outra razão aceita (0,8 x 0,35 da peça, proporção 1,29 → 21:9)', () => {
@@ -25,7 +24,7 @@ describe('composedMockInputOf: o que o clipe falso lê do contexto (62, 1.21)', 
     composeBlock(descriptor, 'character').rect = { x: 0.1, y: 0.5, w: 0.8, h: 0.35 };
     const wide = composedSpotDocument(descriptor);
 
-    expect(composedMockInputOf(wide, { keyColor: KEY }, HEDRA_RATIOS)?.ratio).toBeCloseTo(
+    expect(composedMockInputOf(wide, { keyColor: KEY }, HEDRA_ASPECT_RATIOS)?.ratio).toBeCloseTo(
       21 / 9,
       5,
     );
@@ -41,6 +40,6 @@ describe('composedMockInputOf: o que o clipe falso lê do contexto (62, 1.21)', 
   });
 
   it('sem `composed` no contexto o clipe segue o de sempre', () => {
-    expect(composedMockInputOf(document, undefined, HEDRA_RATIOS)).toBeUndefined();
+    expect(composedMockInputOf(document, undefined, HEDRA_ASPECT_RATIOS)).toBeUndefined();
   });
 });

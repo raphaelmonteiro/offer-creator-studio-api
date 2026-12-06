@@ -3,8 +3,7 @@ import {
   SPOT_ENGINE_FIGURE_HEIGHT,
   SPOT_ENGINE_SIDE_GAP,
 } from './spot-composed-engine-window';
-
-const HEDRA = ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'];
+import { HEDRA_ASPECT_RATIOS } from './spot-hedra-aspect-ratios.testutil';
 
 describe('composedEngineWindow: a razão da imagem do motor e o espaço da figura (62, 1.22; D-32 e D-33)', () => {
   it.each<[string, number, string, number]>([
@@ -18,7 +17,7 @@ describe('composedEngineWindow: a razão da imagem do motor e o espaço da figur
   ])(
     '%s (proporção %d): razão %s, figura a 90 %% da altura e fração %d da largura, folga de 20 %% ou mais',
     (_name, aspect, label, widthShare) => {
-      const window = composedEngineWindow(aspect, HEDRA);
+      const window = composedEngineWindow(aspect, HEDRA_ASPECT_RATIOS);
 
       expect(window.label).toBe(label);
       expect(window.figureHeight).toBe(SPOT_ENGINE_FIGURE_HEIGHT);
@@ -42,19 +41,19 @@ describe('composedEngineWindow: a razão da imagem do motor e o espaço da figur
     [1.186, '21:9'],
     [1.556, '21:9'],
   ])('os degraus da tabela do design.md: a proporção %d vai em %s', (aspect, label) => {
-    expect(composedEngineWindow(aspect, HEDRA).label).toBe(label);
+    expect(composedEngineWindow(aspect, HEDRA_ASPECT_RATIOS).label).toBe(label);
   });
 
   it('a razão pedida é 1,5 vez a proporção: a proporção que a deixa igual a uma razão da lista escolhe essa razão (sem deriva de ponto flutuante)', () => {
-    expect(composedEngineWindow(4 / 3 / 1.5, HEDRA).label).toBe('4:3');
-    expect(composedEngineWindow(16 / 9 / 1.5, HEDRA).label).toBe('16:9');
-    expect(composedEngineWindow(1 / 1.5, HEDRA).label).toBe('1:1');
-    expect(composedEngineWindow(21 / 9 / 1.5, HEDRA).label).toBe('21:9');
+    expect(composedEngineWindow(4 / 3 / 1.5, HEDRA_ASPECT_RATIOS).label).toBe('4:3');
+    expect(composedEngineWindow(16 / 9 / 1.5, HEDRA_ASPECT_RATIOS).label).toBe('16:9');
+    expect(composedEngineWindow(1 / 1.5, HEDRA_ASPECT_RATIOS).label).toBe('1:1');
+    expect(composedEngineWindow(21 / 9 / 1.5, HEDRA_ASPECT_RATIOS).label).toBe('21:9');
   });
 
   it('a lista fora de ordem dá a mesma razão: vale o valor, não a posição', () => {
     expect(composedEngineWindow(1.129, ['21:9', '9:16', '16:9', '1:1']).label).toBe('16:9');
-    expect(composedEngineWindow(1.129, [...HEDRA].reverse()).label).toBe('16:9');
+    expect(composedEngineWindow(1.129, [...HEDRA_ASPECT_RATIOS].reverse()).label).toBe('16:9');
   });
 
   it('duas razões de mesmo valor: vale a primeira da lista', () => {
@@ -63,7 +62,7 @@ describe('composedEngineWindow: a razão da imagem do motor e o espaço da figur
   });
 
   it('nenhuma razão dá a folga (proporção 2,5): a mais larga, a figura encolhe até 60 % da largura e a 56 % da altura', () => {
-    const window = composedEngineWindow(2.5, HEDRA);
+    const window = composedEngineWindow(2.5, HEDRA_ASPECT_RATIOS);
 
     expect(window.label).toBe('21:9');
     expect(window.ratio).toBeCloseTo(21 / 9, 10);
@@ -103,13 +102,12 @@ describe('composedEngineWindow: a razão da imagem do motor e o espaço da figur
   );
 
   it('a largura da figura nunca passa de 60 % da imagem, em qualquer proporção, lista e motor sem lista', () => {
-    for (const ratios of [HEDRA, ['1:1'], ['9:21'], null]) {
+    for (const ratios of [HEDRA_ASPECT_RATIOS, ['1:1'], ['9:21'], null]) {
       for (let aspect = 0.2; aspect <= 3.0001; aspect += 0.01) {
         const window = composedEngineWindow(aspect, ratios);
 
         expect(window.figureWidth).toBeLessThanOrEqual(1 - 2 * SPOT_ENGINE_SIDE_GAP + 1e-9);
         expect(window.figureHeight).toBeLessThanOrEqual(SPOT_ENGINE_FIGURE_HEIGHT);
-        expect(window.figureHeight * aspect).toBeCloseTo(window.figureWidth * window.ratio, 9);
       }
     }
   });

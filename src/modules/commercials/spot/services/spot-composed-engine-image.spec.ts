@@ -1,9 +1,7 @@
 import { composedEngineImage } from './spot-composed-engine-image';
 import { engineCutoutOf } from './spot-composed-engine-cutout.testutil';
 import type { SpotComposeFraming } from '../domain/spot-compose-descriptor';
-
-/** As razões que a Hedra aceita (`spot-engines.ts`). */
-const HEDRA = ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'];
+import { HEDRA_ASPECT_RATIOS } from '../domain/spot-hedra-aspect-ratios.testutil';
 
 interface Size {
   width: number;
@@ -31,7 +29,7 @@ async function imageOf(args: {
       cutRatio: cut ? cutRatio : null,
       targetAspect: args.targetAspect,
     },
-    aspectRatios: args.aspectRatios === undefined ? HEDRA : args.aspectRatios,
+    aspectRatios: args.aspectRatios === undefined ? HEDRA_ASPECT_RATIOS : args.aspectRatios,
   });
 }
 

@@ -2,6 +2,7 @@ import { composedSpotDocument } from '../domain/spot-composed-document.testutil'
 import { SpotEngineMock } from './spot-engine-mock';
 import { mockClipBuffer } from './spot-clip-mock';
 import { input, setup } from './spot-clip-candidate.testutil';
+import { HEDRA_ASPECT_RATIOS } from '../domain/spot-hedra-aspect-ratios.testutil';
 
 jest.mock('./spot-clip-mock', () => ({
   mockClipBuffer: jest.fn(async () => Buffer.from('mp4')),
@@ -86,14 +87,13 @@ describe('SpotClipCandidateService no modo "Compor a peça" (change 61, task 1.9
 
   describe('o clipe do provedor falso (task 1.21)', () => {
     const mockedClip = mockClipBuffer as jest.Mock;
-    const HEDRA_RATIOS = ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'];
 
     function composedSetup() {
       const made = setup();
       const ctx = made.ctx as unknown as Record<string, unknown>;
       ctx.document = composedSpotDocument();
       ctx.composed = { keyColor: '#0047BB', framing: 'bust' };
-      ctx.engine = { ...(ctx.engine as object), aspectRatios: HEDRA_RATIOS };
+      ctx.engine = { ...(ctx.engine as object), aspectRatios: HEDRA_ASPECT_RATIOS };
       made.ctx.candidate.providerRequestId = 'mock-hedra_c3-1';
       mockedClip.mockClear();
       return made;
