@@ -13,7 +13,7 @@ const NO_DOCUMENT = {
 };
 
 // O pipe global devolve o corpo `{}` sem validar (smart-validation.pipe.ts), então o serviço recebe o DTO sem campos.
-describe('rascunho do "Compor a peça": corpo sem document (DT-284)', () => {
+describe('rascunho do "Compor a peça": corpo sem document (DT-297)', () => {
   it.each([
     ['ausente', {}],
     ['null', { document: null }],

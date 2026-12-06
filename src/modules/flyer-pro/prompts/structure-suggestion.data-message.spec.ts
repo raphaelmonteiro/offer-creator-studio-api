@@ -47,8 +47,8 @@ describe('buildStructureDataMessage: o encarte de 8 itens com um sugerido do mot
 
   it('Encarte de 8 itens com um sugerido: a página 1 com 1 célula em sugeridos do motor, a 2 com 0, e a observação de capa, última, cabeçalho e rodapé', () => {
     expect(message).toContain(
-      'PÁGINAS (página | capacidade em células | ocupadas | dessas, em sugeridos do motor | observação)\n' +
-        '1 | 8 | 6 | 1 | capa, com cabeçalho\n2 | 8 | 2 | 0 | última, com rodapé',
+      'PÁGINAS (página | capacidade em células | ocupadas | vazias | dessas, em sugeridos do motor | observação)\n' +
+        '1 | 8 | 6 | 2 | 1 | capa, com cabeçalho\n2 | 8 | 2 | 6 | 0 | última, com rodapé',
     );
   });
 
@@ -149,7 +149,7 @@ describe('buildStructureDataMessage: os detalhes do texto', () => {
     });
     const message = buildStructureDataMessage(exampleAiRequest({ request }));
     expect(message).toContain(
-      '1 | 8 | 6 | 0 | capa, com cabeçalho\n2 | 8 | 2 | 4 | última, com rodapé',
+      '1 | 8 | 6 | 2 | 0 | capa, com cabeçalho\n2 | 8 | 2 | 6 | 4 | última, com rodapé',
     );
   });
 
@@ -173,7 +173,7 @@ describe('buildStructureDataMessage: os detalhes do texto', () => {
     expect(message).toContain('folha dupla 54x40 | 4 páginas');
     expect(message).toContain('PRODUTOS SEM LUGAR HOJE: 3\nTETO DE DESTAQUES NOVOS: 5');
     expect(message).toContain(
-      '2 | 8 | 0 | 0 | -\n3 | 8 | 0 | 0 | -\n4 | 8 | 0 | 0 | última, face externa, junto da capa, com rodapé',
+      '2 | 8 | 0 | 8 | 0 | -\n3 | 8 | 0 | 8 | 0 | -\n4 | 8 | 0 | 8 | 0 | última, face externa, junto da capa, com rodapé',
     );
     expect(
       buildStructureDataMessage({ ...wide, pageCount: 1, pages: [wide.pages[3]] }),
@@ -269,5 +269,42 @@ describe('buildStructureDataMessage: texto do usuário como dado', () => {
     expect(
       linesOf(message).filter((line) => line.startsWith('SEÇÕES NA ORDEM ATUAL')),
     ).toHaveLength(1);
+  });
+});
+
+describe('buildStructureDataMessage: a coluna "vazias" de cada página (Posições vazias no pedido e na mensagem de dados)', () => {
+  const withPages = (pages: [number, number][]) => {
+    const base = exampleRequest();
+    const request = {
+      ...base,
+      pages: pages.map(([capacityCells, usedCells], index) => ({
+        page: index + 1,
+        capacityCells,
+        usedCells,
+        header: index === 0,
+        footer: index === pages.length - 1,
+      })),
+    };
+    return buildStructureDataMessage(exampleAiRequest({ request }));
+  };
+
+  it('Vazias na mensagem de dados: a página 2 do caso (88 de capacidade, 81 ocupadas) traz 7 vazias e a 1 (88 e 88) traz 0', () => {
+    const message = withPages([
+      [88, 88],
+      [88, 81],
+    ]);
+    expect(message).toContain(
+      'PÁGINAS (página | capacidade em células | ocupadas | vazias | dessas, em sugeridos do motor | observação)\n' +
+        '1 | 88 | 88 | 0 | 0 | capa, com cabeçalho\n2 | 88 | 81 | 7 | 0 | última, com rodapé',
+    );
+  });
+
+  it('Excedente não dá vazias negativas: 160 ocupadas em 130 de capacidade traz vazias 0', () => {
+    const message = withPages([
+      [130, 160],
+      [88, 88],
+    ]);
+    expect(message).toContain('1 | 130 | 160 | 0 | 0 | capa, com cabeçalho');
+    expect(message).not.toContain('-30');
   });
 });

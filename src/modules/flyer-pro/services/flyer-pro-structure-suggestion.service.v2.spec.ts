@@ -51,7 +51,7 @@ describe('FlyerProStructureSuggestionService: os campos da versão 2 (Campos da 
       { itemId: LINGUICA_ID, reason: expect.stringMatching(/^\[simulado\] /) },
     ]);
     expect(view.campaign).toEqual({ kind: 'discount', label: '[simulado] desconto' });
-    expect(view.promptVersion).toBe(2);
+    expect(view.promptVersion).toBe(3);
   });
 
   it('Seção esquecida pela IA: o provedor devolve só s3 e s2, e Hortifruti vem no fim com page nulo, motivo vazio e sem ordem', async () => {
