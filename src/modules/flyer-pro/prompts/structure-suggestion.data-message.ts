@@ -93,8 +93,12 @@ function pageNote(page: StructureAiPage, request: StructureAiRequest): string {
   return notes.length > 0 ? notes.join(', ') : '-';
 }
 
+/** As posições vazias da página: a capacidade menos as ocupadas, nunca abaixo de 0 (produto sem lugar passa da capacidade). */
+const emptyCells = (page: StructureAiPage): number =>
+  Math.max(0, page.capacityCells - page.usedCells);
+
 const pageLine = (page: StructureAiPage, request: StructureAiRequest) =>
-  `${page.page} | ${page.capacityCells} | ${page.usedCells} | ${page.suggestedCells} | ${pageNote(page, request)}`;
+  `${page.page} | ${page.capacityCells} | ${page.usedCells} | ${emptyCells(page)} | ${page.suggestedCells} | ${pageNote(page, request)}`;
 
 /** A seção: apelido, título, itens (com a cota quando existe), células, página atual e se o usuário a fixou. */
 function sectionLine(section: StructureAiSection): string {
@@ -133,7 +137,7 @@ export function buildStructureDataMessage(request: StructureAiRequest): string {
     `ENCARTE: ${oneLine(request.documentName)} | ${formatLabel(request.format)} | ${pagesText(request.pageCount)} | cards no nível ${request.level} de 3`,
     `PRODUTOS SEM LUGAR HOJE: ${request.unplaced}`,
     `TETO DE DESTAQUES NOVOS: ${request.maxHeroes}`,
-    'PÁGINAS (página | capacidade em células | ocupadas | dessas, em sugeridos do motor | observação)',
+    'PÁGINAS (página | capacidade em células | ocupadas | vazias | dessas, em sugeridos do motor | observação)',
     ...request.pages.map((page) => pageLine(page, request)),
     'SEÇÕES NA ORDEM ATUAL (id | título | itens | células | página atual | fixada)',
     ...request.sections.map(sectionLine),

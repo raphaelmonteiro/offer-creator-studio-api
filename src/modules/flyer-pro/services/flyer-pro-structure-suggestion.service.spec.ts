@@ -28,7 +28,7 @@ describe('FlyerProStructureSuggestionService: o pedido de exemplo com o provedor
       stateDigest: '5b1f0c9a27d3e846',
       source: 'mock',
       model: 'mock',
-      promptVersion: 2,
+      promptVersion: 3,
       noChange: false,
       discarded: [],
       basedOn: { items: 8, sections: 3, clientFlyers: 0 },
