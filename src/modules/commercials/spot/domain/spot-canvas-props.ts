@@ -47,6 +47,11 @@ export interface BuildCanvasPropsInput {
   } & SpotComposedCanvasUrls;
   /** Janela estimada no ingest (1.10); sem ela o clipe cobre a região. */
   window?: { scale: number; dx: number; dy: number };
+  /**
+   * Só no spot composto (change 62, task 1.22): as razões que o motor da tomada aceita (`null` ou ausente = motor sem
+   * lista), de onde sai a caixa do personagem, a mesma janela da imagem que o motor recebeu.
+   */
+  engineAspectRatios?: string[] | null;
 }
 
 /** Camadas por cima do clipe: em `full_frame` todos os blocos; em `over_art` só os redesenhados por código. */
@@ -106,7 +111,7 @@ function highlightsOf(
  * o clipe é recortado à região (quadro inteiro em `full_frame`) com feather nas bordas internas;
  * o destaque usa a janela de fala de cada beat (`compiled.highlights`). No spot de arte composta o
  * destaque é `lift` (sem moldura), na foto do card (`:photo`) e não nas faixas `:name` e `:price`, e a arte é o plano de
- * trás: o plano da frente, o personagem com alfa (`clip.alpha` e `clip.box`), a arte achatada em `highlightSrc` e a
+ * trás: o plano da frente, o personagem com alfa (`clip.alpha` e `clip.box`, a caixa da imagem do motor levada à peça), a arte achatada em `highlightSrc` e a
  * camada de cada destaque (`under_clip` no card de bloco abaixo do personagem) entram só nele (change 62, task 1.9).
  */
 export function buildSpotCanvasProps(input: BuildCanvasPropsInput): SpotCanvasProps {
@@ -116,7 +121,7 @@ export function buildSpotCanvasProps(input: BuildCanvasPropsInput): SpotCanvasPr
   const region = full
     ? { x: 0, y: 0, w: size.width, h: size.height }
     : fractionToPx(document.region, size);
-  const parts = composedCanvasParts(document, input.urls, size);
+  const parts = composedCanvasParts(document, input.urls, size, input.engineAspectRatios ?? null);
   return {
     width: size.width,
     height: size.height,

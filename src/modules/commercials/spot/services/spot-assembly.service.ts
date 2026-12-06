@@ -26,6 +26,8 @@ export interface AssembleArgs {
   clipAssetId: string;
   /** Janela estimada no ingest (1.10). */
   window?: { scale: number; dx: number; dy: number };
+  /** As razões que o motor da tomada escolhida aceita; só o spot composto as usa (a caixa do personagem, task 1.22). */
+  engineAspectRatios?: string[] | null;
   onProgress?: (pct: number) => Promise<void> | void;
 }
 
@@ -100,6 +102,7 @@ export class SpotAssemblyService {
           : {}),
       },
       window: args.window,
+      engineAspectRatios: args.engineAspectRatios,
     });
     const tempDir = await this.ffmpeg.createTempDir('spot-assembly-');
     try {

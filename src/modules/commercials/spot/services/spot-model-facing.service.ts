@@ -30,7 +30,8 @@ export interface ModelFacingInput {
   characterCutout?: Buffer;
   /**
    * Modo "Compor a peça" (change 61, D-17): a imagem do motor é a figura do enquadramento (`characterCutout`, a figura
-   * inteira) sobre a cor-chave, na razão de `aspectRatios` mais próxima do retângulo; `art` e `document` não entram.
+   * inteira) sobre a cor-chave, na janela do motor (`composedEngineWindow`, task 1.22 da 62: a razão de `aspectRatios` mais
+   * estreita que deixa 20 % de folga de cada lado); `art` e `document` não entram.
    * Sem ele, a entrada é a de hoje.
    * Sem `characterCutout`, ou sem cor-chave segura, lança `SPOT_CHARACTER_CUTOUT_FAILED` antes de qualquer chamada ao motor.
    */
@@ -41,7 +42,7 @@ export interface ModelFacingResult {
   image: Buffer;
   width: number;
   height: number;
-  /** Razão enviada ao motor (a suportada mais próxima), `null` quando o motor não tem o campo. */
+  /** Razão enviada ao motor (a suportada mais próxima da região; no modo composto, a da janela do motor), `null` quando o motor não tem o campo. */
   aspectRatio: string | null;
   /** Blocos cobertos (+4 px) trocados por cor lisa; vazio em `over_art`. */
   maskedBoxes: PxBox[];

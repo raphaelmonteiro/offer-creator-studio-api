@@ -3,7 +3,19 @@ import { compiledFixture, spotDocFixture } from './spot-ops.fixture';
 
 type Row = Record<string, any>;
 
-function setup(opts: { status?: string; assemble?: jest.Mock } = {}) {
+/** A transação do estado: o `update` encadeado do `SpotStateService` que o teste não observa. */
+const manager = {
+  createQueryBuilder: () => {
+    const qb: Record<string, unknown> = {};
+    for (const m of ['update', 'set', 'where']) qb[m] = () => qb;
+    qb.execute = async () => ({ affected: 1 });
+    return qb;
+  },
+};
+
+function setup(
+  opts: { status?: string; assemble?: jest.Mock; engineKey?: 'hedra_c3' | 'omnihuman_v2' } = {},
+) {
   const version: Row = {
     id: 'v1',
     spotId: 's1',
@@ -21,20 +33,13 @@ function setup(opts: { status?: string; assemble?: jest.Mock } = {}) {
       {
         findOneBy: async () => ({
           id: 'c0',
+          engineKey: opts.engineKey ?? 'hedra_c3',
           assetId: 'clip-1',
           measured: { window: { scale: 0.97, dx: 3, dy: -2, score: 0.8 } },
         }),
       },
     ],
   ]);
-  const manager = {
-    createQueryBuilder: () => {
-      const qb: Record<string, unknown> = {};
-      for (const m of ['update', 'set', 'where']) qb[m] = () => qb;
-      qb.execute = async () => ({ affected: 1 });
-      return qb;
-    },
-  };
   const dataSource = {
     getRepository: (e: { name: string }) => repos.get(e.name),
     transaction: (fn: (m: unknown) => unknown) => fn(manager),
@@ -68,6 +73,7 @@ describe('SpotAssemblyJobService', () => {
         clipAssetId: 'clip-1',
         versionNumber: 2,
         window: { scale: 0.97, dx: 3, dy: -2 },
+        engineAspectRatios: ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'],
       }),
     );
     expect(moves).toEqual([
@@ -77,6 +83,14 @@ describe('SpotAssemblyJobService', () => {
         patch: expect.objectContaining({ deliveredAssetId: 'final-1' }),
       }),
     ]);
+  });
+
+  it('motor sem lista de razões (omnihuman_v2): a montagem recebe engineAspectRatios nulo, a caixa do personagem usa a razão exata', async () => {
+    const { service, assembly } = setup({ engineKey: 'omnihuman_v2' });
+    await service.run(job);
+    expect(assembly.assemble).toHaveBeenCalledWith(
+      expect.objectContaining({ engineAspectRatios: null }),
+    );
   });
 
   it('job repetido ou atrasado (versão fora de assembling) é no-op: nada é montado', async () => {

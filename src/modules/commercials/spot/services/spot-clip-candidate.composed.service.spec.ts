@@ -99,13 +99,13 @@ describe('SpotClipCandidateService no modo "Compor a peça" (change 61, task 1.9
       return made;
     }
 
-    it('no modo novo o clipe falso sai na cor-chave e na razão da imagem do motor (9:16 do retângulo da semente)', async () => {
+    it('no modo novo o clipe falso sai na cor-chave e na razão da imagem do motor (1:1, a janela do retângulo da semente)', async () => {
       const { service, ctx } = composedSetup();
       await service.poll(ctx);
       expect(mockedClip).toHaveBeenCalledTimes(1);
       expect(mockedClip).toHaveBeenCalledWith(expect.anything(), 18_181, 'ok', {
         keyColor: '#0047BB',
-        ratio: 9 / 16,
+        ratio: 1,
       });
     });
 

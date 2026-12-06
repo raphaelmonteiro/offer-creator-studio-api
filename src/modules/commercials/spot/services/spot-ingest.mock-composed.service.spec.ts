@@ -7,7 +7,7 @@ import { FFMPEG_FIXTURES_ENABLED } from '../../domain/__fixtures__/mc-ffmpeg-fix
 import { McCutoutQualityService } from '../../services/mc-cutout-quality.service';
 import type { SpotClipComposed } from '../domain/spot-clip-composed';
 import type { MockClipComposed } from '../domain/spot-clip-mock-geometry';
-import { composedEnginePlacement } from '../domain/spot-composed-engine-placement';
+import { engineTileOf } from '../domain/spot-composed-engine-tile.testutil';
 import { ClipContext } from './spot-clip-candidate.service';
 import { mockClipBuffer } from './spot-clip-mock';
 import { SpotComposedClipService } from './spot-composed-clip.service';
@@ -27,10 +27,6 @@ jest.setTimeout(180_000);
 
 const KEY = '#00B140' as const;
 const HEDRA_RATIOS = ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'];
-/** A imagem que o motor recebeu: a figura 300 x 600 na razão (a conta de `composedEngineImage`). */
-const tileOf = (ratio: number) =>
-  composedEnginePlacement({ width: 300, height: 600 }, ratio).canvas;
-
 describeIf('clipe do provedor falso no modo "Compor a peça" (MC_TEST_FFMPEG=1)', () => {
   const runner = new FfmpegRunner({ get: (_key: string, fallback?: string) => fallback } as never);
   let dir: string;
@@ -44,7 +40,7 @@ describeIf('clipe do provedor falso no modo "Compor a peça" (MC_TEST_FFMPEG=1)'
 
   /** O ingest real (matte e conferência de recorte) do `clip`, com a entrada do motor na razão `ratio`. */
   async function ingestAt(ratio: number, context: ClipContext, clip: Buffer) {
-    const tile = tileOf(ratio);
+    const tile = engineTileOf(ratio);
     const image = await sharp({ create: { ...tile, channels: 3, background: KEY } })
       .png()
       .toBuffer();

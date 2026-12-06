@@ -5,6 +5,7 @@ import { TerminalProviderError } from '../../../../shared/providers/provider-err
 import { TaskTransitionService } from '../../../../shared/state/task-transition.service';
 import { CommercialsService } from '../../commercials.service';
 import { SpotCompiled } from '../domain/spot-compiled';
+import { spotEngines } from '../domain/spot-engine-config';
 import { migrateSpotDocument } from '../domain/spot-document.migrations';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
@@ -70,6 +71,7 @@ export class SpotAssemblyJobService {
       compiled,
       clipAssetId: candidate.assetId,
       window: windowOf(candidate.measured),
+      engineAspectRatios: spotEngines()[candidate.engineKey].aspectRatios,
     });
     await this.dataSource.transaction((manager) =>
       this.state.move(manager, {
