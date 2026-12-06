@@ -1,6 +1,7 @@
 import { composeBlocksOf } from './spot-compose-blocks-of';
 import type { SpotComposedCharacter } from './spot-composed-character';
 import type { SpotDocument } from './spot-document';
+import { rectAspectOf } from './spot-rect-aspect';
 
 /**
  * O personagem do spot composto como o motor o pede (change 62, task 1.9; contrato da 61, D-17): o enquadramento e a linha
@@ -12,10 +13,9 @@ export function composedCharacterOf(document: SpotDocument): SpotComposedCharact
   const descriptor = document.art.composed?.descriptor;
   const [block] = descriptor ? composeBlocksOf(descriptor, 'character') : [];
   if (!block) throw new Error('Spot composto sem o bloco do personagem no descritor');
-  const { widthPx, heightPx } = document.art;
   return {
     framing: block.framing,
     cutRatio: block.cut.ratio,
-    targetAspect: (block.rect.w * widthPx) / (block.rect.h * heightPx),
+    targetAspect: rectAspectOf(block.rect, document.art),
   };
 }

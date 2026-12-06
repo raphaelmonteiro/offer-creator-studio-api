@@ -2,8 +2,8 @@ import * as sharp from 'sharp';
 import { characterCutoutFailed } from '../domain/spot-character-cutout-failed';
 import { engineFigureOf } from '../domain/spot-character-cut';
 import { composedEnginePlacement } from '../domain/spot-composed-engine-placement';
+import { composedEngineWindow } from '../domain/spot-composed-engine-window';
 import { hexToRgb, McCutoutKeyColor } from '../../domain/mc-cutout-key';
-import { composedEngineRatio } from '../domain/spot-composed-engine-ratio';
 import { decideKey, readRaw } from '../../services/mc-body-tile-image';
 import type { SpotComposedCharacter } from '../domain/spot-composed-character';
 
@@ -20,8 +20,9 @@ export interface ComposedEngineImage {
 /**
  * A imagem que a Hedra recebe no modo "Compor a peça" (change 61, D-17): a figura do enquadramento (inteira, ou cortada
  * na linha do busto e do meio corpo) sobre a cor-chave que as cores dela deixam (`decideKey`, #00B140 ou #0047BB), na
- * proporção aceita mais próxima do retângulo (`null` = a do retângulo), a 90 % da altura, centrada, com a base ou a linha
- * do corte na borda de baixo. Sem cor-chave segura não há imagem: nada é improvisado.
+ * janela do motor (`composedEngineWindow`: a razão mais estreita da lista que deixa 20 % de folga de cada lado, com a
+ * figura a 90 % da altura, ou menos quando nenhuma razão serve; sem lista, a razão exata e sem rótulo), centrada, com a
+ * base ou a linha do corte na borda de baixo. Sem cor-chave segura não há imagem: nada é improvisado.
  */
 export async function composedEngineImage(args: {
   cutout: Buffer;
@@ -33,8 +34,8 @@ export async function composedEngineImage(args: {
   const figure = engineFigureOf(whole, character.framing, character.cutRatio);
   const key = (await decideKey({ ...figure, data: Buffer.from(figure.data) })).chosen;
   if (!key) throw characterCutoutFailed('CUTOUT_KEY_UNSAFE');
-  const { label, ratio } = composedEngineRatio(character, aspectRatios);
-  const { canvas, box } = composedEnginePlacement(figure, ratio);
+  const window = composedEngineWindow(character.targetAspect, aspectRatios);
+  const { canvas, box } = composedEnginePlacement(figure, window);
   const [r, g, b] = hexToRgb(key);
   const body = await sharp(Buffer.from(figure.data), {
     raw: { width: figure.width, height: figure.height, channels: 4 },
@@ -49,7 +50,7 @@ export async function composedEngineImage(args: {
   return {
     image,
     ...canvas,
-    aspectRatio: label,
+    aspectRatio: window.label,
     figureBox: { x: box.left, y: box.top, width: box.width, height: box.height },
     keyColor: key,
   };

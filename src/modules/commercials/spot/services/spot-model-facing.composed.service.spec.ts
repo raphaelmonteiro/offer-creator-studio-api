@@ -7,9 +7,7 @@ import {
   makeFacingFigure,
 } from './spot-model-facing.testutil';
 import type { SpotComposedCharacter } from '../domain/spot-composed-character';
-
-/** Razões que a Hedra aceita (design do spot-ator-unico, 8.1). */
-const HEDRA = ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'];
+import { HEDRA_ASPECT_RATIOS } from '../domain/spot-hedra-aspect-ratios.testutil';
 const KEY_GREEN = [0, 177, 64];
 const KEY_BLUE = [0, 71, 187];
 
@@ -24,7 +22,7 @@ async function build(
   return new SpotModelFacingService().build({
     art: await makeFacingArt(),
     document: facingDocument(),
-    aspectRatios: options.aspectRatios === undefined ? HEDRA : options.aspectRatios,
+    aspectRatios: options.aspectRatios === undefined ? HEDRA_ASPECT_RATIOS : options.aspectRatios,
     ...(figure ? { characterCutout: figure } : {}),
     ...(composedCharacter ? { composedCharacter } : {}),
   });
@@ -38,19 +36,19 @@ const bust = (targetAspect: number): SpotComposedCharacter => ({
 const full: SpotComposedCharacter = { framing: 'full', cutRatio: null, targetAspect: 0.5 };
 
 describe('SpotModelFacingService com composedCharacter (D-17)', () => {
-  it('busto de proporção 0,9: imagem 1:1 sobre #00B140, figura cortada na linha, encostada embaixo e a 90 % da altura, centrada', async () => {
+  it('busto de proporção 0,9: imagem 16:9 sobre #00B140, figura cortada na linha, encostada embaixo e a 90 % da altura, centrada', async () => {
     const result = await build(bust(0.9));
     const meta = await sharp(result.image).metadata();
-    // A figura de teste cortada em 0,5 tem 60 × 80 px: a imagem é a menor em que ela ocupa 90 % da altura.
-    expect([meta.width, meta.height]).toEqual([89, 89]);
-    expect([result.width, result.height, result.aspectRatio]).toEqual([89, 89, '1:1']);
-    expect(result.figureBox).toEqual({ x: 15, y: 9, width: 60, height: 80 });
+    // A figura de teste cortada em 0,5 tem 60 × 80 px: a imagem 16:9 é a menor em que ela ocupa 90 % da altura (89 px).
+    expect([meta.width, meta.height]).toEqual([158, 89]);
+    expect([result.width, result.height, result.aspectRatio]).toEqual([158, 89, '16:9']);
+    expect(result.figureBox).toEqual({ x: 49, y: 9, width: 60, height: 80 });
     expect(result.keyColor).toBe('#00B140');
     expect(result.maskedBoxes).toEqual([]);
     expect(await facingPixel(result.image, 2, 2)).toEqual(KEY_GREEN);
-    expect(await facingPixel(result.image, 45, 88)).toEqual([160, 32, 32]); // a linha do corte, na borda de baixo
-    expect(await facingPixel(result.image, 45, 8)).toEqual(KEY_GREEN); // logo acima da cabeça
-    expect(await facingPixel(result.image, 45, 9)).toEqual([217, 160, 102]); // o alto da cabeça
+    expect(await facingPixel(result.image, 79, 88)).toEqual([160, 32, 32]); // a linha do corte, na borda de baixo
+    expect(await facingPixel(result.image, 79, 8)).toEqual(KEY_GREEN); // logo acima da cabeça
+    expect(await facingPixel(result.image, 79, 9)).toEqual([217, 160, 102]); // o alto da cabeça
   });
 
   it('inteiro: a figura toda de pé a 90 % da altura, com a base na borda de baixo', async () => {
@@ -66,13 +64,13 @@ describe('SpotModelFacingService com composedCharacter (D-17)', () => {
     expect(edge.image.equals(whole.image)).toBe(true);
   });
 
-  it('a razão é a aceita mais próxima do retângulo, e sem lista é a do próprio retângulo', async () => {
-    expect((await build(bust(1.5))).aspectRatio).toBe('4:3');
-    expect((await build(bust(0.8))).aspectRatio).toBe('3:4');
-    expect((await build(bust(0.45))).aspectRatio).toBe('9:21');
+  it('a razão é a mais estreita da lista que deixa 20 % de folga, e sem lista é a exata, 1,5 vez a proporção, sem rótulo', async () => {
+    expect((await build(bust(1.5))).aspectRatio).toBe('21:9');
+    expect((await build(bust(0.8))).aspectRatio).toBe('4:3');
+    expect((await build(bust(0.45))).aspectRatio).toBe('3:4');
     const free = await build(bust(0.9), { aspectRatios: null });
     expect(free.aspectRatio).toBeNull();
-    expect(free.width / free.height).toBeCloseTo(0.9, 1);
+    expect(free.width / free.height).toBeCloseTo(1.35, 1);
   });
 
   it('figura mais larga que a imagem encolhe junto, sem passar das bordas', async () => {

@@ -38,7 +38,7 @@ function setup(missing: string[] = []) {
     storage as never,
     ffmpeg as never,
   );
-  const assemble = (document: SpotDocument) =>
+  const assemble = (document: SpotDocument, engineAspectRatios?: string[] | null) =>
     service.assemble({
       userId: 'u1',
       spotId: 's1',
@@ -47,6 +47,7 @@ function setup(missing: string[] = []) {
       document,
       compiled: { ...compiledFixture(4000), audioAssetId: 'audio' },
       clipAssetId: 'clip',
+      engineAspectRatios,
     });
   return { assemble, renderer };
 }
@@ -73,6 +74,19 @@ describe('SpotAssemblyService no spot composto: os planos e a arte achatada (62,
       audio: '/abs/uploads/audio.mp3',
       foreground: '/abs/uploads/front.png',
     });
+  });
+
+  it('a lista de razões do motor da tomada chega à caixa do personagem: sem ela a razão é exata, com a lista é a da janela (task 1.22)', async () => {
+    const { assemble, renderer } = setup();
+    const document = composedWith('front');
+
+    await expect(assemble(document, null)).rejects.toBe(STOP);
+    await expect(assemble(document, ['1:1', '16:9'])).rejects.toBe(STOP);
+
+    // O retângulo da semente tem proporção 0,531: sem lista a razão é 1,5 vez ela (0,797); com a lista é a de 1:1.
+    const [exact, listed] = renderer.render.mock.calls.map((call) => call[0].props.clip.box);
+    expect(exact.w / exact.h).toBeCloseTo(0.797, 2);
+    expect(listed.w / listed.h).toBeCloseTo(1, 2);
   });
 
   it('sem plano da frente: foreground é null nas props e o mock não recebe quarto arquivo', async () => {

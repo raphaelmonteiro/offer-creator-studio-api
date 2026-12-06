@@ -4,6 +4,7 @@ import { composeBlock, composeDescriptorFixture } from './spot-compose-descripto
 import { composedSpotDocument } from './spot-composed-document.testutil';
 import { buildSpotCanvasProps } from './spot-canvas-props';
 import type { SpotDocument } from './spot-document';
+import { HEDRA_ASPECT_RATIOS } from './spot-hedra-aspect-ratios.testutil';
 
 const SIZE = { width: 1080, height: 1920 };
 const urls = {
@@ -58,15 +59,31 @@ describe('buildSpotCanvasProps do spot composto: os planos e o personagem com al
     expect(props.highlightSrc).toBe('http://x/flat.png');
   });
 
-  it('o clipe é o personagem com alfa, na caixa do bloco em px do quadro (que pode passar da borda)', () => {
+  it('o clipe é o personagem com alfa, na caixa da imagem do motor levada à peça em px do quadro (que pode passar da borda)', () => {
     const descriptor = composeDescriptorFixture();
     const character = composeBlock(descriptor, 'character');
     character.rect = { x: 0.05, y: 0.82, w: 0.4, h: 0.3 };
     const props = propsOf(composedSpotDocument(descriptor));
 
+    // Sem a lista de razões do motor (`null`): a razão é 1,5 vez a proporção do retângulo (0,75) e a figura fica a 90 % da
+    // altura, então a caixa tem 576 / 0,9 = 640 px de altura e 720 de largura, com o centro e a base do retângulo.
     expect(props.clip).toMatchObject({ src: 'http://x/clip.webm', alpha: true });
-    expect(props.clip?.box).toEqual({ x: 54, y: 1574, w: 432, h: 576 });
+    expect(props.clip?.box).toEqual({ x: -90, y: 1510, w: 720, h: 640 });
     expect(spotCanvasPropsIssues(props)).toEqual([]);
+  });
+
+  it('com a lista da Hedra, a caixa leva a razão da imagem do motor (a proporção 0,75 do retângulo vai em 4:3, a razão pedida é 1,125): a engineAspectRatios muda o clip.box', () => {
+    const descriptor = composeDescriptorFixture();
+    composeBlock(descriptor, 'character').rect = { x: 0.05, y: 0.82, w: 0.4, h: 0.3 };
+    const document = composedSpotDocument(descriptor);
+    const props = buildSpotCanvasProps({
+      document,
+      compiled: compiledFor(document),
+      urls,
+      engineAspectRatios: HEDRA_ASPECT_RATIOS,
+    });
+
+    expect(props.clip?.box).toEqual({ x: -157, y: 1510, w: 853, h: 640 });
   });
 
   it('a região do clipe é a parte visível do personagem (a mesma do documento), dentro do quadro', () => {

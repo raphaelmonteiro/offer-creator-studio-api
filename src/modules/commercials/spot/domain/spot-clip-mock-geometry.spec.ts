@@ -2,7 +2,7 @@ import {
   MC_CUTOUT_MATTE_COVERAGE_MAX,
   MC_CUTOUT_MATTE_COVERAGE_MIN,
 } from '../../domain/mc-cutout-quality';
-import { composedEnginePlacement } from './spot-composed-engine-placement';
+import { engineTileOf } from './spot-composed-engine-tile.testutil';
 import { composedOpenEdges } from './spot-clip-composed';
 import { conformedMockFrames } from './spot-clip-mock-frames.testutil';
 import { mockClipGeometry } from './spot-clip-mock-geometry';
@@ -10,11 +10,9 @@ import type { MockClipComposed } from './spot-clip-mock-geometry';
 import { judgeFraming, motionBox } from './spot-framing';
 import type { FrameEdge } from './spot-framing';
 import type { SpotComposeFraming } from './spot-compose-descriptor';
-
-/** As razões do motor Hedra (`spot-engines.ts`) e três retângulos sem razão aceita (motor sem o campo). */
-const HEDRA_RATIOS = ['1:1', '4:3', '3:4', '16:9', '9:16', '9:21', '21:9'];
+import { HEDRA_ASPECT_RATIOS } from './spot-hedra-aspect-ratios.testutil';
 const RATIOS: Array<[string, number]> = [
-  ...HEDRA_RATIOS.map((label): [string, number] => {
+  ...HEDRA_ASPECT_RATIOS.map((label): [string, number] => {
     const [w, h] = label.split(':').map(Number);
     return [label, w / h];
   }),
@@ -25,15 +23,11 @@ const RATIOS: Array<[string, number]> = [
 const FRAMINGS: SpotComposeFraming[] = ['full', 'half_body', 'bust'];
 const KEY = '#00B140' as const;
 
-/** A imagem que o motor recebeu: a figura 300 × 600 na razão (a conta de `composedEngineImage`). */
-const tileOf = (ratio: number) =>
-  composedEnginePlacement({ width: 300, height: 600 }, ratio).canvas;
-
 /** O que o ingest diz do clipe falso na razão `ratio`: região no meio da arte (nenhuma borda dela é a do quadro). */
 function judged(args: { ratio: number; cropped: boolean; framing: SpotComposeFraming }) {
   const composed: MockClipComposed = { keyColor: KEY, ratio: args.ratio };
   const geometry = mockClipGeometry({ cropped: args.cropped, composed });
-  const { frames, crop } = conformedMockFrames(geometry, tileOf(args.ratio));
+  const { frames, crop } = conformedMockFrames(geometry, engineTileOf(args.ratio));
   const result = judgeFraming({
     bbox: motionBox(frames),
     edgesOnFrame: { left: false, right: false, top: false, bottom: false },
@@ -66,7 +60,7 @@ describe('mockClipGeometry no modo "Compor a peça": a causa do CROPPED_EDGE (62
   it('o clipe de sempre, cortado para a razão 9:16 da imagem do motor, tem a varredura de ponta a ponta (x 0, w 1)', () => {
     const { frames, crop } = conformedMockFrames(
       mockClipGeometry({ cropped: false }),
-      tileOf(9 / 16),
+      engineTileOf(9 / 16),
     );
 
     expect(crop).toMatchObject({ width: 156, height: 280, x: 82 }); // a varredura vai de 75 a 245 e o corte fica com 82 a 238
@@ -74,7 +68,10 @@ describe('mockClipGeometry no modo "Compor a peça": a causa do CROPPED_EDGE (62
   });
 
   it('com o clipe de sempre a tomada reprova nas duas bordas laterais, que não são as do quadro', () => {
-    const { frames } = conformedMockFrames(mockClipGeometry({ cropped: false }), tileOf(9 / 16));
+    const { frames } = conformedMockFrames(
+      mockClipGeometry({ cropped: false }),
+      engineTileOf(9 / 16),
+    );
     const result = judgeFraming({
       bbox: motionBox(frames),
       edgesOnFrame: { left: false, right: false, top: false, bottom: false },
