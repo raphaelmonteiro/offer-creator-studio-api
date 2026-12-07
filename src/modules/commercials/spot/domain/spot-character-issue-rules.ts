@@ -1,5 +1,10 @@
 import { composeBlocksOf } from './spot-compose-blocks-of';
-import { composeIssue, SPOT_COMPOSE_PARTS, SpotComposeIssueRule } from './spot-compose-issue';
+import {
+  composeIssue,
+  composeWarning,
+  SPOT_COMPOSE_PARTS,
+  SpotComposeIssueRule,
+} from './spot-compose-issue';
 import { characterCoversOf } from './spot-character-coverage';
 import { cutLineTouchOf } from './spot-character-cut';
 import { isCutFraming } from './spot-character-fit';
@@ -28,9 +33,9 @@ export const cutLooseIssue: SpotComposeIssueRule = ({ document, character }) =>
         .filter((block) => block.visible && isCutFraming(block.framing))
         .filter((block) => cutLineTouchOf(document, block) === null)
         .map((block) =>
-          composeIssue(
+          composeWarning(
             'SPOT_COMPOSE_CUT_LOOSE',
-            `${LOOSE_LABEL[block.framing]} está solto no meio da peça. Encoste a linha do corte numa borda da peça ou na borda de um bloco para poder criar o vídeo.`,
+            `${LOOSE_LABEL[block.framing]} está solto no meio da peça. Encoste a linha do corte numa borda da peça ou na borda de um bloco.`,
             { part: SPOT_COMPOSE_PARTS.character, blockId: block.id },
           ),
         )
@@ -39,7 +44,7 @@ export const cutLooseIssue: SpotComposeIssueRule = ({ document, character }) =>
 /** O personagem cobre um alvo (D-11): uma pendência por elemento coberto, na ordem preço, nome, foto, logo, texto. */
 export const characterCoversIssue: SpotComposeIssueRule = ({ document, character }) =>
   characterCoversOf(document, character).map((cover) =>
-    composeIssue('SPOT_COMPOSE_CHARACTER_COVERS', cover.message, {
+    composeWarning('SPOT_COMPOSE_CHARACTER_COVERS', cover.message, {
       part: SPOT_COMPOSE_PARTS.character,
       blockId: composeBlocksOf(document, 'character')[0].id,
       elementId: cover.elementId,

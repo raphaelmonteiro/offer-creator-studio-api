@@ -109,41 +109,38 @@ describe('composeVideoOf (o video das respostas do rascunho)', () => {
     expect(video.estimateUsd).toBe(2.44);
   });
 
-  it('sem oferta falada: tudo null e no_spoken_offer, mesmo com abertura e fechamento', () => {
+  it('sem nada falado: tudo null e no_speech', () => {
     const document = speechExampleDescriptor();
-    composeBlock(document, 'offers').cards.forEach((card) => (card.spokenOrder = null));
+    composeBlock(document, 'offers').visible = false;
+    document.speech.opening.text = '';
+    document.speech.closing.text = '';
     expect(
       composeVideoOf({
         tier: 'economico',
         config: composeConfigFixture(),
         document,
-        speech: speechOf(12),
+        speech: speechOf(0),
       }),
     ).toEqual({
       estimateUsd: null,
       durationS: null,
       takes: null,
       ceilingUsd: 3,
-      unavailableReason: 'no_spoken_offer',
+      unavailableReason: 'no_speech',
     });
   });
 
-  it('ofertas escondidas com cards falados: no_spoken_offer, a mesma condição da pendência de duração', () => {
+  it('sem nenhuma oferta falada, só com abertura e fechamento: tem estimativa', () => {
     const document = speechExampleDescriptor();
     composeBlock(document, 'offers').visible = false;
-    expect(
-      composeVideoOf({
-        tier: 'economico',
-        config: composeConfigFixture(),
-        document,
-        speech: speechOf(24),
-      }),
-    ).toMatchObject({
-      estimateUsd: null,
-      durationS: null,
-      takes: null,
-      unavailableReason: 'no_spoken_offer',
+    const video = composeVideoOf({
+      tier: 'economico',
+      config: composeConfigFixture({ durationS: { min: 0, max: 30 } }),
+      document,
+      speech: { estimatedS: 8, minS: 0, maxS: 30 },
     });
+    expect(video).toMatchObject({ durationS: 8, unavailableReason: null });
+    expect(video.estimateUsd).toEqual(expect.any(Number));
   });
 
   it('no limite: 15,0 e 30,0 s dão estimativa, com a duração inteira', () => {
@@ -157,22 +154,18 @@ describe('composeVideoOf (o video das respostas do rascunho)', () => {
     expect(at(30).estimateUsd).toEqual(expect.any(Number));
   });
 
-  it('fora do limite: 31 s e 14,9 s dão null, a duração e duration_out_of_range', () => {
-    const config = composeConfigFixture();
-    const document = descriptorWithLetters(360);
-    const at = (estimatedS: number) =>
-      composeVideoOf({ tier: 'economico', config, document, speech: speechOf(estimatedS) });
-    expect(at(31)).toEqual({
+  it('acima do máximo (31 s): null, a duração e duration_out_of_range', () => {
+    const video = composeVideoOf({
+      tier: 'economico',
+      config: composeConfigFixture(),
+      document: descriptorWithLetters(360),
+      speech: speechOf(31),
+    });
+    expect(video).toEqual({
       estimateUsd: null,
       durationS: 31,
       takes: null,
       ceilingUsd: 3,
-      unavailableReason: 'duration_out_of_range',
-    });
-    expect(at(14.9)).toMatchObject({
-      estimateUsd: null,
-      durationS: 15,
-      takes: null,
       unavailableReason: 'duration_out_of_range',
     });
   });

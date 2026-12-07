@@ -23,8 +23,7 @@ import { cardsLimitIssue, spokenLimitIssue } from './spot-compose-issues-limits'
 import {
   characterHiddenIssue,
   characterMissingIssue,
-  offersHiddenIssue,
-  spokenOfferMissingIssue,
+  speechMissingIssue,
 } from './spot-compose-issues-presence';
 import { presetUnavailableIssue, tierUnavailableIssue } from './spot-compose-issues-setup';
 
@@ -43,9 +42,8 @@ const nothing: Mutation = () => undefined;
 /** As regras da change 56, na ordem das pendências da resposta. */
 const RULES_56 = [
   characterMissingIssue,
-  spokenOfferMissingIssue,
+  speechMissingIssue,
   characterHiddenIssue,
-  offersHiddenIssue,
   imageGoneIssue,
   clientGoneIssue,
   characterGoneIssue,
@@ -71,11 +69,11 @@ describe('SPOT_COMPOSE_ISSUE_RULES', () => {
   });
 
   it('a lista tem as regras das changes 56, 58, 59, 60, 61 e 62, cada uma uma vez, na ordem das pendências da resposta', () => {
-    // as da 59 entram depois da pendência do cliente (6.ª da 56); as da 58, da 60, da 61 e da 62 entram no fim, nessa ordem
+    // as da 59 entram depois da pendência do cliente (5.ª da 56); as da 58, da 60, da 61 e da 62 entram no fim, nessa ordem
     const expected = [
-      ...RULES_56.slice(0, 6),
+      ...RULES_56.slice(0, 5),
       ...RULES_59,
-      ...RULES_56.slice(6),
+      ...RULES_56.slice(5),
       ...RULES_58,
       ...RULES_60,
       ...RULES_61,
@@ -100,31 +98,39 @@ describe('SPOT_COMPOSE_ISSUE_RULES', () => {
     expect(canCreate).toBe(false);
   });
 
-  it.each<[string, Mutation]>([
-    ['cards vazio', (d) => (offers(d).cards = [])],
-    ['todos "só na tela"', (d) => offers(d).cards.forEach((card) => (card.spokenOrder = null))],
-  ])('falta oferta falada: %s', (_name, mutate) => {
-    expect(issuesOf(mutate).issues).toEqual([
+  const noSpeech: Mutation = (d) => {
+    d.speech.opening.text = '';
+    d.speech.closing.text = '';
+  };
+
+  it('sem nada falado: SPOT_COMPOSE_SPEECH_MISSING, que bloqueia', () => {
+    const { issues, canCreate } = issuesOf((d) => {
+      noSpeech(d);
+      offers(d).cards.forEach((card) => (card.spokenOrder = null));
+    });
+    expect(issues).toEqual([
       expect.objectContaining({
-        code: 'SPOT_COMPOSE_SPOKEN_OFFER_MISSING',
+        code: 'SPOT_COMPOSE_SPEECH_MISSING',
         part: 3,
         blockId: COMPOSE_IDS.offers,
-        message: 'Falta pelo menos 1 oferta falada',
+        field: 'speech',
+        message: 'Escreva o que o personagem vai falar',
       }),
     ]);
+    expect(canCreate).toBe(false);
   });
 
-  it('sem o bloco de ofertas, falta oferta falada e o bloco vai como null', () => {
-    const { issues } = issuesOf((d) => d.blocks.splice(2, 1));
-    expect(issues).toEqual([
-      expect.objectContaining({ code: 'SPOT_COMPOSE_SPOKEN_OFFER_MISSING', blockId: null }),
-    ]);
+  it.each<[string, Mutation]>([
+    ['sem o bloco de ofertas', (d) => d.blocks.splice(2, 1)],
+    ['sem nenhum card', (d) => (offers(d).cards = [])],
+    ['com as ofertas escondidas', (d) => (offers(d).visible = false)],
+  ])('%s e com abertura e fechamento: pode criar, sem pendência', (_name, mutate) => {
+    expect(issuesOf(mutate)).toEqual({ issues: [], canCreate: true });
   });
 
-  it('personagem e ofertas escondidos, cada um com o seu bloco', () => {
+  it('personagem escondido bloqueia, com o bloco dele', () => {
     const { issues, canCreate } = issuesOf((d) => {
       composeBlock(d, 'character').visible = false;
-      offers(d).visible = false;
     });
     expect(issues).toEqual([
       expect.objectContaining({
@@ -132,12 +138,6 @@ describe('SPOT_COMPOSE_ISSUE_RULES', () => {
         part: 5,
         blockId: COMPOSE_IDS.character,
         message: 'O personagem está escondido. Mostre o personagem para criar o vídeo.',
-      }),
-      expect.objectContaining({
-        code: 'SPOT_COMPOSE_OFFERS_HIDDEN',
-        part: 3,
-        blockId: COMPOSE_IDS.offers,
-        message: 'As ofertas estão escondidas. Mostre as ofertas para criar o vídeo.',
       }),
     ]);
     expect(canCreate).toBe(false);

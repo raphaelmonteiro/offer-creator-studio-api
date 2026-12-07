@@ -75,15 +75,18 @@ export function freeTextBeat(
   return { id: randomUUID(), kind: field, text: value };
 }
 
-/** 1..`max` ofertas (regra, 422), antes de qualquer leitura de catálogo. */
-export function assertOfferCount(count: number, max: number): void {
-  if (count >= 1 && count <= max) return;
+/** `min`..`max` ofertas (regra, 422), antes de qualquer leitura de catálogo. O spot composto aceita nenhuma (`min` 0). */
+export function assertOfferCount(count: number, max: number, min = 1): void {
+  if (count >= min && count <= max) return;
   throw new SpotRuleError(
     'SPOT_OFFER_COUNT_INVALID',
-    `Escolha de 1 a ${max} ofertas para o vídeo.`,
-    { count, min: 1, max },
+    `Escolha de ${min} a ${max} ofertas para o vídeo.`,
+    { count, min, max },
   );
 }
+
+/** O mínimo de ofertas do documento: o spot composto pode ser só personagem e fala. */
+export const minOffersOf = (art: { kind?: string }): number => (art.kind === 'composed' ? 0 : 1);
 
 /** Beats de oferta pelo catálogo (texto falado derivado); preço ilegível é recusa 422. */
 export function buildOfferBeats(

@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { SpotRuleError } from './spot-errors';
 import {
   assertOfferCount,
+  minOffersOf,
   buildCoverage,
   buildOfferBeats,
   freeTextBeat,
@@ -147,7 +148,11 @@ export function applyDraftPatch(
   assertPatchFitsGeneratedArt(document, patch);
   assertPatchKeepsComposedArt(document, patch);
   const beats = nextBeats(document, patch);
-  assertOfferCount(beats.filter((b) => b.kind === 'offer').length, offersMax);
+  assertOfferCount(
+    beats.filter((b) => b.kind === 'offer').length,
+    offersMax,
+    minOffersOf(document.art),
+  );
   const next: SpotDocument = {
     ...document,
     tier: patch.tier ?? document.tier,

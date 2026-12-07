@@ -33,7 +33,7 @@ interface CreateContext {
  * (`SELECT … FOR UPDATE`) do começo ao fim: dois pedidos ao mesmo tempo se enfileiram na trava e o segundo acha o
  * `spotId` já gravado (200, `replayed`). Nesta ordem, e antes de gravar ou chamar qualquer provedor: repetição,
  * revisão (409), hash do descritor, pendências recalculadas, render, arte (400 e 422), ficha, qualidade, recorte,
- * cobertura pela silhueta e teto. Só então grava os arquivos e, numa transação só, as linhas da arte, o spot, a
+ * e teto. Só então grava os arquivos e, numa transação só, as linhas da arte, o spot, a
  * versão 1, o evento e o `spotId` do rascunho. Nunca chama o motor: a produção segue pelo `prepare`, a cotação e o
  * `confirm` de hoje.
  */

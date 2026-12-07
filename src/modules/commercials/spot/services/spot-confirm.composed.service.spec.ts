@@ -10,34 +10,13 @@ function composedOverCard() {
 }
 
 describe('SpotConfirmService: guarda do personagem no spot composto (C-6)', () => {
-  it('a janela sobre um card e a silhueta livre: o confirm de produce segue e abre a rodada', async () => {
-    const { service, coverage, state } = setup({ version: { document: composedOverCard() } });
+  it('a janela sobre um card: o confirm de produce segue e abre a rodada', async () => {
+    const { service, state } = setup({ version: { document: composedOverCard() } });
 
     const result = await service.confirm('u1', 's1', dto);
 
     expect(result.replayed).toBe(false);
-    expect(coverage.assertSpotUncovered).toHaveBeenCalledTimes(1);
     expect(state.move).toHaveBeenCalled();
-  });
-
-  it('a silhueta sobre o preço depois da cotação: 422 SPOT_REGION_INVALID antes de gastar, sem mover a versão nem escolher motor', async () => {
-    const { service, coverage, state, resolver } = setup({
-      version: { document: composedOverCard() },
-    });
-    coverage.assertSpotUncovered.mockRejectedValue(
-      new SpotRuleError('SPOT_REGION_INVALID', 'O personagem cobre o preço.', {
-        reason: 'CHARACTER_COVERS',
-        blocks: [],
-      }),
-    );
-
-    expect(await fail(service.confirm('u1', 's1', dto))).toEqual({
-      status: 422,
-      code: 'SPOT_REGION_INVALID',
-    });
-
-    expect(state.move).not.toHaveBeenCalled();
-    expect(resolver.resolve).not.toHaveBeenCalled();
   });
 });
 

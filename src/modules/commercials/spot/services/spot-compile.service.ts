@@ -152,6 +152,7 @@ export class SpotCompileService {
         mode: document.mode,
         audioMs: compiled.totalMs,
         regionRatio: ratio,
+        noProductMinimum: document.art.kind === 'composed',
       });
       compiled.engine = {
         key: plan.engine.key,

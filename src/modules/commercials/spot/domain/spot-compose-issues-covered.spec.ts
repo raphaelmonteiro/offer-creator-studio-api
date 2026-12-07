@@ -8,7 +8,7 @@ import { composeIssuesOf } from './spot-compose-issue-rules';
 import { composeIssueInput } from './spot-compose-rules.testutil';
 
 const covered = (below: string, above: string) =>
-  `O card "${below}" está embaixo do card "${above}". Afaste os cards para criar o vídeo.`;
+  `O card "${below}" está embaixo do card "${above}". Afaste os cards se quiser que os dois apareçam.`;
 
 /** O descritor de teste com só os cards pedidos (fala, nome e preço como vierem) e o retângulo de cada um. */
 function withCards(
@@ -36,7 +36,7 @@ const coveredIssues = (document: SpotComposeDescriptor) =>
 const FRANGO = { x: 0.52, y: 0.3, w: 0.42, h: 0.18 };
 
 describe('SPOT_COMPOSE_CARD_COVERED (card coberto por outro card)', () => {
-  it('Cupim sobre Frango: 0,05 × 0,04 de sobreposição dá a pendência no card de baixo, que bloqueia', () => {
+  it('Cupim sobre Frango: 0,05 × 0,04 de sobreposição dá a pendência no card de baixo, como aviso', () => {
     const document = withCards([
       [FRANGO, { name: 'Frango Assado' }],
       [{ x: 0.15, y: 0.44, w: 0.42, h: 0.18 }, { name: 'Cupim Bovino' }],
@@ -50,7 +50,7 @@ describe('SPOT_COMPOSE_CARD_COVERED (card coberto por outro card)', () => {
         elementId: COMPOSE_IDS.card(1),
         field: null,
         message: covered('Frango Assado', 'Cupim Bovino'),
-        blocksCreate: true,
+        blocksCreate: false,
       },
     ]);
   });
@@ -85,14 +85,11 @@ describe('SPOT_COMPOSE_CARD_COVERED (card coberto por outro card)', () => {
     expect(coveredIssues(thin(0.00585))).toHaveLength(1);
   });
 
-  it('bloco escondido: sem SPOT_COMPOSE_CARD_COVERED, vale a pendência de ofertas escondidas', () => {
+  it('bloco escondido: sem SPOT_COMPOSE_CARD_COVERED', () => {
     const document = withCards([[FRANGO], [{ ...FRANGO, x: 0.5 }]]);
     composeBlock(document, 'offers').visible = false;
 
     expect(coveredIssues(document)).toEqual([]);
-    expect(
-      composeIssuesOf(composeIssueInput({ document })).issues.map((issue) => issue.code),
-    ).toContain('SPOT_COMPOSE_OFFERS_HIDDEN');
   });
 
   it('coberto por dois cards, a mensagem cita o primeiro desenhado depois dele', () => {

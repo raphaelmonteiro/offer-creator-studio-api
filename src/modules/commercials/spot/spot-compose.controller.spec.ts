@@ -126,7 +126,7 @@ describe('SpotComposeController', () => {
       const conflict = await httpFailure(controller.save(user, created.id, body(1)));
 
       for (const response of [created, read, put, checked]) {
-        expect(response.speech).toEqual({ estimatedS: 26.3, minS: 15, maxS: 30 });
+        expect(response.speech).toEqual({ estimatedS: 26.3, minS: 0, maxS: 30 });
         expect(response.video).toEqual({
           estimateUsd: 2.64,
           durationS: 26,
@@ -213,12 +213,14 @@ describe('SpotComposeController', () => {
     const update = jest.spyOn(world.dataSource.getRepository(McSpotComposeDraft), 'update');
     const noOffers = document();
     noOffers.blocks = noOffers.blocks.filter((block) => block.type !== 'offers');
+    noOffers.speech.opening.text = '';
+    noOffers.speech.closing.text = '';
 
     const result = await controller.validate(user, {
       document: noOffers,
     } as ValidateSpotComposeDto);
 
-    expect(result.issues.map((issue) => issue.code)).toContain('SPOT_COMPOSE_SPOKEN_OFFER_MISSING');
+    expect(result.issues.map((issue) => issue.code)).toContain('SPOT_COMPOSE_SPEECH_MISSING');
     expect(result.canCreate).toBe(false);
     expect(Object.keys(result).sort()).toEqual(['canCreate', 'issues', 'speech', 'video']);
     expect(write).not.toHaveBeenCalled();
@@ -242,8 +244,8 @@ describe('SpotComposeController', () => {
       document: silent,
     } as ValidateSpotComposeDto);
 
-    expect(withSpeech.speech).toEqual({ estimatedS: 26.3, minS: 15, maxS: 30 });
-    expect(withoutSpeech.speech).toEqual({ estimatedS: 0, minS: 15, maxS: 30 });
+    expect(withSpeech.speech).toEqual({ estimatedS: 26.3, minS: 0, maxS: 30 });
+    expect(withoutSpeech.speech).toEqual({ estimatedS: 0, minS: 0, maxS: 30 });
     expect(world.drafts).toHaveLength(0);
   });
 

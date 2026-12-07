@@ -5,7 +5,7 @@ import { USER } from './spot-compose-draft.testutil';
 const codes = (issues: Array<{ code: string }>) => issues.map((issue) => issue.code);
 
 describe('pendências do topo e do rodapé no rascunho (59)', () => {
-  it('o logo sai do cadastro depois de salvo: a leitura responde 200 com SPOT_COMPOSE_CLIENT_NO_LOGO e não cria', async () => {
+  it('o logo sai do cadastro depois de salvo: a leitura responde 200 com SPOT_COMPOSE_CLIENT_NO_LOGO como aviso', async () => {
     const { service, clients, id, config } = await worldWithDraft();
     expect((await service.get(USER, id, config)).issues).toEqual([]);
     clients.get(COMPOSE_IDS.client)!.logoUrl = null;
@@ -21,7 +21,7 @@ describe('pendências do topo e do rodapé no rascunho (59)', () => {
         field: 'clientId',
       }),
     ]);
-    expect(read.canCreate).toBe(false);
+    expect(read.canCreate).toBe(true);
   });
 
   it('cliente apagado: só SPOT_COMPOSE_CLIENT_GONE na leitura', async () => {
@@ -53,7 +53,7 @@ describe('pendências do topo e do rodapé no rascunho (59)', () => {
           message: 'O slogan está vazio. Escreva o slogan ou esconda o slogan.',
         }),
       ]);
-      expect(result.canCreate).toBe(false);
+      expect(result.canCreate).toBe(true);
     }
   });
 

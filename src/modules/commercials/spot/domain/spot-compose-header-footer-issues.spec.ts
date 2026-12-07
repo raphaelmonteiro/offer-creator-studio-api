@@ -29,7 +29,7 @@ const withoutClientId: Mutation = (d) => (d.clientId = null);
 const noLogo = { client: { id: COMPOSE_IDS.client, hasLogo: false } };
 
 describe('headerLogoIssues (D-6)', () => {
-  it('peça sem cliente com o logo visível: SPOT_COMPOSE_LOGO_CLIENT_MISSING no logo, campo clientId, e não cria', () => {
+  it('peça sem cliente com o logo visível: SPOT_COMPOSE_LOGO_CLIENT_MISSING no logo, campo clientId, como aviso', () => {
     const input = inputOf(withoutClientId, { client: null });
 
     expect(headerLogoIssues(input)).toEqual([
@@ -40,10 +40,10 @@ describe('headerLogoIssues (D-6)', () => {
         elementId: COMPOSE_IDS.logo,
         field: 'clientId',
         message: 'Escolha o cliente do logo.',
-        blocksCreate: true,
+        blocksCreate: false,
       },
     ]);
-    expect(composeIssuesOf(input).canCreate).toBe(false);
+    expect(composeIssuesOf(input).canCreate).toBe(true);
   });
 
   it('cliente sem logo cadastrado: SPOT_COMPOSE_CLIENT_NO_LOGO, com a mensagem da spec', () => {
@@ -55,7 +55,7 @@ describe('headerLogoIssues (D-6)', () => {
         elementId: COMPOSE_IDS.logo,
         field: 'clientId',
         message: 'O cliente não tem logo cadastrado. Escolha outro cliente ou esconda o logo.',
-        blocksCreate: true,
+        blocksCreate: false,
       },
     ]);
   });
@@ -116,7 +116,7 @@ describe('emptyTextIssues (D-7)', () => {
         elementId: COMPOSE_IDS.slogan,
         field: 'text',
         message: 'O slogan está vazio. Escreva o slogan ou esconda o slogan.',
-        blocksCreate: true,
+        blocksCreate: false,
       },
     ]);
   });

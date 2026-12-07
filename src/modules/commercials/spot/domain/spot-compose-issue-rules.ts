@@ -12,8 +12,7 @@ import { durationOutOfRangeIssue } from './spot-compose-issues-speech';
 import {
   characterHiddenIssue,
   characterMissingIssue,
-  offersHiddenIssue,
-  spokenOfferMissingIssue,
+  speechMissingIssue,
 } from './spot-compose-issues-presence';
 import { backgroundGoneIssue } from './spot-compose-issues-background';
 import { presetUnavailableIssue, tierUnavailableIssue } from './spot-compose-issues-setup';
@@ -29,9 +28,8 @@ import type {
  */
 export const SPOT_COMPOSE_ISSUE_RULES: readonly SpotComposeIssueRule[] = [
   characterMissingIssue,
-  spokenOfferMissingIssue,
+  speechMissingIssue,
   characterHiddenIssue,
-  offersHiddenIssue,
   imageGoneIssue,
   clientGoneIssue,
   headerLogoIssues,

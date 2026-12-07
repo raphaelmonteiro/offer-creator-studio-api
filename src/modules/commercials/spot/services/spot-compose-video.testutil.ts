@@ -6,7 +6,6 @@ import { composeDescriptorHash } from '../domain/spot-compose-descriptor-hash';
 import type { SpotComposeVideoRequest } from '../domain/spot-compose-video-body';
 import { McSpotComposeDraft } from '../entities/mc-spot-compose-draft.entity';
 import { SpotBackgroundFilesService } from './spot-background-files.service';
-import { SpotCharacterCoverageService } from './spot-character-coverage.service';
 import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
 import { worldWithDraft } from './spot-compose-draft-save.testutil';
 import { SpotComposeVideoChecks } from './spot-compose-video-checks';
@@ -143,7 +142,6 @@ export async function videoWorld() {
     storage as unknown as McStorageService,
     files as unknown as SpotBackgroundFilesService,
   );
-  const coverage = { assertUncovered: jest.fn(async () => undefined) };
   const commercials = {
     assertRenderAvailable: jest.fn(async () => undefined),
     appendEvent: jest.fn(async (manager: { events: unknown[] }, event: unknown) => {
@@ -154,15 +152,10 @@ export async function videoWorld() {
   const providers = new SpotClipProviderResolver({} as never, {} as never);
   const resolve = jest.spyOn(providers, 'resolve');
   const fakeCommercials = commercials as unknown as CommercialsService;
-  const checks = new SpotComposeVideoChecks(
-    dataSource,
-    fakeCommercials,
-    coverage as unknown as SpotCharacterCoverageService,
-    providers,
-  );
+  const checks = new SpotComposeVideoChecks(dataSource, fakeCommercials, providers);
   const writer = new SpotComposeVideoWriter(dataSource, art, fakeCommercials);
   const service = new SpotComposeVideoService(dataSource, world.service, checks, writer);
-  return { ...world, rows, hooks, service, storage, files, coverage, commercials, resolve, art };
+  return { ...world, rows, hooks, service, storage, files, commercials, resolve, art };
 }
 
 export type VideoWorld = Awaited<ReturnType<typeof videoWorld>>;

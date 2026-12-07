@@ -74,6 +74,7 @@ export function roundCost(args: {
     audioMs: args.audioMs,
     regionRatio: ratio,
     config,
+    noProductMinimum: document.art.kind === 'composed',
   });
   return roundCostOfPlan(plan, config);
 }

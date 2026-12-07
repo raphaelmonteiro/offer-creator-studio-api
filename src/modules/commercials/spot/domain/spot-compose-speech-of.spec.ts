@@ -7,7 +7,7 @@ describe('composeSpeechOf (o speech das respostas do rascunho)', () => {
   it('peça de exemplo: estimatedS 31,3, com minS e maxS de spot.durationS', () => {
     expect(composeSpeechOf(speechExampleDescriptor(), composeConfigFixture())).toEqual({
       estimatedS: 31.3,
-      minS: 15,
+      minS: 0,
       maxS: 30,
     });
   });

@@ -3,7 +3,6 @@ import { McStorageService } from '../../services/mc-storage.service';
 import { SpotBackgroundAfterDelete } from './spot-background-after-delete';
 import { SpotBackgroundFilesService } from './spot-background-files.service';
 import { SpotCharacterCutoutService } from './spot-character-cutout.service';
-import { SpotCharacterCoverageService } from './spot-character-coverage.service';
 import { SpotComposeBackgroundRefCheck } from './spot-compose-background-ref.check';
 import { SpotComposeCharacterContextLoader } from './spot-compose-character-context.loader';
 import { SpotComposeClientContextLoader } from './spot-compose-client-context.loader';
@@ -40,7 +39,6 @@ export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
   SpotComposeClientContextLoader,
   SpotComposeCharacterContextLoader,
   SpotComposeGalleryContextLoader,
-  SpotCharacterCoverageService,
   SpotComposeGalleryRefCheck,
   SpotComposeClientRefCheck,
   SpotComposeKitRefCheck,

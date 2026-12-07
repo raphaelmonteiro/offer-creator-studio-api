@@ -23,7 +23,7 @@ const NO_PIXELS = characterContext(
   ),
 );
 const LOOSE_TAIL =
-  'está solto no meio da peça. Encoste a linha do corte numa borda da peça ou na borda de um bloco para poder criar o vídeo.';
+  'está solto no meio da peça. Encoste a linha do corte numa borda da peça ou na borda de um bloco.';
 
 /** As pendências do personagem (`SPOT_COMPOSE_CUT_*` e `SPOT_COMPOSE_CHARACTER_*`) de um descritor com o contexto dado. */
 function characterIssues(
@@ -42,7 +42,7 @@ const cut = (framing: 'bust' | 'half_body', y: number, h: number, offersRect?: S
 };
 
 describe('SPOT_COMPOSE_CUT_LOOSE (busto ou meio corpo solto, D-6)', () => {
-  it('busto solto no meio da peça: pendência com o texto do busto, parte 5, e a criação bloqueada', () => {
+  it('busto solto no meio da peça: pendência com o texto do busto, parte 5, como aviso', () => {
     const { issues, canCreate } = characterIssues(cut('bust', 0.3, 0.2));
     expect(issues).toEqual([
       {
@@ -52,10 +52,10 @@ describe('SPOT_COMPOSE_CUT_LOOSE (busto ou meio corpo solto, D-6)', () => {
         elementId: null,
         field: null,
         message: `O busto ${LOOSE_TAIL}`,
-        blocksCreate: true,
+        blocksCreate: false,
       },
     ]);
-    expect(canCreate).toBe(false);
+    expect(canCreate).toBe(true);
   });
 
   it('meio corpo solto: o mesmo texto com "O meio corpo"', () => {
@@ -144,14 +144,14 @@ describe('SPOT_COMPOSE_CHARACTER_COVERS (D-11)', () => {
         elementId: `${COMPOSE_IDS.card(3)}:price`,
         field: null,
         message: 'O personagem está cobrindo o preço da oferta 3. Arraste-o para outro canto.',
-        blocksCreate: true,
+        blocksCreate: false,
       },
       expect.objectContaining({
         elementId: `${COMPOSE_IDS.card(3)}:photo`,
         message: 'O personagem está cobrindo a foto da oferta 3. Arraste-o para outro canto.',
       }),
     ]);
-    expect(canCreate).toBe(false);
+    expect(canCreate).toBe(true);
   });
 
   it('o personagem escondido: a regra não roda', () => {

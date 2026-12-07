@@ -23,12 +23,14 @@ describe('SpotComposeDraftSaveService.save', () => {
     const { saver, row, id, config } = await worldWithDraft(3);
     const body = saveBody({ expectedRevision: 3, title: '  Nova semana  ' }, (d) => {
       composeBlock(d, 'offers').cards.forEach((card) => (card.spokenOrder = null));
+      d.speech.opening.text = '';
+      d.speech.closing.text = '';
     });
 
     const result = await saver.save(USER, id, body, config);
 
     expect(result).toMatchObject({ replayed: false, canCreate: false });
-    expect(codes(result)).toEqual(['SPOT_COMPOSE_SPOKEN_OFFER_MISSING']);
+    expect(codes(result)).toEqual(['SPOT_COMPOSE_SPEECH_MISSING']);
     expect(result.draft).toMatchObject({
       revision: 4,
       title: 'Nova semana',

@@ -1,5 +1,4 @@
 import { composedSpotDocument } from '../domain/spot-composed-document.testutil';
-import { SpotRuleError } from '../domain/spot-errors';
 import { compiledFixture } from './spot-ops.fixture';
 import { setup } from './spot-quote.fixture';
 
@@ -13,39 +12,15 @@ function composedOverCard() {
 const composedVersion = () => ({ document: composedOverCard(), compiled: compiledFixture(18_181) });
 
 describe('SpotQuoteService: guarda do personagem no spot composto (C-6)', () => {
-  it('a janela sobre um card e a silhueta livre: a cotação de produce passa e é gravada', async () => {
-    const { service, coverage, saved } = setup(composedVersion());
+  it('a janela sobre um card: a cotação de produce passa e é gravada', async () => {
+    const { service, saved } = setup(composedVersion());
     const version = composedVersion();
 
     const view = await service.quote('u1', 's1', { operation: 'produce' });
 
     expect(view).toMatchObject({ operation: 'produce', credits: 19 });
-    expect(coverage.assertSpotUncovered).toHaveBeenCalledTimes(1);
-    expect(coverage.assertSpotUncovered).toHaveBeenCalledWith(
-      'u1',
-      expect.objectContaining({
-        art: expect.objectContaining({ kind: 'composed' }),
-      }),
-    );
     expect(saved).toHaveLength(1);
     expect(version.document.art.kind).toBe('composed');
-  });
-
-  it('a silhueta sobre o preço: 422 SPOT_REGION_INVALID, e nenhuma cotação é gravada', async () => {
-    const { service, coverage, saved } = setup(composedVersion());
-    coverage.assertSpotUncovered.mockRejectedValue(
-      new SpotRuleError('SPOT_REGION_INVALID', 'O personagem cobre o preço.', {
-        reason: 'CHARACTER_COVERS',
-        blocks: [],
-      }),
-    );
-
-    await expect(service.quote('u1', 's1', { operation: 'produce' })).rejects.toMatchObject({
-      status: 422,
-      response: expect.objectContaining({ code: 'SPOT_REGION_INVALID' }),
-    });
-
-    expect(saved).toEqual([]);
   });
 });
 
@@ -59,7 +34,7 @@ describe('SpotQuoteService: operações no spot composto (D-18)', () => {
   const OFFER = '44444444-4444-4444-8444-444444444444';
 
   it('set_region: 422 SPOT_COMPOSED_OPERATION_UNAVAILABLE com "o personagem fica onde você o pôs", nada cotado e sem conferir a silhueta', async () => {
-    const { service, saved, coverage } = setup(finalizedVersion());
+    const { service, saved } = setup(finalizedVersion());
 
     expect(
       await code(
@@ -74,7 +49,6 @@ describe('SpotQuoteService: operações no spot composto (D-18)', () => {
       message: 'Na peça composta, o personagem fica onde você o pôs na peça e não muda aqui.',
     });
     expect(saved).toEqual([]);
-    expect(coverage.assertSpotUncovered).not.toHaveBeenCalled();
   });
 
   it.each([undefined, null])(
@@ -101,7 +75,7 @@ describe('SpotQuoteService: operações no spot composto (D-18)', () => {
   );
 
   it('edit_script no spot composto: cotado como hoje (fala nova), com a silhueta conferida', async () => {
-    const { service, saved, coverage } = setup(finalizedVersion());
+    const { service, saved } = setup(finalizedVersion());
 
     const view = await service.quote('u1', 's1', {
       operation: 'edit_script',
@@ -110,6 +84,5 @@ describe('SpotQuoteService: operações no spot composto (D-18)', () => {
 
     expect(view).toMatchObject({ operation: 'edit_script' });
     expect(saved).toHaveLength(1);
-    expect(coverage.assertSpotUncovered).toHaveBeenCalledTimes(1);
   });
 });

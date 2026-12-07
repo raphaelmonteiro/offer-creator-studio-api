@@ -18,7 +18,7 @@ import type { SpotTier } from '../entities/mc-spot.entity';
 export interface SpotComposeVideoCost {
   /** US$ para cima no centavo; `null` quando `reason` diz por quê. */
   estimateUsd: number | null;
-  /** `speech.estimatedS` arredondado; `null` sem oferta falada visível. */
+  /** `speech.estimatedS` arredondado; `null` sem nada falado. */
   durationS: number | null;
   /** US$ dos clipes das 2 tomadas, a base do teto de hoje; `null` sem estimativa. */
   clipsUsd: number | null;
@@ -52,17 +52,17 @@ function engineConfigOf(config: SpotComposedConfig): SpotConfig {
 /**
  * A conta da cotação de hoje para o rascunho (D-2, P-105; pura): motor da qualidade pelo planejador, 2 tomadas e a
  * inspeção de `roundCost`, TTS de todas as letras faladas (`composedSpeechLines`), conferência da duração inteira.
- * Sem oferta falada visível, com a fala fora de `minS` a `maxS` (os limites valem) ou com a qualidade indisponível
+ * Sem nada falado, com a fala acima de `maxS` (ou abaixo do mínimo do motor) ou com a qualidade indisponível
  * não há número. O motor é o do kit de mascote: a origem do kit não chega ao rascunho (PV-1).
  */
 export function composeVideoCostOf(input: SpotComposeVideoCostInput): SpotComposeVideoCost {
   const { tier, config, document, speech } = input;
   const lines = composedSpeechLines(document);
-  if (!lines.some((line) => line.kind === 'offer')) {
-    return { ...NOTHING, durationS: null, reason: 'no_spoken_offer' };
+  if (lines.length === 0) {
+    return { ...NOTHING, durationS: null, reason: 'no_speech' };
   }
   const durationS = Math.round(speech.estimatedS);
-  if (speech.estimatedS < speech.minS || speech.estimatedS > speech.maxS) {
+  if (speech.estimatedS > speech.maxS) {
     return { ...NOTHING, durationS, reason: 'duration_out_of_range' };
   }
   const engineConfig = engineConfigOf(config);

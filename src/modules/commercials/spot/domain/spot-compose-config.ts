@@ -46,7 +46,8 @@ export function spotComposedConfig(
   const config = parseSpotConfig(env);
   return {
     ...spotComposedConfigView(config),
-    durationS: { min: config.audioMinS, max: config.audioMaxS },
+    // o compositor não tem duração mínima (a do motor ainda vale no planejador)
+    durationS: { min: 0, max: config.audioMaxS },
     tierCeilingUsd: config.tierCeilingUsd,
     tiers: spotTiersView(env),
     presets: SPOT_PRESETS,

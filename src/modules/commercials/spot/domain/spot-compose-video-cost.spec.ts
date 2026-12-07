@@ -72,6 +72,8 @@ describe('composeVideoCostOf (o teto de hoje sobre a estimativa do rascunho)', (
   it('sem estimativa não há teto a passar: clipsUsd e overCeiling ficam vazios nos três motivos', () => {
     const empty = speechExampleDescriptor();
     composeBlock(empty, 'offers').cards.forEach((card) => (card.spokenOrder = null));
+    empty.speech.opening.text = '';
+    empty.speech.closing.text = '';
     expect(
       composeVideoCostOf({
         tier: 'economico',
@@ -79,7 +81,7 @@ describe('composeVideoCostOf (o teto de hoje sobre a estimativa do rascunho)', (
         document: empty,
         speech: speechOf(30),
       }),
-    ).toMatchObject({ clipsUsd: null, overCeiling: false, reason: 'no_spoken_offer' });
+    ).toMatchObject({ clipsUsd: null, overCeiling: false, reason: 'no_speech' });
     expect(costAt(31)).toMatchObject({
       clipsUsd: null,
       overCeiling: false,
