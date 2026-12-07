@@ -6,12 +6,16 @@ import {
   SceneProviderError,
 } from '../../../template-scenes/providers/scene-image-provider';
 import { backgroundImageSettings } from '../domain/spot-background-image-settings';
-import { buildBackgroundPrompt } from '../domain/spot-background-prompt';
+import { buildBackgroundEditPrompt, buildBackgroundPrompt } from '../domain/spot-background-prompt';
 import { backgroundRequestSize } from '../domain/spot-background-request-size';
 import type { SpotBackgroundFailureCode } from '../domain/spot-background-status';
 import { parseSpotConfig } from '../domain/spot-engine-config';
 import { McSpotComposeBackground } from '../entities/mc-spot-compose-background.entity';
-import { fitBackgroundImage, makeBackgroundThumb } from '../services/spot-background-image-fit';
+import {
+  fitBackgroundImage,
+  makeBackgroundThumb,
+  toBackgroundRequestSize,
+} from '../services/spot-background-image-fit';
 import { SPOT_BACKGROUND_IMAGE_PROVIDER } from '../services/spot-background-image-provider';
 import { SpotBackgroundFilesService } from '../services/spot-background-files.service';
 import { SpotBackgroundLedgerService } from '../services/spot-background-ledger.service';
@@ -45,9 +49,11 @@ export class SpotBackgroundProcessor {
     const row = await this.rows().findOneBy({ id: job.backgroundId });
     if (!row || row.status !== 'generating') return;
     if (row.paidCallStartedAt) return this.responseLost(row);
+    const base = await this.baseImage(row);
+    if (base === null) return this.fail(row.id, 'PROVIDER_ERROR', 0);
     const call = await this.startPaidCall(row);
     if (!call) return;
-    const generated = await this.generate(row, call);
+    const generated = await this.generate(row, call, base);
     if (generated) await this.finish(row, call, generated);
   }
 
@@ -83,16 +89,37 @@ export class SpotBackgroundProcessor {
     }
   }
 
-  /** A chamada ao provedor; a falha fecha o ledger e a geração e devolve `null`. */
-  private async generate(row: McSpotComposeBackground, call: PaidCall) {
+  /**
+   * A imagem que um ajuste parte, lida antes de qualquer gasto: `undefined` no fundo do zero e `null` quando o ajuste não
+   * acha o fundo de origem ou o arquivo dele.
+   */
+  private async baseImage(row: McSpotComposeBackground): Promise<Buffer | null | undefined> {
+    if (!row.parentId) return undefined;
     try {
-      return await this.provider.generate({
-        model: call.model,
-        prompt: buildBackgroundPrompt(row),
-        size: backgroundRequestSize(row.format),
-        quality: backgroundImageSettings().quality,
-        correlationId: row.id,
-      });
+      const parent = await this.rows().findOneBy({ id: row.parentId });
+      const file = await this.files.read(parent?.imageUrl ?? '');
+      return await toBackgroundRequestSize(file, backgroundRequestSize(row.format));
+    } catch (err) {
+      this.logger.error(`Fundo ${row.id}: imagem de origem não lida (${(err as Error).message})`);
+      return null;
+    }
+  }
+
+  private callProvider(row: McSpotComposeBackground, call: PaidCall, base: Buffer | undefined) {
+    const input = {
+      model: call.model,
+      size: backgroundRequestSize(row.format),
+      quality: backgroundImageSettings().quality,
+      correlationId: row.id,
+    };
+    if (!base) return this.provider.generate({ ...input, prompt: buildBackgroundPrompt(row) });
+    return this.provider.edit({ ...input, prompt: buildBackgroundEditPrompt(row), image: base });
+  }
+
+  /** A chamada ao provedor; a falha fecha o ledger e a geração e devolve `null`. */
+  private async generate(row: McSpotComposeBackground, call: PaidCall, base: Buffer | undefined) {
+    try {
+      return await this.callProvider(row, call, base);
     } catch (err) {
       const known = err instanceof SceneProviderError;
       const code = known ? err.code : 'PROVIDER_ERROR';

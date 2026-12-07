@@ -74,7 +74,7 @@ describe('SpotComposeBackgroundsController', () => {
     expect(requests.request).toHaveBeenCalledWith(
       { userId: USER.id, draftId: DRAFT },
       expect.objectContaining({ format: '9:16', prompt: 'Raios de sol verdes' }),
-      expect.objectContaining({ aiBackgroundsMax: 4, aiBackgroundUnitUsd: 0.13 }),
+      expect.objectContaining({ aiBackgroundsMax: 15, aiBackgroundUnitUsd: 0.13 }),
     );
   });
 
@@ -111,6 +111,7 @@ describe('SpotComposeBackgroundsController', () => {
       status: 'generating',
       format: '9:16',
       prompt: 'Raios de sol verdes',
+      parentId: null,
       imageUrl: null,
       thumbUrl: null,
       width: null,
@@ -149,7 +150,7 @@ describe('SpotComposeBackgroundsController', () => {
 
     expect(lists.list).toHaveBeenCalledWith(
       { userId: USER.id, draftId: DRAFT },
-      expect.objectContaining({ aiBackgroundsMax: 4 }),
+      expect.objectContaining({ aiBackgroundsMax: 15 }),
     );
   });
 

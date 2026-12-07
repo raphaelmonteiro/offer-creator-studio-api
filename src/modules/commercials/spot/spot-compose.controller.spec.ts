@@ -275,7 +275,7 @@ describe('SpotComposeController', () => {
     const crowded = document();
     crowded.blocks.forEach((block) => {
       if (block.type === 'background')
-        block.ai.generatedIds = Array.from({ length: 5 }, () => randomUUID());
+        block.ai.generatedIds = Array.from({ length: 16 }, () => randomUUID());
     });
 
     const failure = await httpFailure(
@@ -284,7 +284,7 @@ describe('SpotComposeController', () => {
 
     expect(failure).toMatchObject({
       status: 422,
-      body: { code: 'SPOT_COMPOSE_BACKGROUNDS_LIMIT', details: { max: 4, count: 5 } },
+      body: { code: 'SPOT_COMPOSE_BACKGROUNDS_LIMIT', details: { max: 15, count: 16 } },
     });
   });
 

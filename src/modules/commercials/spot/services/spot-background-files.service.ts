@@ -47,6 +47,13 @@ export class SpotBackgroundFilesService {
     });
   }
 
+  /** O conteúdo do arquivo da URL; falha quando ele não está em `uploads`. */
+  async read(url: string): Promise<Buffer> {
+    const file = this.storage.absoluteFromUrl(url);
+    if (!file) throw new Error('arquivo fora de uploads');
+    return fs.readFile(file);
+  }
+
   /** O arquivo da URL está em `uploads`. */
   async exists(url: string): Promise<boolean> {
     const file = this.storage.absoluteFromUrl(url);

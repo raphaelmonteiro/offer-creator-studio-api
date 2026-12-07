@@ -21,3 +21,19 @@ export function buildBackgroundPrompt(input: { prompt: string; format: SpotPiece
     BACKGROUND_PROMPT_RULES,
   ].join('\n');
 }
+
+/**
+ * O pedido de ajuste de um fundo já gerado: a mudança do operador sobre a imagem enviada, mantendo o resto, com as mesmas
+ * regras do que o fundo não leva.
+ */
+export function buildBackgroundEditPrompt(input: {
+  prompt: string;
+  format: SpotPieceFormat;
+}): string {
+  return [
+    'Esta é a imagem de fundo de uma peça de ofertas de supermercado. Faça só a mudança pedida e mantenha o resto igual.',
+    FORMAT_LINE[input.format],
+    `Mudança: ${input.prompt}`,
+    BACKGROUND_PROMPT_RULES,
+  ].join('\n');
+}

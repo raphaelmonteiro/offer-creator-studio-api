@@ -187,7 +187,7 @@ export interface SpotConfig {
   composedEnabled: boolean;
   /** `MC_SPOT_COMPOSED_CARDS_MAX`: limite de cards da peça composta (inteiro ≥ 1; padrão 12). */
   composedCardsMax: number;
-  /** `MC_SPOT_BACKGROUND_MAX_PER_PIECE`: limite de fundos gerados por peça composta (inteiro ≥ 1; padrão 4). */
+  /** `MC_SPOT_BACKGROUND_MAX_PER_PIECE`: limite de fundos gerados por peça composta (inteiro ≥ 1; padrão 15). */
   backgroundMaxPerPiece: number;
   /** `MC_SPOT_BACKGROUND_PROVIDER`: `mock` (padrão; sem custo) ou `scene` (segue o provedor do Template Pro). */
   backgroundProvider: SpotBackgroundProviderKind;
@@ -261,7 +261,7 @@ export function parseSpotConfig(env: Env = process.env): SpotConfig {
     inspectionEnabled: parseInspection(env.MC_SPOT_INSPECTION),
     composedEnabled: parseFlag(env, 'MC_SPOT_COMPOSED_ENABLED', false),
     composedCardsMax: parseInteger(env, 'MC_SPOT_COMPOSED_CARDS_MAX', 12, 1),
-    backgroundMaxPerPiece: parseInteger(env, 'MC_SPOT_BACKGROUND_MAX_PER_PIECE', 4, 1),
+    backgroundMaxPerPiece: parseInteger(env, 'MC_SPOT_BACKGROUND_MAX_PER_PIECE', 15, 1),
     backgroundProvider: parseBackgroundProvider(env),
     backgroundEstimateUsd: parseBackgroundEstimate(env),
   };

@@ -42,6 +42,14 @@ export const backgroundBusy = (generatingId: string): HttpException =>
 /** "1 imagem" ou "as N imagens": o número que o limite configurado deixa no texto. */
 const imagesOf = (max: number): string => (max === 1 ? '1 imagem' : `as ${max} imagens`);
 
+/** O fundo a ajustar não é um fundo pronto desta peça no mesmo formato. */
+export const backgroundParentInvalid = (): HttpException =>
+  backgroundError(
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'SPOT_COMPOSE_BACKGROUND_PARENT_INVALID',
+    'Não dá para ajustar essa imagem neste formato. Escolha outra ou comece uma imagem nova.',
+  );
+
 /** O limite de imagens da peça (prontas mais em andamento); código próprio, diferente do `SPOT_COMPOSE_BACKGROUNDS_LIMIT` do descritor (56 D-25). */
 export const backgroundLimitReached = (max: number, count: number): HttpException =>
   backgroundError(

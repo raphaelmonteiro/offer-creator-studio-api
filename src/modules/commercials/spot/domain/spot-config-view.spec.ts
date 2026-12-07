@@ -59,7 +59,7 @@ describe('spotConfigView: bloco spot.composed (modo "Compor a peça", change 56)
       defaultFormat: '9:16',
       cardsMax: 12,
       spokenMax: 6,
-      aiBackgroundsMax: 4,
+      aiBackgroundsMax: 15,
       aiBackgroundUnitUsd: 0.13,
       logoMinWidthPct: 20,
       characterMinHeightPct: 18,

@@ -57,6 +57,7 @@ export class SpotComposeBackgroundsController {
         requestKey: { type: 'string', format: 'uuid' },
         format: { type: 'string', enum: ['9:16', '4:5'] },
         prompt: { type: 'string', minLength: 1, maxLength: 300 },
+        parentId: { type: 'string', format: 'uuid', description: 'O fundo que o pedido ajusta' },
       },
     },
   })
@@ -75,7 +76,7 @@ export class SpotComposeBackgroundsController {
   @ApiResponse({
     status: 422,
     description:
-      'SPOT_COMPOSE_DRAFT_CONVERTED, SPOT_COMPOSE_BACKGROUND_PROMPT_REFUSED, SPOT_COMPOSE_BACKGROUND_LIMIT_REACHED ou SPOT_COMPOSE_BACKGROUND_ATTEMPTS_LIMIT',
+      'SPOT_COMPOSE_DRAFT_CONVERTED, SPOT_COMPOSE_BACKGROUND_PROMPT_REFUSED, SPOT_COMPOSE_BACKGROUND_PARENT_INVALID, SPOT_COMPOSE_BACKGROUND_LIMIT_REACHED ou SPOT_COMPOSE_BACKGROUND_ATTEMPTS_LIMIT',
   })
   async request(
     @CurrentUser() user: { id: string },
