@@ -7,7 +7,6 @@ import {
   Body,
   Param,
   ParseUUIDPipe,
-  Query,
   UseGuards,
   UseInterceptors,
   UploadedFiles,
@@ -25,7 +24,6 @@ import {
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { GalleryService } from './gallery.service';
-import { QueryGalleryDto } from './dto/query-gallery.dto';
 import { UploadGalleryDto } from './dto/upload-gallery.dto';
 import { DeleteManyDto } from './dto/delete-many.dto';
 import { MoveImagesDto } from './dto/move-images.dto';
@@ -56,13 +54,6 @@ export class GalleryController {
   ) {}
 
   // Imagens
-
-  @Get()
-  @ApiOperation({ summary: 'Lista imagens com paginação e filtros' })
-  @ApiResponse({ status: 200, description: 'Lista de imagens' })
-  listImages(@Query() query: QueryGalleryDto) {
-    return this.galleryService.listImages(query);
-  }
 
   @Post('upload')
   @SkipValidation()
