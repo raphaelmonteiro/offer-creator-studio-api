@@ -15,8 +15,10 @@ import {
   SpotComposeCorners,
 } from '../domain/spot-compose-descriptor';
 import { SPOT_COMPOSE_HEX_PATTERN, SPOT_COMPOSE_SHAPE_MAX } from '../domain/spot-compose-limits';
+import { ValidateIfDefined } from '../../../../common/decorators/validate-if-defined.decorator';
 import { SpotComposeBlockBaseDto } from './spot-compose-block-base.dto';
 import { SpotComposeCardDto } from './spot-compose-card.dto';
+import { SpotComposeCardAdjustDto } from './spot-compose-card-adjust.dto';
 
 const HEX = { message: '$property deve ser uma cor #RRGGBB.' };
 
@@ -36,6 +38,12 @@ export class SpotComposeOffersStyleDto {
   @IsBoolean() showOriginalPrice: boolean;
   @IsBoolean() showUnit: boolean;
   @IsBoolean() showBadge: boolean;
+  /** Ajuste manual de todos os cards; ausente é o arranjo do modelo. */
+  @ValidateIfDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => SpotComposeCardAdjustDto)
+  layout?: SpotComposeCardAdjustDto;
 }
 
 /** Ofertas: até 50 cards na forma; passar de `cardsMax` é pendência, não erro (D-29). */

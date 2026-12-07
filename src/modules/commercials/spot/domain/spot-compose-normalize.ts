@@ -12,6 +12,7 @@ import {
   SpotComposeAlign,
   SpotComposeBand,
   SpotComposeBlock,
+  SpotComposeCardAdjust,
   SpotComposeCharacterBlock,
   SpotComposeCard,
   SpotComposeDescriptor,
@@ -85,6 +86,10 @@ function elementOf(element: SpotComposeElementDto, owner: 'header' | 'footer'): 
   };
 }
 
+/** Objetos simples no lugar das instâncias do DTO, sem chaves vazias: o mesmo ajuste dá o mesmo descritor. */
+const adjustOf = (adjust: SpotComposeCardAdjust): SpotComposeCardAdjust =>
+  JSON.parse(JSON.stringify(adjust)) as SpotComposeCardAdjust;
+
 function cardOf(card: SpotComposeCardDto): SpotComposeCard {
   return {
     id: card.id,
@@ -96,6 +101,7 @@ function cardOf(card: SpotComposeCardDto): SpotComposeCard {
     badge: textOrNull(card.badge),
     spokenOrder: card.spokenOrder ?? null,
     rect: rectOf(card.rect),
+    ...(card.adjust ? { adjust: adjustOf(card.adjust) } : {}),
   };
 }
 
@@ -149,6 +155,7 @@ function blockOf(block: SpotComposeBlockDto): SpotComposeBlock {
           cardBg: normalizeColor(block.style.cardBg),
           sealBg: normalizeColor(block.style.sealBg),
           priceColor: normalizeColor(block.style.priceColor),
+          ...(block.style.layout ? { layout: adjustOf(block.style.layout) } : {}),
         },
         cards: block.cards.map(cardOf),
       };

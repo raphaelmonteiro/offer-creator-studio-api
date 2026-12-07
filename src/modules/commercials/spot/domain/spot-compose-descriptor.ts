@@ -107,6 +107,13 @@ export type SpotComposeElement =
       align: SpotComposeAlign;
     };
 
+/** Ajuste manual das peças de um card, em fração dele; peça ausente segue o modelo. */
+export interface SpotComposeCardAdjust {
+  badge?: { x: number; y: number; s?: number };
+  name?: { x: number; y: number; w?: number; s?: number };
+  photo?: { zoom?: number; pan?: { x: number; y: number } };
+}
+
 export interface SpotComposeCard {
   id: string;
   galleryImageId: string;
@@ -119,6 +126,7 @@ export interface SpotComposeCard {
   /** 1..n sem buraco, ou `null` ("só na tela"). */
   spokenOrder: number | null;
   rect: SpotComposeRect;
+  adjust?: SpotComposeCardAdjust;
 }
 
 export interface SpotComposeCutTouches {
@@ -159,6 +167,7 @@ export interface SpotComposeOffersBlock extends SpotComposeBlockBase {
     showOriginalPrice: boolean;
     showUnit: boolean;
     showBadge: boolean;
+    layout?: SpotComposeCardAdjust;
   };
   cards: SpotComposeCard[];
 }

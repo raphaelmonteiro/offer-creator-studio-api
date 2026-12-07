@@ -257,3 +257,25 @@ describe('normalizeComposeDescriptor', () => {
     ]);
   });
 });
+
+describe('normalizeComposeDescriptor: ajuste manual dos cards', () => {
+  const adjust = { badge: { x: 0.5, y: 0.1, s: 1.2 }, photo: { zoom: 1.4 } };
+
+  it('guarda o ajuste do card e o geral como objetos simples, e o reenvio dá o mesmo', () => {
+    const once = normalized((d) => {
+      offers(d).cards[0].adjust = adjust;
+      offers(d).style.layout = { name: { x: 0, y: 0.8, w: 1 } };
+    });
+
+    expect(offers(once).cards[0].adjust).toStrictEqual(adjust);
+    expect(offers(once).style.layout).toStrictEqual({ name: { x: 0, y: 0.8, w: 1 } });
+    expect(normalizeComposeDescriptor(asDescriptorDto(once))).toStrictEqual(once);
+  });
+
+  it('sem ajuste, o descritor não ganha chave nova', () => {
+    const once = normalized(() => undefined);
+
+    expect(offers(once).cards[0]).not.toHaveProperty('adjust');
+    expect(offers(once).style).not.toHaveProperty('layout');
+  });
+});
