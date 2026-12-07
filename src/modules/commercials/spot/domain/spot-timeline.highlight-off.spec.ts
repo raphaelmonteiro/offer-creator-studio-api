@@ -27,23 +27,35 @@ const highlightedWith = (highlight?: SpotComposeHighlight) =>
     beats as never,
   ).flatMap((item) => item.coverageRegionIds);
 
-describe('destaques que o operador desliga', () => {
+describe('destaques do vídeo composto', () => {
   it.each([
-    ['nada desligado', undefined, ['c', 'l']],
-    ['sem o produto falado', { offers: false } as const, ['l']],
-    ['sem o logo no fim', { logo: false } as const, ['c']],
-    ['sem os dois', { offers: false, logo: false } as const, []],
+    ['no padrão, só o produto falado', undefined, ['c']],
+    ['com o logo ligado', { logo: true } as const, ['c', 'l']],
+    ['sem o produto falado', { offers: false } as const, []],
+    ['só o logo', { offers: false, logo: true } as const, ['l']],
   ])('%s', (_name, highlight, expected) => {
     expect(highlightedWith(highlight)).toEqual(expected);
   });
 
-  it('a normalização guarda só o desligado, e a peça com tudo ligado não ganha o campo', () => {
+  it('o vídeo que não é de peça composta segue destacando o logo', () => {
+    const ids = buildHighlights(
+      {
+        beats: [{ id: 'end', kind: 'closing', text: 'Venha' }],
+        coverage: { regions: [region('l', 'logo', null)] },
+      } as never,
+      [beats[1]] as never,
+    ).flatMap((item) => item.coverageRegionIds);
+    expect(ids).toEqual(['l']);
+  });
+
+  it('a normalização guarda só o que sai do padrão', () => {
     const body = (highlight: Record<string, boolean>) =>
       ({ ...composeDescriptorFixture(), highlight }) as unknown as SpotComposeDescriptorDto;
-    expect(normalizeComposeDescriptor(body({ offers: true, logo: false })).highlight).toEqual({
-      logo: false,
+    expect(normalizeComposeDescriptor(body({ offers: false, logo: true })).highlight).toEqual({
+      offers: false,
+      logo: true,
     });
-    expect(normalizeComposeDescriptor(body({ offers: true, logo: true }))).not.toHaveProperty(
+    expect(normalizeComposeDescriptor(body({ offers: true, logo: false }))).not.toHaveProperty(
       'highlight',
     );
   });

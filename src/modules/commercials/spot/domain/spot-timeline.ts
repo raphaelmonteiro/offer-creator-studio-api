@@ -60,23 +60,24 @@ export function buildSpotTimeline(
   return { beats, totalMs: base.totalMs };
 }
 
-/** Os ids das regiões que o beat destaca; a peça composta pode desligar o produto falado e o logo do fechamento. */
+/** Os ids das regiões que o beat destaca. Na peça composta o produto falado pode ser desligado, e o logo do fechamento só destaca se for ligado. */
 function highlightedIds(
   document: Pick<SpotDocument, 'beats' | 'coverage'> & Partial<Pick<SpotDocument, 'art'>>,
   beat: SpotDocument['beats'][number],
 ): string[] {
-  const off = document.art?.composed?.descriptor.highlight;
+  const composed = document.art?.composed?.descriptor;
+  const logo = !composed || composed.highlight?.logo === true;
   const { regions } = document.coverage;
-  if (beat.kind === 'offer' && off?.offers !== false)
+  if (beat.kind === 'offer' && composed?.highlight?.offers !== false)
     return regions.filter((r) => r.offerBeatId === beat.id).map((r) => r.id);
-  if (beat.kind === 'closing' && off?.logo !== false)
+  if (beat.kind === 'closing' && logo)
     return regions.filter((r) => r.kind === 'logo').map((r) => r.id);
   return [];
 }
 
 /**
  * Destaque por beat: oferta destaca as regiões ligadas a ela (`offerBeatId`) enquanto é falada;
- * o fechamento destaca o logo, se houver região `logo`; a abertura não tem destaque.
+ * o fechamento destaca o logo, se houver região `logo` (na peça composta, só se ligado); a abertura não tem destaque.
  */
 export function buildHighlights(
   document: Pick<SpotDocument, 'beats' | 'coverage'> & Partial<Pick<SpotDocument, 'art'>>,

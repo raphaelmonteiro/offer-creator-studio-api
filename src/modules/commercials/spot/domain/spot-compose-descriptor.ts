@@ -194,10 +194,10 @@ export type SpotComposeBlock =
   | SpotComposeFooterBlock
   | SpotComposeCharacterBlock;
 
-/** O que o vídeo deixa de destacar: o produto enquanto é falado (`offers`) e o logo no fechamento (`logo`). Ausente = destaca. */
+/** O que o operador mudou nos destaques do vídeo. Por padrão o produto falado é destacado (`offers`) e o logo no fechamento não (`logo`). */
 export interface SpotComposeHighlight {
   offers?: false;
-  logo?: false;
+  logo?: true;
 }
 
 export interface SpotComposeDescriptor {

@@ -18,6 +18,7 @@ import {
   SpotComposeDescriptor,
   SpotComposeElement,
   SpotComposeElementKind,
+  SpotComposeHighlight,
   SpotComposeFill,
   SpotComposeRect,
 } from './spot-compose-descriptor';
@@ -171,12 +172,15 @@ function blockOf(block: SpotComposeBlockDto): SpotComposeBlock {
   }
 }
 
-/** Só o que foi desligado fica gravado: a peça com tudo ligado não ganha o campo (o hash das antigas não muda). */
+/** Só o que sai do padrão fica gravado: a peça no padrão não ganha o campo (o hash das antigas não muda). */
 function highlightOf(
   input: SpotComposeDescriptorDto['highlight'],
 ): Pick<SpotComposeDescriptor, 'highlight'> {
-  const off = (['offers', 'logo'] as const).filter((key) => input?.[key] === false);
-  return off.length ? { highlight: Object.fromEntries(off.map((key) => [key, false])) } : {};
+  const highlight: SpotComposeHighlight = {
+    ...(input?.offers === false ? { offers: false } : {}),
+    ...(input?.logo === true ? { logo: true } : {}),
+  };
+  return Object.keys(highlight).length ? { highlight } : {};
 }
 
 /**
