@@ -22,6 +22,10 @@ describe('QueryGalleryDto — clientId', () => {
     expect(await errorsFor('none')).toHaveLength(0);
   });
 
+  it('aceita o literal "any" (com algum cliente)', async () => {
+    expect(await errorsFor('any')).toHaveLength(0);
+  });
+
   it('aceita omissão (sem filtro)', async () => {
     expect(await errorsFor(undefined)).toHaveLength(0);
   });
@@ -36,5 +40,31 @@ describe('QueryGalleryDto — clientId', () => {
 
   it('rejeita UUID truncado', async () => {
     expect(await errorsFor('3f2a1c9e-1234-4d5e-8a9b')).not.toHaveLength(0);
+  });
+});
+
+describe('QueryGalleryDto — ean e metadataStatus', () => {
+  async function errorsFor(property: 'ean' | 'metadataStatus', value?: string) {
+    const dto = plainToInstance(QueryGalleryDto, { [property]: value });
+    const errors = await validate(dto);
+    return errors.filter((e) => e.property === property);
+  }
+
+  it.each(['with', 'without'])('ean aceita "%s"', async (value) => {
+    expect(await errorsFor('ean', value)).toHaveLength(0);
+  });
+
+  it.each(['pending', 'failed'])('metadataStatus aceita "%s"', async (value) => {
+    expect(await errorsFor('metadataStatus', value)).toHaveLength(0);
+  });
+
+  it('ean e metadataStatus aceitam omissão', async () => {
+    expect(await errorsFor('ean')).toHaveLength(0);
+    expect(await errorsFor('metadataStatus')).toHaveLength(0);
+  });
+
+  it('rejeita valores fora da lista', async () => {
+    expect(await errorsFor('ean', 'none')).not.toHaveLength(0);
+    expect(await errorsFor('metadataStatus', 'ready')).not.toHaveLength(0);
   });
 });
