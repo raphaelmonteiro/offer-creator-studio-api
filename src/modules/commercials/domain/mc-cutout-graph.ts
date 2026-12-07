@@ -8,11 +8,15 @@ import { hexToRgb, McCutoutKeyColor, MC_CUTOUT_KEY_RULE_VERSION } from './mc-cut
 
 /** Versão do recorte: entra no hash do `compose_ffmpeg` (só no modo sem fundo). */
 export const MC_CUTOUT_GRAPH_VERSION = 1;
-/** Tolerâncias do chromakey: constantes no código (API e worker precisam concordar com o hash). */
-export const MC_CUTOUT_SIMILARITY = 0.16;
-export const MC_CUTOUT_BLEND = 0.08;
+/**
+ * Tolerâncias do chromakey: constantes no código (API e worker precisam concordar com o hash). A soma das duas precisa
+ * ficar abaixo da distância de croma entre a cor-chave e o neutro (cerca de 0,20 na verde e na azul): acima disso,
+ * preto, cinza e branco saem translúcidos (roupa escura deixava o fundo aparecer).
+ */
+export const MC_CUTOUT_SIMILARITY = 0.1;
+export const MC_CUTOUT_BLEND = 0.06;
 /** Versão do matte (despill + erosão + suavização). */
-export const MC_CUTOUT_MATTE_VERSION = 1;
+export const MC_CUTOUT_MATTE_VERSION = 2;
 
 /** Entrada do grafo de composição no modo sem fundo. */
 export interface ComposeCutoutInput {

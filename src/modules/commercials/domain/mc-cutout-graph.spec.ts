@@ -3,8 +3,11 @@ import {
   composeCutoutHashInput,
   cutoutDespillType,
   cutoutKeyHex,
+  MC_CUTOUT_BLEND,
   MC_CUTOUT_GRAPH_VERSION,
+  MC_CUTOUT_SIMILARITY,
 } from './mc-cutout-graph';
+import { hexToRgb, MC_CUTOUT_KEY_CANDIDATES } from './mc-cutout-key';
 import { computeComposeFfmpegHash } from './mc-step-hashes';
 import {
   buildClipWindowChain,
@@ -35,10 +38,18 @@ const baseInput = (over: Partial<ComposeGraphInput> = {}): ComposeGraphInput => 
 });
 const graphOf = (args: string[]) => args[args.indexOf('-filter_complex') + 1];
 
+/** Distância do `chromakey` do ffmpeg entre a cor-chave e o neutro: só U e V (BT.601), dividida por 255·√2. */
+const neutralDistance = (hex: string): number => {
+  const [r, g, b] = hexToRgb(hex);
+  const du = (-37.797 * r - 74.203 * g + 112 * b) / 255;
+  const dv = (112 * r - 93.786 * g - 18.214 * b) / 255;
+  return Math.hypot(du, dv) / (255 * Math.SQRT2);
+};
+
 describe('recorte por cor-chave no compose (video-mascote-transparente, D5)', () => {
   it('cadeia da chave: 4:4:4, chromakey, despill do tipo da chave, matte erodido e suavizado, alphamerge', () => {
     expect(buildCutoutKeyChain('1:v', '#00B140', '0', 'ck0')).toBe(
-      '[1:v]format=yuv444p,chromakey=color=0x00B140:similarity=0.16:blend=0.08,' +
+      '[1:v]format=yuv444p,chromakey=color=0x00B140:similarity=0.1:blend=0.06,' +
         'despill=type=green:mix=0.5:expand=0.1,split=2[k0][m0];' +
         '[m0]alphaextract,erosion,gblur=sigma=0.7[mm0];[k0][mm0]alphamerge[ck0]',
     );
@@ -47,6 +58,15 @@ describe('recorte por cor-chave no compose (video-mascote-transparente, D5)', ()
     expect(cutoutDespillType('#0047BB')).toBe('blue');
     expect(buildCutoutKeyChain('2:v', '#0047BB', '1', 'ck1')).toContain('despill=type=blue');
   });
+
+  it.each(MC_CUTOUT_KEY_CANDIDATES)(
+    'chave %s: preto, cinza e branco ficam opacos, com folga para o neutro puxado à cor da chave',
+    (key) => {
+      expect(MC_CUTOUT_SIMILARITY + MC_CUTOUT_BLEND).toBeLessThanOrEqual(
+        neutralDistance(key) - 0.03,
+      );
+    },
+  );
 
   it('grafo sem fundo: snapshot — chave por clipe, encaixe inteiro colado embaixo com sobra transparente, sem fade nem head hold', () => {
     const plan = buildComposeGraph(
@@ -126,8 +146,8 @@ describe('recorte por cor-chave no compose (video-mascote-transparente, D5)', ()
     expect(computeComposeFfmpegHash({ ...hashBase, cutout: null })).toBe(plain);
     const cutout = composeCutoutHashInput({ keyColor: '#00B140', framing: 'corpo' });
     expect(cutout).toMatchObject({
-      similarity: 0.16,
-      blend: 0.08,
+      similarity: 0.1,
+      blend: 0.06,
       graphVersion: MC_CUTOUT_GRAPH_VERSION,
     });
     const withCutout = computeComposeFfmpegHash({ ...hashBase, cutout });
