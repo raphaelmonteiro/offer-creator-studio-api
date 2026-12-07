@@ -1,3 +1,6 @@
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { SpotComposeCardDto } from '../dto/spot-compose-card.dto';
 import { composeBlock, composeDescriptorFixture } from './spot-compose-descriptor.testutil';
 import { composeGalleryRefsOf } from './spot-compose-gallery-refs-of';
 import { cardPhotoMissingIssue } from './spot-compose-issues-limits';
@@ -29,5 +32,20 @@ describe('card sem foto', () => {
     expect(composeGalleryRefsOf(document).some((ref) => ref.elementId === card.id)).toBe(false);
     offers.visible = false;
     expect(cardPhotoMissingIssue(composeIssueInput({ document }))).toEqual([]);
+  });
+});
+
+describe('SpotComposeCardDto: a foto', () => {
+  const errorsOf = (galleryImageId: unknown) => {
+    const [card] = composeBlock(composeDescriptorFixture(), 'offers').cards;
+    return validateSync(plainToInstance(SpotComposeCardDto, { ...card, galleryImageId })).filter(
+      (error) => error.property === 'galleryImageId',
+    );
+  };
+
+  it('aceita null (card sem foto) e recusa ausente ou texto que não é id', () => {
+    expect(errorsOf(null)).toEqual([]);
+    expect(errorsOf(undefined)).not.toEqual([]);
+    expect(errorsOf('foto')).not.toEqual([]);
   });
 });
