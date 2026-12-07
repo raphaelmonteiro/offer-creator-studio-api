@@ -164,10 +164,10 @@ export function refuseBackgroundPrompt(prompt: string): SpotBackgroundRefusal | 
 export function spotBackgroundRefusalMessage(refusal: SpotBackgroundRefusal): string {
   const tail = `Tire da descrição: "${refusal.match}".`;
   if (refusal.category === 'logo') {
-    return `O fundo não leva logo. O logo do cliente vai no topo. ${tail}`;
+    return `O fundo não leva logo. O logo do cliente vai no cabeçalho. ${tail}`;
   }
   if (refusal.category === 'person') {
-    return `O fundo não leva pessoas. O personagem entra por cima, na parte 5. ${tail}`;
+    return `O fundo não leva pessoas. O personagem entra por cima, na parte Personagem. ${tail}`;
   }
-  return `O fundo não leva texto nem preço. Eles vão nos cards, no topo e no rodapé. ${tail}`;
+  return `O fundo não leva texto nem preço. Eles vão nos cards, no cabeçalho e no rodapé. ${tail}`;
 }

@@ -133,7 +133,7 @@ describe('normalizeComposeDescriptor', () => {
   describe('align: o padrão do tipo, gravado e devolvido', () => {
     const removeAlign = (el: object): boolean => Reflect.deleteProperty(el, 'align');
 
-    it('slogan right, texto livre do topo center, endereço, telefone, validade e texto do rodapé left', () => {
+    it('slogan right, texto livre do cabeçalho center, endereço, telefone, validade e texto do rodapé left', () => {
       const out = normalized((d) => {
         header(d).elements.push(extraText(COMPOSE_IDS.card(20), header(d).elements[1].rect));
         footer(d).elements.push(extraText(COMPOSE_IDS.card(21), footer(d).elements[0].rect));

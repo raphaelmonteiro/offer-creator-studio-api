@@ -30,7 +30,7 @@ const ELEMENTS_ALLOWED: Record<
   footer: { address: 1, phone: 1, validity: 1, text: SPOT_COMPOSE_FREE_TEXTS_MAX },
 };
 
-const BLOCK_LABEL = { header: 'O topo', footer: 'O rodapé' } as const;
+const BLOCK_LABEL = { header: 'O cabeçalho', footer: 'O rodapé' } as const;
 
 const TEXT_KINDS_MAX: Record<Exclude<SpotComposeElementKind, 'logo'>, number> = {
   slogan: SPOT_COMPOSE_TEXT_MAX.slogan,

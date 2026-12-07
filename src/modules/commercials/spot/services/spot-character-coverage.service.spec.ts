@@ -13,7 +13,7 @@ import type { SpotComposeCharacterContextLoader } from './spot-compose-character
 
 const SQUARE = maskOfSpans(100, centered(100, 100, 100));
 
-/** O personagem inteiro sobre a peça toda: cobre o logo do topo (o topo do descritor de teste está visível). */
+/** O personagem inteiro sobre a peça toda: cobre o logo do cabeçalho (o topo do descritor de teste está visível). */
 function coveringDescriptor(): SpotComposeDescriptor {
   return descriptorWithCharacter('full', { x: 0, y: 0, w: 1, h: 1 });
 }

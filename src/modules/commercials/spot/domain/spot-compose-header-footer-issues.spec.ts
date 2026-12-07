@@ -159,7 +159,7 @@ describe('emptyTextIssues (D-7)', () => {
       [
         2,
         '00000000-0000-4000-8000-0000000000a1',
-        'O texto livre do topo está vazio. Escreva o texto ou remova o texto livre.',
+        'O texto livre do cabeçalho está vazio. Escreva o texto ou remova o texto livre.',
       ],
       [
         4,

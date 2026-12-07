@@ -58,7 +58,7 @@ function ownersBehind(descriptor: SpotComposeDescriptor, z: number): Map<string,
       );
     }
     if (block.type === 'header' || block.type === 'footer') {
-      const where = block.type === 'header' ? ' do topo' : ' do rodapé';
+      const where = block.type === 'header' ? ' do cabeçalho' : ' do rodapé';
       for (const element of block.elements) owners.set(element.id, { blockId: block.id, where });
     }
   }

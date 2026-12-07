@@ -40,7 +40,7 @@ describe('characterCoversOf: o que a silhueta cobre', () => {
     ['1 %: cobre (dentro da folga de 2 %)', 0.49, true],
     ['1,2 %: cobre (dentro da folga de 2 %)', 0.488, true],
     ['3 %: não cobre', 0.47, false],
-  ])('o logo do topo a %s da silhueta', (_name, width, covered) => {
+  ])('o logo do cabeçalho a %s da silhueta', (_name, width, covered) => {
     const d = scene(rect(0.1, 0.45, width, 0.3), (descriptor) => {
       composeBlock(descriptor, 'header').visible = true;
       logo(descriptor).rect = rect(0.6, 0.5, 0.1, 0.05);
@@ -178,8 +178,8 @@ describe('characterCoversOf: o que a silhueta cobre', () => {
       'O personagem está cobrindo o preço da oferta 2. Arraste-o para outro canto.',
     ]);
     expect(covers.slice(6).map((cover) => cover.message)).toEqual([
-      'O personagem está cobrindo o logo do topo. Arraste-o para outro canto.',
-      'O personagem está cobrindo o texto do topo. Arraste-o para outro canto.',
+      'O personagem está cobrindo o logo do cabeçalho. Arraste-o para outro canto.',
+      'O personagem está cobrindo o texto do cabeçalho. Arraste-o para outro canto.',
       'O personagem está cobrindo o texto do rodapé. Arraste-o para outro canto.',
       'O personagem está cobrindo o texto do rodapé. Arraste-o para outro canto.',
     ]);

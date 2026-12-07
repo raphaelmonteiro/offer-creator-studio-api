@@ -12,7 +12,7 @@ const TEXT_EMPTY_MESSAGES: Record<Exclude<TextElement['kind'], 'text'>, string> 
 };
 
 const FREE_TEXT_EMPTY_MESSAGES = {
-  header: 'O texto livre do topo está vazio. Escreva o texto ou remova o texto livre.',
+  header: 'O texto livre do cabeçalho está vazio. Escreva o texto ou remova o texto livre.',
   footer: 'O texto livre do rodapé está vazio. Escreva o texto ou remova o texto livre.',
 } as const;
 
