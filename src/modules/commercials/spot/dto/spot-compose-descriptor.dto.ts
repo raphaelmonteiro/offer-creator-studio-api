@@ -18,6 +18,8 @@ import { SPOT_PIECE_FORMATS, SpotPieceFormat } from '../domain/spot-piece-layout
 import { SpotComposeBackgroundBlockDto } from './spot-compose-background-block.dto';
 import { SpotComposeBlockBaseDto } from './spot-compose-block-base.dto';
 import { SpotComposeCharacterBlockDto } from './spot-compose-character-block.dto';
+import { ValidateIfDefined } from '../../../../common/decorators/validate-if-defined.decorator';
+import { SpotComposeHighlightDto } from './spot-compose-highlight.dto';
 import { SpotComposeFooterBlockDto } from './spot-compose-footer-block.dto';
 import { SpotComposeHeaderBlockDto } from './spot-compose-header-block.dto';
 import { SpotComposeOffersBlockDto } from './spot-compose-offers-block.dto';
@@ -41,6 +43,11 @@ export class SpotComposeDescriptorDto {
   @IsOptional() @IsUUID() clientId?: string | null;
   @IsOptional() @IsIn(SPOT_COMPOSE_ARRANGEMENTS) arrangement?: SpotComposeArrangement | null;
   @IsObject() @ValidateNested() @Type(() => SpotComposeSpeechDto) speech: SpotComposeSpeechDto;
+  @ValidateIfDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => SpotComposeHighlightDto)
+  highlight?: SpotComposeHighlightDto;
 
   @IsArray()
   @ArrayMaxSize(SPOT_COMPOSE_SHAPE_MAX.blocks)

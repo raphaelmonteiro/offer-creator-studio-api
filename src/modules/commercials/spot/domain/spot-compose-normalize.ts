@@ -171,6 +171,14 @@ function blockOf(block: SpotComposeBlockDto): SpotComposeBlock {
   }
 }
 
+/** Só o que foi desligado fica gravado: a peça com tudo ligado não ganha o campo (o hash das antigas não muda). */
+function highlightOf(
+  input: SpotComposeDescriptorDto['highlight'],
+): Pick<SpotComposeDescriptor, 'highlight'> {
+  const off = (['offers', 'logo'] as const).filter((key) => input?.[key] === false);
+  return off.length ? { highlight: Object.fromEntries(off.map((key) => [key, false])) } : {};
+}
+
 /**
  * Ponto único da normalização (L-24): `null` e ausente viram `null` nos campos "sem valor", cores em maiúsculas,
  * `align` com o padrão do tipo, preço "24,90" e textos aparados. Devolve objetos novos e é idempotente: normalizar o
@@ -186,6 +194,7 @@ export function normalizeComposeDescriptor(input: SpotComposeDescriptorDto): Spo
       opening: { text: input.speech.opening.text.trim(), source: input.speech.opening.source },
       closing: { text: input.speech.closing.text.trim(), source: input.speech.closing.source },
     },
+    ...highlightOf(input.highlight),
     blocks: input.blocks.map(blockOf),
   };
 }

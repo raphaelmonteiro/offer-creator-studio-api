@@ -194,11 +194,18 @@ export type SpotComposeBlock =
   | SpotComposeFooterBlock
   | SpotComposeCharacterBlock;
 
+/** O que o vídeo deixa de destacar: o produto enquanto é falado (`offers`) e o logo no fechamento (`logo`). Ausente = destaca. */
+export interface SpotComposeHighlight {
+  offers?: false;
+  logo?: false;
+}
+
 export interface SpotComposeDescriptor {
   schemaVersion: typeof SPOT_COMPOSE_SCHEMA_VERSION;
   format: SpotPieceFormat;
   clientId: string | null;
   arrangement: SpotComposeArrangement | null;
   speech: SpotComposeSpeech;
+  highlight?: SpotComposeHighlight;
   blocks: SpotComposeBlock[];
 }
