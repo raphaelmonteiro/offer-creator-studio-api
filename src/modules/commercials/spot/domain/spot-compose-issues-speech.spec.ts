@@ -3,7 +3,6 @@ import { SpotComposeDescriptor } from './spot-compose-descriptor';
 import { composeIssuesOf } from './spot-compose-issue-rules';
 import { composeConfigFixture, composeIssueInput } from './spot-compose-rules.testutil';
 import { speechExampleDescriptor } from './spot-compose-speech.testutil';
-import { COMPOSE_IDS } from './spot-compose-descriptor.testutil';
 
 const TOO_LONG =
   'A fala ficou com mais de 30 s. Tire uma oferta ou encurte o texto da abertura ou do fechamento.';
@@ -24,13 +23,13 @@ const issuesOf = (document: SpotComposeDescriptor, durationS?: { min: number; ma
   );
 
 describe('SPOT_DURATION_OUT_OF_RANGE (fala acima do máximo)', () => {
-  it('longa: 31,3 s dá a pendência da parte 3 que bloqueia, no bloco de ofertas e com field "speech"', () => {
+  it('longa: 31,3 s dá a pendência da fala (parte 6) que bloqueia, sem bloco e com field "speech"', () => {
     expect(issuesOf(speechExampleDescriptor())).toEqual({
       issues: [
         {
           code: 'SPOT_DURATION_OUT_OF_RANGE',
-          part: 3,
-          blockId: COMPOSE_IDS.offers,
+          part: 6,
+          blockId: null,
           elementId: null,
           field: 'speech',
           message: TOO_LONG,

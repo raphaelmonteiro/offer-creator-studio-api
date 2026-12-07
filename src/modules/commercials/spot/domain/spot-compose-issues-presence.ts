@@ -18,8 +18,7 @@ export const speechMissingIssue: SpotComposeIssueRule = ({ document }) =>
     ? []
     : [
         composeIssue('SPOT_COMPOSE_SPEECH_MISSING', 'Escreva o que o personagem vai falar', {
-          part: SPOT_COMPOSE_PARTS.offers,
-          blockId: composeBlocksOf(document, 'offers')[0]?.id,
+          part: SPOT_COMPOSE_PARTS.speech,
           field: 'speech',
         }),
       ];

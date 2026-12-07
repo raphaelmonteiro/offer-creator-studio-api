@@ -54,8 +54,9 @@ export const SPOT_COMPOSE_TEXT_MAX = {
   cardName: SPOT_PIECE_NAME_MAX,
   cardUnit: SPOT_PIECE_UNIT_MAX,
   cardBadge: 16,
-  opening: 140,
-  closing: 140,
+  /** Cabe uma fala de 30 s (15 caracteres por segundo) numa só das duas. */
+  opening: 450,
+  closing: 450,
   aiPrompt: 300,
 } as const;
 

@@ -111,8 +111,8 @@ describe('SPOT_COMPOSE_ISSUE_RULES', () => {
     expect(issues).toEqual([
       expect.objectContaining({
         code: 'SPOT_COMPOSE_SPEECH_MISSING',
-        part: 3,
-        blockId: COMPOSE_IDS.offers,
+        part: 6,
+        blockId: null,
         field: 'speech',
         message: 'Escreva o que o personagem vai falar',
       }),

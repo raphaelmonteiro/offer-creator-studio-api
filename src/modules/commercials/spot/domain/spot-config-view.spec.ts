@@ -86,8 +86,8 @@ describe('spotConfigView: bloco spot.composed (modo "Compor a peça", change 56)
       cardName: 60,
       cardUnit: 20,
       cardBadge: 16,
-      opening: 140,
-      closing: 140,
+      opening: 450,
+      closing: 450,
       aiPrompt: 300,
     });
     expect(composed?.freeTextsMax).toBe(3);

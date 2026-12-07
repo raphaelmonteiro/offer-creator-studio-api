@@ -17,6 +17,7 @@ import {
   SpotFinishDto,
   SpotCatalogOfferDto,
 } from './create-spot.dto';
+import { SPOT_COMPOSE_TEXT_MAX } from '../domain/spot-compose-limits';
 
 /** `PATCH /commercials/spots/:id/draft` (design 7.4): tudo opcional, exceto a revisão lida pelo cliente. */
 export class UpdateSpotDraftDto {
@@ -34,8 +35,8 @@ export class UpdateSpotDraftDto {
   offers?: SpotCatalogOfferDto[];
 
   /** Texto vazio remove a abertura/fechamento. */
-  @IsOptional() @IsString() @Length(0, 140) opening?: string;
-  @IsOptional() @IsString() @Length(0, 140) closing?: string;
+  @IsOptional() @IsString() @Length(0, SPOT_COMPOSE_TEXT_MAX.opening) opening?: string;
+  @IsOptional() @IsString() @Length(0, SPOT_COMPOSE_TEXT_MAX.closing) closing?: string;
   @IsOptional() @IsIn(SPOT_PRESETS) preset?: SpotPreset;
   @IsOptional() @ValidateNested() @Type(() => SpotCoverageDto) coverage?: SpotCoverageDto;
   @IsOptional() @ValidateNested() @Type(() => SpotFinishDto) finish?: SpotFinishDto;

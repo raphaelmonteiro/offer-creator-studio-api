@@ -15,6 +15,8 @@ export const SPOT_COMPOSE_PARTS = {
   offers: 3,
   footer: 4,
   character: 5,
+  /** A fala não tem bloco: é uma seção própria da tela. */
+  speech: 6,
 } as const;
 
 /**

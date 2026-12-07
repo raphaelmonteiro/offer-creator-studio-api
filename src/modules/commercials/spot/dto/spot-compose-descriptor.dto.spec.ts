@@ -80,13 +80,13 @@ describe('SpotComposeDescriptorDto: forma do descritor (400)', () => {
     ]);
   });
 
-  it('fala: texto até 140 caracteres (vazio vale), origem da lista', async () => {
+  it('fala: texto até 450 caracteres (vazio vale), origem da lista', async () => {
     expect(await errorsOf((d) => (d.speech.opening.text = ''))).toEqual([]);
-    expect(await errorsOf((d) => (d.speech.opening.text = 'a'.repeat(140)))).toEqual([]);
-    expect(await errorsOf((d) => (d.speech.opening.text = 'a'.repeat(141)))).toEqual([
+    expect(await errorsOf((d) => (d.speech.opening.text = 'a'.repeat(450)))).toEqual([]);
+    expect(await errorsOf((d) => (d.speech.opening.text = 'a'.repeat(451)))).toEqual([
       expect.stringContaining('speech.opening.text'),
     ]);
-    expect(await errorsOf((d) => (d.speech.closing.text = 'a'.repeat(141)))).toEqual([
+    expect(await errorsOf((d) => (d.speech.closing.text = 'a'.repeat(451)))).toEqual([
       expect.stringContaining('speech.closing.text'),
     ]);
     expect(await errorsOf((d) => (d.speech.closing.source = 'robot'))).toEqual([
