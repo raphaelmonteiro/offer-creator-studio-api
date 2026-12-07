@@ -8,7 +8,7 @@ import {
 import { ModuleRef } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, DataSource, Repository } from 'typeorm';
+import { Brackets, DataSource, Repository, SelectQueryBuilder } from 'typeorm';
 import { GalleryImage } from './entities/gallery-image.entity';
 import { GalleryFolder } from './entities/gallery-folder.entity';
 import { QueryGalleryDto } from './dto/query-gallery.dto';
@@ -206,8 +206,39 @@ export class GalleryService implements OnModuleInit {
     return `${baseName}${extension}`;
   }
 
+  /** Filtros que não dependem da pasta nem da busca: cliente marcado, EAN e estado da leitura. */
+  private applyTagFilters(
+    qb: SelectQueryBuilder<GalleryImage>,
+    { clientId, ean, metadataStatus }: QueryGalleryDto,
+  ): void {
+    // Feature 13 — filtro por marcação de cliente. Eixo independente da pasta:
+    // usa EXISTS em vez de JOIN para não multiplicar linhas (uma imagem pode
+    // estar marcada para vários clientes) nem interferir no ranking da busca.
+    if (clientId === 'none') {
+      qb.andWhere(
+        'NOT EXISTS (SELECT 1 FROM client_preferred_images cpi WHERE cpi.image_id = image.id)',
+      );
+    } else if (clientId === 'any') {
+      qb.andWhere(
+        'EXISTS (SELECT 1 FROM client_preferred_images cpi WHERE cpi.image_id = image.id)',
+      );
+    } else if (clientId) {
+      qb.andWhere(
+        'EXISTS (SELECT 1 FROM client_preferred_images cpi WHERE cpi.image_id = image.id AND cpi.client_id = :clientId)',
+        { clientId },
+      );
+    }
+
+    if (ean) {
+      qb.andWhere(`image.metadata->>'ean' IS ${ean === 'with' ? 'NOT NULL' : 'NULL'}`);
+    }
+    if (metadataStatus) {
+      qb.andWhere('image.metadataStatus = :metadataStatus', { metadataStatus });
+    }
+  }
+
   async listImages(query: QueryGalleryDto): Promise<PaginationResult<GalleryImageWithClients>> {
-    const { page = 1, limit = 20, search, folderId, clientId } = query;
+    const { page = 1, limit = 20, search, folderId } = query;
     const skip = (page - 1) * limit;
 
     const qb = this.imagesRepository.createQueryBuilder('image');
@@ -246,19 +277,7 @@ export class GalleryService implements OnModuleInit {
       qb.andWhere('image.folderId = :folderId', { folderId });
     }
 
-    // Feature 13 — filtro por marcação de cliente. Eixo independente da pasta:
-    // usa EXISTS em vez de JOIN para não multiplicar linhas (uma imagem pode
-    // estar marcada para vários clientes) nem interferir no ranking da busca.
-    if (clientId === 'none') {
-      qb.andWhere(
-        'NOT EXISTS (SELECT 1 FROM client_preferred_images cpi WHERE cpi.image_id = image.id)',
-      );
-    } else if (clientId) {
-      qb.andWhere(
-        'EXISTS (SELECT 1 FROM client_preferred_images cpi WHERE cpi.image_id = image.id AND cpi.client_id = :clientId)',
-        { clientId },
-      );
-    }
+    this.applyTagFilters(qb, query);
 
     if (normalizedSearch) {
       qb.orderBy('gallery_search_rank', 'ASC')
