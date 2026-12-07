@@ -770,6 +770,7 @@ export class McKitsService {
       accessories: dto.accessories
         ? dto.accessories.map((i) => i.en.trim())
         : (current?.accessories ?? []),
+      ...((dto.keepAccessories ?? current?.keepAccessories) ? { keepAccessories: true } : {}),
     };
     const pt: KitCanonicalDescPt = {
       traits: dto.traits

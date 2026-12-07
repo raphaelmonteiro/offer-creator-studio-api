@@ -1,3 +1,4 @@
+import { keptProps, keptPropsRule } from './kit-kept-props';
 import { McKitSource, McKitStyle, styleBlockLine } from './mc-kit-identity';
 
 /**
@@ -44,6 +45,8 @@ export interface KitCanonicalDesc {
    * mascote de arrastar a cesta de frutas por todas as cenas do comercial.
    */
   accessories?: string[];
+  /** O usuário quer o personagem sempre com os acessórios (a cesta do mascote faz parte dele). */
+  keepAccessories?: boolean;
   /** Instruções livres do usuário, em inglês, aplicadas a toda geração. */
   adjustments?: string;
   /** Espelho pt-BR para exibição/edição na UI (mesma ordem dos arrays em inglês). */
@@ -111,6 +114,18 @@ const SLOT_POSES: readonly string[] = [
   'Action reference: the exact same mascot character from the reference image, ' +
     'front three-quarter view, cheerfully holding a plain generic unlabeled product box ' +
     'with both hands at chest height, presenting it to the camera.',
+];
+
+/** As mesmas quatro poses quando o personagem não larga o que segura: sem braços soltos nem caixa. */
+const SLOT_POSES_HOLDING: readonly string[] = [
+  'Turnaround reference: the exact same mascot character from the reference image, ' +
+    'three-quarter view facing left, full body, neutral standing pose, holding its own object.',
+  'Turnaround reference: the exact same mascot character from the reference image, ' +
+    'full profile (side) view, full body, neutral standing pose, holding its own object.',
+  'Expression reference: the exact same mascot character from the reference image, ' +
+    'front view, talking pose with mouth open mid-speech, holding its own object, friendly and energetic.',
+  'Action reference: the exact same mascot character from the reference image, ' +
+    'front three-quarter view, cheerfully presenting its own object to the camera.',
 ];
 
 /** "light gray" vira o texto de sempre; hex vira cor exata (o tile precisa de borda uniforme). */
@@ -190,6 +205,7 @@ export function parseCanonicalDesc(raw: string | null | undefined): KitCanonical
     style: typeof record.style === 'string' ? record.style.trim().slice(0, 240) : '',
     doNots: cleanList(record.doNots),
     accessories: cleanList(record.accessories, 12),
+    ...(record.keepAccessories === true ? { keepAccessories: true } : {}),
     ...(typeof record.adjustments === 'string' && record.adjustments.trim()
       ? { adjustments: record.adjustments.trim().slice(0, 600) }
       : {}),
@@ -283,6 +299,17 @@ export function noPropsRule(accessories: string[] | undefined): string {
   );
 }
 
+/** A linha dos acessórios no slot: mantê-los, deixar as mãos livres ou, no slot da caixa, só ela. */
+function propLines(slot: KitReferenceSlot, desc: KitCanonicalDesc): string[] {
+  const kept = keptProps(desc);
+  if (kept) return [`- ${keptPropsRule(kept)}`];
+  if (slot !== KIT_SLOT_WITH_PROP) return [`- ${noPropsRule(desc.accessories)}`];
+  if (!desc.accessories?.length) return [];
+  return [
+    `- The only object in the image is the plain generic box; do NOT add: ${desc.accessories.join(', ')}.`,
+  ];
+}
+
 /**
  * Prompt do slot: pose + cauda (fundo/luz/proibições) + bloco FIXO de estilo
  * (quando o kit tem estilo) + descrição canônica quando disponível (a
@@ -300,7 +327,8 @@ export function buildKitReferencePrompt(
     throw new Error(`Slot de referência inválido: ${String(slot)} (esperado 0..3)`);
   }
   const styleLine = styleBlockLine(options.style);
-  const lines: string[] = [`${SLOT_POSES[slot]} ${slotTail(slot, options)}`];
+  const poses = keptProps(canonicalDesc) ? SLOT_POSES_HOLDING : SLOT_POSES;
+  const lines: string[] = [`${poses[slot]} ${slotTail(slot, options)}`];
   if (styleLine) lines.push(styleLine);
   if (!canonicalDesc) return lines.join('\n');
   lines.push('', 'Character sheet (keep the character EXACTLY like this):');
@@ -310,13 +338,7 @@ export function buildKitReferencePrompt(
   if (canonicalDesc.doNots.length > 0) {
     lines.push(`- Never: ${canonicalDesc.doNots.join('; ')}`);
   }
-  if (slot !== KIT_SLOT_WITH_PROP) {
-    lines.push(`- ${noPropsRule(canonicalDesc.accessories)}`);
-  } else if ((canonicalDesc.accessories?.length ?? 0) > 0) {
-    lines.push(
-      `- The only object in the image is the plain generic box; do NOT add: ${canonicalDesc.accessories!.join(', ')}.`,
-    );
-  }
+  lines.push(...propLines(slot, canonicalDesc));
   if (canonicalDesc.adjustments) {
     lines.push(userAdjustmentsLine(canonicalDesc.adjustments, !!styleLine));
   }

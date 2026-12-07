@@ -1,3 +1,4 @@
+import { keptProps, keptPropsRule } from './kit-kept-props';
 import { KitCanonicalDesc, userAdjustmentsLine } from './kit-prompts';
 import { McKitSource, McKitStyle, styleBlockLine } from './mc-kit-identity';
 
@@ -42,7 +43,9 @@ function characterSheetLines(
   if (desc.doNots.length > 0) lines.push(`- Never: ${desc.doNots.join('; ')}`);
   // Acessórios são props da arte original, não identidade: só entram quando
   // a ação da cena pede, senão o mascote carrega a cesta o comercial inteiro.
-  if ((desc.accessories?.length ?? 0) > 0) {
+  const kept = keptProps(desc);
+  if (kept) lines.push(`- ${keptPropsRule(kept)}`);
+  else if ((desc.accessories?.length ?? 0) > 0) {
     lines.push(
       `- Removable props — include ONLY if ${propsRule} explicitly asks for them, ` +
         `otherwise the character's hands are empty: ${desc.accessories!.join(', ')}.`,
