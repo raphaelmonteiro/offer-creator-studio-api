@@ -79,6 +79,7 @@ import { SpotPieceRenderer } from './spot/services/spot-piece-renderer';
 import { SharpSpotPieceRenderer } from './spot/services/spot-piece-sharp.renderer';
 import { BibleController } from './spot/bible.controller';
 import { SpotBibleService } from './spot/services/spot-bible.service';
+import { SpotBibleWardrobeService } from './spot/services/spot-bible-wardrobe.service';
 import { SpotBibleMasterViewService } from './spot/services/spot-bible-master-view.service';
 import { SpotBibleViewService } from './spot/services/spot-bible-view.service';
 import { BibleMasterViewProcessor } from './spot/processors/bible-master-view.processor';
@@ -291,6 +292,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotPieceArtService,
     { provide: SpotPieceRenderer, useClass: SharpSpotPieceRenderer },
     SpotBibleService,
+    SpotBibleWardrobeService,
     SpotBibleMasterViewService,
     SpotBibleViewService,
     BibleMasterViewProcessor,

@@ -6,6 +6,7 @@ import { TaskTransitionService } from '../../../../shared/state/task-transition.
 import { sanitizeVoiceDeliveryOverride } from '../../domain/mc-voice-delivery';
 import { McKitStatus } from '../../domain/mc-state-machines';
 import { McCharacterKit } from '../../entities/mc-character-kit.entity';
+import { McKitCandidatesService } from '../../services/mc-kit-candidates.service';
 import { McKitsService } from '../../services/mc-kits.service';
 import { McVoicesService } from '../../services/mc-voices.service';
 import { CommercialsService } from '../../commercials.service';
@@ -19,6 +20,7 @@ import {
 import { isUniqueViolation, SpotRuleError, spotErrorToHttp } from '../domain/spot-errors';
 import { BibleRevisionDto, PatchBibleDto } from '../dto/bible.dto';
 import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
+import { SpotBibleWardrobeService } from './spot-bible-wardrobe.service';
 import { SpotBibleViewService } from './spot-bible-view.service';
 import { BIBLE_NOT_FOUND_ERROR } from './spot-lookup';
 
@@ -27,6 +29,13 @@ const READY_KIT_STATUSES: McKitStatus[] = [
   McKitStatus.CANDIDATES,
   McKitStatus.APPROVED,
 ];
+const SUBJECT_TRANSLATION_INSTRUCTION =
+  'Translate this short description of a character from Brazilian Portuguese to English. It is ' +
+  'used as the subject of a sentence in image and video prompts. Reply with the translation only, ' +
+  'as a noun phrase, literal, no final period, no quotes.';
+const WARDROBE_TRANSLATION_INSTRUCTION =
+  'Translate this clothing piece of a character from Brazilian Portuguese to English. It is used ' +
+  'in image prompts. Reply with the translation only, literal, no quotes.';
 const notFound = () => new NotFoundException({ ...BIBLE_NOT_FOUND_ERROR });
 
 /**
@@ -44,6 +53,8 @@ export class SpotBibleService {
     private readonly voices: McVoicesService,
     private readonly commercials: CommercialsService,
     private readonly transitions: TaskTransitionService,
+    private readonly candidates: McKitCandidatesService,
+    private readonly wardrobes: SpotBibleWardrobeService,
   ) {}
 
   async ownedKit(userId: string, kitId: string): Promise<McCharacterKit> {
@@ -96,6 +107,8 @@ export class SpotBibleService {
       );
     }
     const repo = this.dataSource.getRepository(McCharacterBibleVersion);
+    const sheet = initialBibleSheet(kit.canonicalDesc);
+    sheet.wardrobe = await this.wardrobes.suggest(kit);
     try {
       const saved = await repo.save(
         repo.create({
@@ -103,7 +116,7 @@ export class SpotBibleService {
           kitId: kit.id,
           version: 1,
           status: 'draft',
-          sheet: initialBibleSheet(kit.canonicalDesc) as unknown as Record<string, unknown>,
+          sheet: sheet as unknown as Record<string, unknown>,
           voiceId: kit.voiceId,
           voiceDelivery: kit.voiceDelivery as Record<string, unknown> | null,
           lexicon: [],
@@ -169,9 +182,13 @@ export class SpotBibleService {
   /** Campos finais da versão depois do patch (valida voz e léxico antes de gravar qualquer coisa). */
   private async resolveChanges(userId: string, base: McCharacterBibleVersion, dto: PatchBibleDto) {
     try {
+      const current = base.sheet as unknown as BibleSheet;
       const sheet = dto.sheet
-        ? mergeBibleSheet(base.sheet as unknown as BibleSheet, dto.sheet as Partial<BibleSheet>)
-        : (base.sheet as unknown as BibleSheet);
+        ? mergeBibleSheet(
+            current,
+            await this.inEnglish(userId, base.kitId, current, dto.sheet as Partial<BibleSheet>),
+          )
+        : current;
       return {
         sheet: sheet as unknown as Record<string, unknown>,
         voiceId: dto.voiceId
@@ -188,6 +205,71 @@ export class SpotBibleService {
     } catch (err) {
       throw spotErrorToHttp(err);
     }
+  }
+
+  /** "Preencher com IA": grava o figurino lido da imagem (em versão aprovada, nasce a N+1). */
+  async suggestWardrobe(userId: string, kitId: string, dto: BibleRevisionDto) {
+    const kit = await this.ownedKit(userId, kitId);
+    const [latest] = await this.versionsOf(kit.id);
+    if (!latest) throw notFound();
+    if (dto.expectedRevision !== latest.revision) throw this.conflict(latest.revision);
+    const wardrobe = await this.wardrobes.suggest(kit);
+    if (wardrobe.length === 0) {
+      throw spotErrorToHttp(
+        new SpotRuleError(
+          'BIBLE_WARDROBE_NOT_SUGGESTED',
+          'A IA não conseguiu listar o figurino. Preencha à mão.',
+        ),
+      );
+    }
+    return this.patch(userId, kitId, {
+      expectedRevision: dto.expectedRevision,
+      sheet: { wardrobe },
+    });
+  }
+
+  private async inEnglish(
+    userId: string,
+    kitId: string,
+    current: BibleSheet,
+    patch: Partial<BibleSheet>,
+  ): Promise<Partial<BibleSheet>> {
+    const withSubject = await this.withEnglishSubject(userId, kitId, current, patch);
+    if (!withSubject.wardrobe) return withSubject;
+    const wardrobe = await Promise.all(
+      withSubject.wardrobe.map(async (item) => {
+        // a tela manda a peça escrita à mão com o mesmo texto nos dois idiomas
+        const isNew = !current.wardrobe.some((old) => old.en === item.en && old.pt === item.pt);
+        if (!isNew || !item.pt || item.en !== item.pt) return item;
+        const en = await this.candidates.translateAdjustments(
+          item.pt,
+          { id: kitId, userId },
+          WARDROBE_TRANSLATION_INSTRUCTION,
+        );
+        return { en, pt: item.pt };
+      }),
+    );
+    return { ...withSubject, wardrobe };
+  }
+
+  /** Resumo escrito em português: `subject` (o que vai para o motor) é a tradução dele. */
+  private async withEnglishSubject(
+    userId: string,
+    kitId: string,
+    current: BibleSheet,
+    patch: Partial<BibleSheet>,
+  ): Promise<Partial<BibleSheet>> {
+    const subjectPt = patch.subjectPt?.trim();
+    if (subjectPt === undefined) return patch;
+    if (subjectPt === current.subjectPt) return { ...patch, subjectPt, subject: current.subject };
+    const translated = subjectPt
+      ? await this.candidates.translateAdjustments(
+          subjectPt,
+          { id: kitId, userId },
+          SUBJECT_TRANSLATION_INSTRUCTION,
+        )
+      : '';
+    return { ...patch, subjectPt, subject: translated.slice(0, 300) };
   }
 
   async draftOf(kitId: string): Promise<McCharacterBibleVersion> {

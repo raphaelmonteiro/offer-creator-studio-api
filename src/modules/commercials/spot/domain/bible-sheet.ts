@@ -8,6 +8,8 @@ export interface BibleSheet {
   proportions: KitSheetItem | null;
   /** Frase curta em inglês usada no prompt do motor ("A 3D animated young woman ..."). */
   subject: string;
+  /** O mesmo resumo em português, que é o que a tela mostra e edita; ao mudar, `subject` é traduzido dele. */
+  subjectPt?: string;
 }
 
 export interface BibleLexiconEntry {
@@ -30,6 +32,27 @@ export function deriveSubject(canonical: KitCanonicalDesc): string {
     .slice(0, 300);
 }
 
+/** `deriveSubject` em português, com os traços que o kit guarda em `pt`; sem eles, `undefined`. */
+export function deriveSubjectPt(canonical: KitCanonicalDesc): string | undefined {
+  const traits = (canonical.pt?.traits ?? []).slice(0, 3).join(', ');
+  if (!traits) return undefined;
+  const style = canonical.pt?.style?.trim();
+  return [style ? `Personagem em estilo ${style}` : 'Personagem', `com ${traits}`]
+    .join(' ')
+    .slice(0, 300);
+}
+
+/**
+ * Ficha como a tela a recebe: a que ainda tem o resumo automático em inglês ganha o automático em
+ * português. Resumo reescrito à mão em inglês não é trocado.
+ */
+export function sheetForView(sheet: BibleSheet): BibleSheet {
+  if (sheet.subjectPt !== undefined || sheet.subject !== deriveSubject(sheet.canonical))
+    return sheet;
+  const subjectPt = deriveSubjectPt(sheet.canonical);
+  return subjectPt ? { ...sheet, subjectPt } : sheet;
+}
+
 /** Pré-preenchimento da versão 1: ficha do kit, figurino vazio, `subject` derivado. */
 export function initialBibleSheet(canonicalDesc: string | null): BibleSheet {
   const canonical = parseCanonicalDesc(canonicalDesc) ?? { ...EMPTY_CANONICAL };
@@ -38,7 +61,11 @@ export function initialBibleSheet(canonicalDesc: string | null): BibleSheet {
 
 /** Aplica um patch parcial (campo presente substitui o inteiro; `canonical` mescla por campo). */
 export function mergeBibleSheet(current: BibleSheet, patch: Partial<BibleSheet>): BibleSheet {
+  // quem manda só o `subject` em inglês descarta o português, que deixaria de corresponder
+  const subjectPt =
+    patch.subjectPt ?? (patch.subject === undefined ? current.subjectPt : undefined);
   return {
+    ...(subjectPt !== undefined ? { subjectPt } : {}),
     canonical: patch.canonical ? { ...current.canonical, ...patch.canonical } : current.canonical,
     wardrobe: patch.wardrobe ?? current.wardrobe,
     proportions: patch.proportions === undefined ? current.proportions : patch.proportions,

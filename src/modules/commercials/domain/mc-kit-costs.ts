@@ -31,6 +31,8 @@ export const MC_KIT_COST_CALLS = [
   'master_view',
   'adjustments_translation',
   'sheet_translation',
+  // figurino da Bíblia lido da imagem do personagem
+  'wardrobe_suggestion',
 ] as const;
 export type McKitCostCall = (typeof MC_KIT_COST_CALLS)[number];
 
