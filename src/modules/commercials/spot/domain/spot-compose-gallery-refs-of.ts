@@ -13,12 +13,18 @@ export interface SpotComposeGalleryRef {
 function refsOfBlock(block: SpotComposeBlock): SpotComposeGalleryRef[] {
   const blockId = block.id;
   if (block.type === 'offers') {
-    return block.cards.map((card) => ({
-      imageId: card.galleryImageId,
-      blockId,
-      elementId: card.id,
-      label: `A foto de "${card.name}"`,
-    }));
+    return block.cards.flatMap((card) =>
+      card.galleryImageId === null
+        ? []
+        : [
+            {
+              imageId: card.galleryImageId,
+              blockId,
+              elementId: card.id,
+              label: `A foto de "${card.name}"`,
+            },
+          ],
+    );
   }
   if (block.type === 'background') {
     return block.fill.kind === 'image'

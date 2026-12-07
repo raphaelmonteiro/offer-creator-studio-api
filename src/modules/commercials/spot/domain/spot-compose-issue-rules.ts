@@ -4,7 +4,11 @@ import {
   cutLooseIssue,
 } from './spot-character-issue-rules';
 import { characterGoneIssue, clientGoneIssue, imageGoneIssue } from './spot-compose-issues-refs';
-import { cardsLimitIssue, spokenLimitIssue } from './spot-compose-issues-limits';
+import {
+  cardPhotoMissingIssue,
+  cardsLimitIssue,
+  spokenLimitIssue,
+} from './spot-compose-issues-limits';
 import { emptyTextIssues, headerLogoIssues } from './spot-compose-header-footer-issues';
 import { cardCoveredIssue } from './spot-compose-issues-covered';
 import { tierCeilingIssue } from './spot-compose-issues-video';
@@ -38,6 +42,7 @@ export const SPOT_COMPOSE_ISSUE_RULES: readonly SpotComposeIssueRule[] = [
   tierUnavailableIssue,
   presetUnavailableIssue,
   cardsLimitIssue,
+  cardPhotoMissingIssue,
   spokenLimitIssue,
   backgroundGoneIssue,
   durationOutOfRangeIssue,

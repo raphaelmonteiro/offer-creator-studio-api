@@ -19,7 +19,11 @@ import { backgroundGoneIssue } from './spot-compose-issues-background';
 import { cardCoveredIssue } from './spot-compose-issues-covered';
 import { tierCeilingIssue } from './spot-compose-issues-video';
 import { durationOutOfRangeIssue } from './spot-compose-issues-speech';
-import { cardsLimitIssue, spokenLimitIssue } from './spot-compose-issues-limits';
+import {
+  cardPhotoMissingIssue,
+  cardsLimitIssue,
+  spokenLimitIssue,
+} from './spot-compose-issues-limits';
 import {
   characterHiddenIssue,
   characterMissingIssue,
@@ -50,6 +54,7 @@ const RULES_56 = [
   tierUnavailableIssue,
   presetUnavailableIssue,
   cardsLimitIssue,
+  cardPhotoMissingIssue,
   spokenLimitIssue,
 ];
 /** A da change 58 (fundo gerado que sumiu). */

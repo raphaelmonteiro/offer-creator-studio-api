@@ -9,6 +9,7 @@ import {
   MaxLength,
   Min,
   ValidateNested,
+  ValidateIf,
 } from 'class-validator';
 import { SPOT_COMPOSE_SHAPE_MAX, SPOT_COMPOSE_TEXT_MAX } from '../domain/spot-compose-limits';
 import { ValidateIfDefined } from '../../../../common/decorators/validate-if-defined.decorator';
@@ -26,7 +27,8 @@ const PRICE_TEXT_MAX = 20;
  */
 export class SpotComposeCardDto {
   @IsUUID() id: string;
-  @IsUUID() galleryImageId: string;
+  /** `null` é o card ainda sem foto (importado da planilha): o rascunho guarda, o vídeo não sai. */
+  @ValidateIf((_, value) => value !== null) @IsUUID() galleryImageId: string | null;
   @IsString() @MaxLength(SPOT_COMPOSE_TEXT_MAX.cardName) @NoControlChars() name: string;
   @IsString() @MaxLength(PRICE_TEXT_MAX) price: string;
   @IsOptional() @IsString() @MaxLength(PRICE_TEXT_MAX) originalPrice?: string | null;

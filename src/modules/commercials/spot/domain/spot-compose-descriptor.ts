@@ -116,7 +116,8 @@ export interface SpotComposeCardAdjust {
 
 export interface SpotComposeCard {
   id: string;
-  galleryImageId: string;
+  /** `null`: card ainda sem foto. */
+  galleryImageId: string | null;
   name: string;
   /** "24,90" depois da normalização. */
   price: string;
