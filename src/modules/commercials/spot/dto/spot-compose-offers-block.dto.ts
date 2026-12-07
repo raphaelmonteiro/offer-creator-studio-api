@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  Equals,
   IsArray,
   IsBoolean,
   IsIn,
@@ -33,6 +34,8 @@ export class SpotComposePanelDto {
 export class SpotComposeOffersStyleDto {
   @IsIn(SPOT_COMPOSE_CARD_MODELS) model: SpotComposeCardModel;
   @Matches(SPOT_COMPOSE_HEX_PATTERN, HEX) cardBg: string;
+  /** Card sem fundo: `cardBg` fica guardada para quando o operador desligar. */
+  @ValidateIfDefined() @Equals(true) cardTransparent?: true;
   @Matches(SPOT_COMPOSE_HEX_PATTERN, HEX) sealBg: string;
   @Matches(SPOT_COMPOSE_HEX_PATTERN, HEX) priceColor: string;
   @IsBoolean() showOriginalPrice: boolean;

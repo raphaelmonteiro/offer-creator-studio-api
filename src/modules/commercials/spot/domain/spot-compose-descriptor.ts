@@ -162,6 +162,8 @@ export interface SpotComposeOffersBlock extends SpotComposeBlockBase {
   style: {
     model: SpotComposeCardModel;
     cardBg: string;
+    /** Card sem fundo; ausente é o fundo `cardBg`. */
+    cardTransparent?: true;
     sealBg: string;
     priceColor: string;
     showOriginalPrice: boolean;
