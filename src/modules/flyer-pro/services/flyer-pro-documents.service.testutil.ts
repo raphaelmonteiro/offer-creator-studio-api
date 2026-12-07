@@ -48,6 +48,7 @@ export function documentRow(over: Partial<FlyerProDocument> = {}): FlyerProDocum
     pageCount: 1,
     pagesFrozen: false,
     step: 'products',
+    thumbnailUrl: null,
     ui: {},
     templateSnapshot: snapshotOf(),
     frame: {},

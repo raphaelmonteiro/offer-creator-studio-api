@@ -20,7 +20,8 @@ export type FlyerProSlice = Record<string, unknown>;
  *
  * `updatedAt` é coluna comum com `now()` (e não `@UpdateDateColumn`): é a hora da última gravação por `PATCH` (N4, change
  * 09), e nenhuma escrita automática do ORM, como a exclusão lógica, pode mexer nele (A-8). Só o N1 (na criação) e o N4
- * o gravam. `sceneId`, `createdByUserId` e `updatedByUserId` são referências lógicas, sem FK.
+ * o gravam; gravar a miniatura (`thumbnailUrl`) também não a mexe. `sceneId`, `createdByUserId` e `updatedByUserId` são
+ * referências lógicas, sem FK.
  */
 @Entity('flyer_pro_documents')
 @Index('IDX_flyer_pro_documents_list', ['updatedAt'], { where: '"deletedAt" IS NULL' })
@@ -87,6 +88,10 @@ export class FlyerProDocument {
 
   @Column({ type: 'varchar', length: 64, nullable: true })
   renderDigest: string | null;
+
+  /** A URL relativa da miniatura da primeira página (`/uploads/flyer-pro/thumbnails/<id>.jpg?v=<ms>`); `null` até a primeira exportação. */
+  @Column({ type: 'varchar', length: 512, nullable: true })
+  thumbnailUrl: string | null;
 
   @Column({ type: 'integer', default: 1 })
   schemaVersion: number;
