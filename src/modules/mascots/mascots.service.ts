@@ -29,6 +29,7 @@ import {
   isMascotEntrance,
   isMascotGesture,
 } from './domain/presence-animation';
+import { localUploadPath, toUploadsPath } from '../../common/utils/upload-path';
 import { resolveUploadsDir } from '../../common/config/uploads-dir';
 
 const UPLOAD_FOLDER = 'mascots';
@@ -546,7 +547,7 @@ export class MascotsService {
   private toView(mascot: Mascot): MascotView {
     return {
       ...mascot,
-      renderUrl: this.toUploadsPath(mascot.cutoutUrl),
+      renderUrl: toUploadsPath(mascot.cutoutUrl),
       usable: mascot.status === 'ready' && !mascot.archivedAt,
       hasRig: isMascotRig(mascot.rig),
     };
@@ -605,22 +606,9 @@ export class MascotsService {
     }
   }
 
-  /** `http://host/uploads/mascots/x.png` → `/uploads/mascots/x.png`. */
-  private toUploadsPath(url: string | null): string | null {
-    if (!url) return null;
-    if (url.startsWith('/uploads/')) return url;
-    const marker = '/uploads/';
-    const index = url.indexOf(marker);
-    return index >= 0 ? url.slice(index) : null;
-  }
-
   /** Caminho no disco de uma URL `/uploads/*` persistida, com guarda anti-path-traversal. */
   private resolveLocalPath(url: string): string | null {
-    const uploadsPath = this.toUploadsPath(url);
-    if (!uploadsPath) return null;
-    const uploadsDir = resolveUploadsDir(this.config.get<string>('UPLOAD_DEST'));
-    const filePath = path.resolve(uploadsDir, uploadsPath.replace(/^\/uploads\//, ''));
-    return filePath.startsWith(uploadsDir + path.sep) ? filePath : null;
+    return localUploadPath(resolveUploadsDir(this.config.get<string>('UPLOAD_DEST')), url);
   }
 
   /** Tamanho em bytes do arquivo do bucket (null se fora do bucket/ausente). */
