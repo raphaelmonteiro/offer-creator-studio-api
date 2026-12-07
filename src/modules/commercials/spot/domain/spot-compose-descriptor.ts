@@ -33,6 +33,7 @@ export const SPOT_COMPOSE_ELEMENT_KINDS = [
   'address',
   'phone',
   'validity',
+  'image',
 ] as const;
 export type SpotComposeElementKind = (typeof SPOT_COMPOSE_ELEMENT_KINDS)[number];
 
@@ -71,7 +72,9 @@ export interface SpotComposeGradient {
 export type SpotComposeFill =
   | { kind: 'solid'; color: string }
   | ({ kind: 'gradient' } & SpotComposeGradient)
-  | { kind: 'ai'; imageId: string };
+  | { kind: 'ai'; imageId: string }
+  /** Imagem importada da galeria, inteira na peça (sem corte); `color` preenche o que sobrar. */
+  | { kind: 'image'; imageId: string; color: string };
 
 export type SpotComposeBand =
   | { kind: 'none' }
@@ -88,12 +91,14 @@ export interface SpotComposeSpeech {
   closing: SpotComposeSpeechLine;
 }
 
-/** Elemento do topo ou do rodapé; o `rect` é em coordenadas da peça. O logo não tem texto, cor, tamanho nem `align`. */
+/** Elemento do topo ou do rodapé; o `rect` é em coordenadas da peça. O logo e a imagem não têm texto, cor, tamanho nem `align`. */
 export type SpotComposeElement =
   | { id: string; kind: 'logo'; rect: SpotComposeRect; visible: boolean }
+  /** `imageId` é uma foto da galeria. */
+  | { id: string; kind: 'image'; rect: SpotComposeRect; visible: boolean; imageId: string }
   | {
       id: string;
-      kind: Exclude<SpotComposeElementKind, 'logo'>;
+      kind: Exclude<SpotComposeElementKind, 'logo' | 'image'>;
       rect: SpotComposeRect;
       visible: boolean;
       text: string;

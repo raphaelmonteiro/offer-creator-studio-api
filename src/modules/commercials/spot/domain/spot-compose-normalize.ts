@@ -42,6 +42,9 @@ const priceOf = (raw: string): string => normalizeTypedPrice(raw) ?? raw.trim();
 function fillOf(fill: SpotComposeFillDto): SpotComposeFill {
   if (fill.kind === 'solid') return { kind: 'solid', color: normalizeColor(fill.color) };
   if (fill.kind === 'ai') return { kind: 'ai', imageId: fill.imageId };
+  if (fill.kind === 'image') {
+    return { kind: 'image', imageId: fill.imageId, color: normalizeColor(fill.color) };
+  }
   return {
     kind: 'gradient',
     from: normalizeColor(fill.from),
@@ -67,6 +70,9 @@ function bandOf(band: SpotComposeBandDto): SpotComposeBand {
 function elementOf(element: SpotComposeElementDto, owner: 'header' | 'footer'): SpotComposeElement {
   const { id, rect, visible } = element;
   if (element.kind === 'logo') return { id, kind: 'logo', rect: rectOf(rect), visible };
+  if (element.kind === 'image') {
+    return { id, kind: 'image', rect: rectOf(rect), visible, imageId: element.imageId };
+  }
   return {
     id,
     kind: element.kind,

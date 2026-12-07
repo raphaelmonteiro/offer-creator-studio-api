@@ -29,7 +29,7 @@ function cardRegions(card: SpotComposeCard): SpotCoverageRegion[] {
 
 /**
  * A cobertura do spot composto, derivada do descritor (D-10; pura): cada card do bloco de ofertas visível gera as três
- * regiões, o logo visível gera `logo` e cada texto visível gera `text`. Bloco escondido e elemento escondido não cobrem.
+ * regiões, o logo visível gera `logo`, a imagem importada gera `photo` e cada texto visível gera `text`. Bloco escondido e elemento escondido não cobrem.
  * Os ids são estáveis (o do elemento, ou o do card com o sufixo), e o `offerBeatId` é o id do card falado ou `null`
  * ("só na tela"): reordenar a fala não muda nenhum id.
  */
@@ -43,7 +43,7 @@ export function composeCoverageRegions(descriptor: SpotComposeDescriptor): SpotC
     .map(
       (element): SpotCoverageRegion => ({
         id: element.id,
-        kind: element.kind === 'logo' ? 'logo' : 'text',
+        kind: element.kind === 'logo' ? 'logo' : element.kind === 'image' ? 'photo' : 'text',
         box: element.rect,
         offerBeatId: null,
         layer,

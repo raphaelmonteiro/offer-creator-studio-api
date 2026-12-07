@@ -161,12 +161,12 @@ describe('SpotComposeDescriptorDto: forma do descritor (400)', () => {
     ]);
   });
 
-  it('elementos: até 6 por bloco, tamanho e cor da lista, texto longo demais para qualquer tipo', async () => {
+  it('elementos: até 10 por bloco, tamanho e cor da lista, texto longo demais para qualquer tipo', async () => {
     const element = (d: Json, kind: string): Json =>
       block(d, 'footer').elements.find((e: Json) => e.kind === kind);
     expect(
       await errorsOf((d) =>
-        block(d, 'header').elements.push(...Array(5).fill(clone(block(d, 'header').elements[0]))),
+        block(d, 'header').elements.push(...Array(9).fill(clone(block(d, 'header').elements[0]))),
       ),
     ).toEqual([expect.stringContaining('elements')]);
     expect(await errorsOf((d) => (element(d, 'validity').size = 'XL'))).toEqual([

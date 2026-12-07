@@ -52,7 +52,7 @@ function card(
 
 export function composeTextElement(fields: {
   id: string;
-  kind: Exclude<SpotComposeElement['kind'], 'logo'>;
+  kind: Exclude<SpotComposeElement['kind'], 'logo' | 'image'>;
   rect: SpotComposeCard['rect'];
   text: string;
   color: string;

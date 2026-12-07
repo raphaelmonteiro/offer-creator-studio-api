@@ -63,10 +63,13 @@ export const SPOT_COMPOSE_TEXT_MAX = {
 /** Textos livres por bloco (topo e rodapé). */
 export const SPOT_COMPOSE_FREE_TEXTS_MAX = 3;
 
+/** Imagens importadas por bloco (topo e rodapé). */
+export const SPOT_COMPOSE_IMAGES_MAX = 3;
+
 /** Limites de forma do descritor (400), antes de qualquer regra: o 13º card e a 7ª oferta falada não entram aqui (D-29). */
 export const SPOT_COMPOSE_SHAPE_MAX = {
   blocks: 5,
-  elementsPerBlock: 6,
+  elementsPerBlock: 10,
   cards: 50,
   generatedIds: 50,
 } as const;

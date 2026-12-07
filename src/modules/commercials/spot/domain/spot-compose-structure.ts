@@ -12,6 +12,7 @@ import { composeInvalid } from './spot-compose-errors';
 import {
   SPOT_COMPOSE_FRAME_TOLERANCE,
   SPOT_COMPOSE_FREE_TEXTS_MAX,
+  SPOT_COMPOSE_IMAGES_MAX,
   SPOT_COMPOSE_TEXT_MAX,
 } from './spot-compose-limits';
 
@@ -26,13 +27,24 @@ const ELEMENTS_ALLOWED: Record<
   'header' | 'footer',
   Partial<Record<SpotComposeElementKind, number>>
 > = {
-  header: { logo: 1, slogan: 1, text: SPOT_COMPOSE_FREE_TEXTS_MAX },
-  footer: { address: 1, phone: 1, validity: 1, text: SPOT_COMPOSE_FREE_TEXTS_MAX },
+  header: {
+    logo: 1,
+    slogan: 1,
+    text: SPOT_COMPOSE_FREE_TEXTS_MAX,
+    image: SPOT_COMPOSE_IMAGES_MAX,
+  },
+  footer: {
+    address: 1,
+    phone: 1,
+    validity: 1,
+    text: SPOT_COMPOSE_FREE_TEXTS_MAX,
+    image: SPOT_COMPOSE_IMAGES_MAX,
+  },
 };
 
 const BLOCK_LABEL = { header: 'O cabeçalho', footer: 'O rodapé' } as const;
 
-const TEXT_KINDS_MAX: Record<Exclude<SpotComposeElementKind, 'logo'>, number> = {
+const TEXT_KINDS_MAX: Record<Exclude<SpotComposeElementKind, 'logo' | 'image'>, number> = {
   slogan: SPOT_COMPOSE_TEXT_MAX.slogan,
   text: SPOT_COMPOSE_TEXT_MAX.text,
   address: SPOT_COMPOSE_TEXT_MAX.address,
@@ -141,13 +153,22 @@ function assertElements(
   });
 }
 
-function assertElement(element: SpotComposeElementDto, path: string): void {
-  if (element.kind === 'logo') {
-    for (const field of ['text', 'color', 'size', 'align'] as const) {
-      if (element[field] !== undefined) {
-        composeInvalid(`${path}.${field}`, 'O logo não tem texto, cor, tamanho nem alinhamento.');
-      }
+/** O logo e a imagem: nada de texto; a imagem importada precisa dizer qual é. */
+function assertPictureElement(element: SpotComposeElementDto, path: string): void {
+  const what = element.kind === 'logo' ? 'O logo' : 'A imagem';
+  for (const field of ['text', 'color', 'size', 'align'] as const) {
+    if (element[field] !== undefined) {
+      composeInvalid(`${path}.${field}`, `${what} não tem texto, cor, tamanho nem alinhamento.`);
     }
+  }
+  if (element.kind === 'image' && element.imageId === undefined) {
+    composeInvalid(`${path}.imageId`, 'A imagem precisa dizer qual foto da galeria usa.');
+  }
+}
+
+function assertElement(element: SpotComposeElementDto, path: string): void {
+  if (element.kind === 'logo' || element.kind === 'image') {
+    assertPictureElement(element, path);
     return;
   }
   for (const field of ['text', 'color', 'size'] as const) {

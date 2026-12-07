@@ -47,5 +47,7 @@ export class SpotComposeElementDto {
 
   @ValidateIfDefined() @IsIn(SPOT_COMPOSE_TEXT_SIZES) size?: SpotComposeTextSize;
 
+  @ValidateIfDefined() @IsUUID() imageId?: string;
+
   @Allow() align?: unknown;
 }
