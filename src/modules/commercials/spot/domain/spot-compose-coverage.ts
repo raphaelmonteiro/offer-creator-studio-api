@@ -1,9 +1,21 @@
 import { composeBlocksOf } from './spot-compose-blocks-of';
 import { cardStrip, NAME_STRIP, PRICE_STRIP } from './spot-card-strips';
-import type { SpotComposeCard, SpotComposeDescriptor } from './spot-compose-descriptor';
+import type {
+  SpotComposeCard,
+  SpotComposeDescriptor,
+  SpotComposeRect,
+} from './spot-compose-descriptor';
 import type { SpotCoverageRegion } from './spot-document';
 
 const layer = { source: 'art_pixels' } as const;
+
+/** A parte do retângulo que está dentro da peça (o logo e a imagem podem passar da borda). */
+function insidePart({ x, y, w, h }: SpotComposeRect): SpotComposeRect {
+  const left = Math.max(x, 0);
+  const top = Math.max(y, 0);
+  if (left === x && top === y && x + w <= 1 && y + h <= 1) return { x, y, w, h };
+  return { x: left, y: top, w: Math.min(x + w, 1) - left, h: Math.min(y + h, 1) - top };
+}
 
 /** As três regiões do card inteiro: a foto no próprio `rect` e as faixas do nome e do preço (D37). O id é o do card + `:photo`, `:name` ou `:price`. */
 function cardRegions(card: SpotComposeCard): SpotCoverageRegion[] {
@@ -44,7 +56,7 @@ export function composeCoverageRegions(descriptor: SpotComposeDescriptor): SpotC
       (element): SpotCoverageRegion => ({
         id: element.id,
         kind: element.kind === 'logo' ? 'logo' : element.kind === 'image' ? 'photo' : 'text',
-        box: element.rect,
+        box: insidePart(element.rect),
         offerBeatId: null,
         layer,
       }),
