@@ -26,6 +26,7 @@ import {
 } from './dto/spot-compose-draft.dto';
 import { SpotComposedEnabledGuard } from './spot-composed-enabled.guard';
 import { SpotComposeDraftSaveService } from './services/spot-compose-draft-save.service';
+import { SpotComposeDraftDuplicateService } from './services/spot-compose-draft-duplicate.service';
 import { SpotComposeDraftService } from './services/spot-compose-draft.service';
 import {
   composeAssessmentView,
@@ -60,6 +61,7 @@ export class SpotComposeController {
   constructor(
     private readonly drafts: SpotComposeDraftService,
     private readonly saver: SpotComposeDraftSaveService,
+    private readonly duplicator: SpotComposeDraftDuplicateService,
   ) {}
 
   @Post('drafts')
@@ -121,6 +123,20 @@ export class SpotComposeController {
     const config = requireSpotComposedConfig();
     const { replayed, ...state } = await this.saver.save(user.id, id, dto, config);
     return { ...composeDraftView(state, config), replayed };
+  }
+
+  @Post('drafts/:id/duplicate')
+  @ApiOperation({
+    summary:
+      'Compor a peça: cria uma cópia editável da peça (também a que já virou vídeo), sem custo',
+  })
+  @ApiResponse(NOT_FOUND)
+  async duplicate(
+    @CurrentUser() user: { id: string },
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<SpotComposeDraftView> {
+    const config = requireSpotComposedConfig();
+    return composeDraftView(await this.duplicator.duplicate(user.id, id, config), config);
   }
 
   @Delete('drafts/:id')

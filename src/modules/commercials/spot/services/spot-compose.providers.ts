@@ -8,6 +8,7 @@ import { SpotComposeCharacterContextLoader } from './spot-compose-character-cont
 import { SpotComposeClientContextLoader } from './spot-compose-client-context.loader';
 import { SpotComposeClientRefCheck } from './spot-compose-client-ref.check';
 import { SpotComposeDraftSaveService } from './spot-compose-draft-save.service';
+import { SpotComposeDraftDuplicateService } from './spot-compose-draft-duplicate.service';
 import { SpotComposeDraftService } from './spot-compose-draft.service';
 import { SpotComposeEvaluationService } from './spot-compose-evaluation.service';
 import { SpotComposeGalleryContextLoader } from './spot-compose-gallery-context.loader';
@@ -80,6 +81,7 @@ export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
   SpotComposeEvaluationService,
   SpotComposeDraftService,
   SpotComposeDraftSaveService,
+  SpotComposeDraftDuplicateService,
   SpotComposedArtAssetsService,
   SpotComposedArtUploadService,
 ];

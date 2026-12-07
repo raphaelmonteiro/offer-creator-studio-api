@@ -22,7 +22,7 @@ const user = { id: USER };
 
 function setup() {
   const world = composeWorld();
-  const controller = new SpotComposeController(world.service, world.saver);
+  const controller = new SpotComposeController(world.service, world.saver, {} as never);
   const res = { status: jest.fn() };
   const asRes = res as unknown as Response;
   const document = () => asDescriptorDto(composeDescriptorFixture());
