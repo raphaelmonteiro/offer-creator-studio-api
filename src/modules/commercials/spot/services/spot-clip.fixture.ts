@@ -132,6 +132,7 @@ export function setup(
     callIdFor: jest.fn(async (): Promise<string | null> => 'call'),
     settlePaidCall: jest.fn(async () => true),
   };
+  const retakes = { open: jest.fn(async () => false) };
   const finisher = new SpotRoundFinisher(
     dataSource as never,
     state as never,
@@ -139,6 +140,7 @@ export function setup(
     ledger as never,
     cand as never,
     executionsSvc as never,
+    retakes as never,
   );
   const service = new SpotClipService(
     dataSource as never,

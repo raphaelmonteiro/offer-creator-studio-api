@@ -15,8 +15,8 @@ describe('spotConfigView (GET config)', () => {
     expect(off).toMatchObject({
       durationS: { min: 15, max: 30 },
       offers: { min: 1, max: 6 },
-      maxGenerateAnother: 2,
-      candidatesPerRound: 2,
+      maxGenerateAnother: 5,
+      candidatesPerRound: 1,
       prepareEstimateCredits: 1,
       regionLimits: { minSide: 0.18, maxSide: 0.65 },
     });
@@ -118,8 +118,8 @@ describe('spotConfigView: bloco spot.composed (modo "Compor a peça", change 56)
       durationS: { min: 15, max: 30 },
       offers: { min: 1, max: 6 },
       presets: ['apresenta', 'aponta', 'comemora'],
-      maxGenerateAnother: 2,
-      candidatesPerRound: 2,
+      maxGenerateAnother: 5,
+      candidatesPerRound: 1,
       tiers: [
         { id: 'economico', available: true, modes: ['over_art'] },
         { id: 'premium', available: false, modes: ['over_art', 'full_frame'] },

@@ -121,7 +121,7 @@ describe('CommercialsService.getConfig — formatos habilitados + render do hear
   it('spot em MC_FORMATS: formats.spot true (sem exigir MC_PIPELINE_V2) e bloco spot preenchido', async () => {
     const config = await service.getConfig({ MC_FORMATS: 'spot' });
     expect(config.formats).toMatchObject({ spot: true, talking_art: false });
-    expect(config.spot).toMatchObject({ offers: { min: 1, max: 6 }, candidatesPerRound: 2 });
+    expect(config.spot).toMatchObject({ offers: { min: 1, max: 6 }, candidatesPerRound: 1 });
   });
 
   it('modo "Compor a peça": spot.composed só com MC_SPOT_COMPOSED_ENABLED=true; sem ele a chave não existe', async () => {

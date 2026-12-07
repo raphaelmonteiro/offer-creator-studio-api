@@ -123,11 +123,12 @@ describe('SpotViewService', () => {
     expect(view.beats[0]).toMatchObject({ source: 'typed', galleryImageId: 'g1', productId: null });
   });
 
-  it('versão: créditos (sem US$), generateAnotherLeft 2 antes e depois da rodada 0, falha em pt-BR', async () => {
+  it('versão: créditos (sem US$), generateAnotherLeft 5 antes e depois da rodada 0, falha em pt-BR', async () => {
     const s = service();
-    expect((await s.versionView(version())).generateAnotherLeft).toBe(2);
-    expect((await s.versionView(version({ rounds: 1 }))).generateAnotherLeft).toBe(2);
-    expect((await s.versionView(version({ rounds: 3 }))).generateAnotherLeft).toBe(0);
+    expect((await s.versionView(version())).generateAnotherLeft).toBe(5);
+    expect((await s.versionView(version({ rounds: 1 }))).generateAnotherLeft).toBe(5);
+    expect((await s.versionView(version({ rounds: 3 }))).generateAnotherLeft).toBe(3);
+    expect((await s.versionView(version({ rounds: 6 }))).generateAnotherLeft).toBe(0);
     const failed = await s.versionView(
       version({ failure: { code: 'quota', message: 'Indisponível', action: 'tentar_mais_tarde' } }),
     );

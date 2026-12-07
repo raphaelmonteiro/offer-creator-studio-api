@@ -37,23 +37,23 @@ export class SpotRefundService {
       });
       const meta = (execution.meta ?? {}) as Record<string, unknown>;
       if (meta.refundedCredits != null) return 0;
-      const quote = await manager.findOneBy(McSpotQuote, { id: quoteId });
-      if (!quote || quote.credits <= 0) return 0;
+      const charged = await this.chargedCredits(manager, meta, quoteId);
+      if (charged <= 0) return 0;
       const version = await manager.findOneByOrFail(McSpotVersion, { id: args.versionId });
       await manager.update(
         McSpotVersion,
         { id: version.id },
         {
-          ownCredits: Math.max(0, version.ownCredits - quote.credits),
-          accumulatedCredits: Math.max(0, version.accumulatedCredits - quote.credits),
+          ownCredits: Math.max(0, version.ownCredits - charged),
+          accumulatedCredits: Math.max(0, version.accumulatedCredits - charged),
         },
       );
       await manager.update(
         McSpotExecution,
         { id: execution.id },
-        { meta: { ...meta, refundedCredits: quote.credits } },
+        { meta: { ...meta, refundedCredits: charged } },
       );
-      return quote.credits;
+      return charged;
     };
     const credits = args.manager
       ? await apply(args.manager)
@@ -64,6 +64,17 @@ export class SpotRefundService {
       );
     }
     return credits;
+  }
+
+  /** O que se cobrou pela execução: a segunda tomada automática guarda o dela; a rodada, o da cotação. */
+  private async chargedCredits(
+    manager: EntityManager,
+    meta: Record<string, unknown>,
+    quoteId: string,
+  ): Promise<number> {
+    if (meta.retakeCredits) return Number(meta.retakeCredits);
+    const quote = await manager.findOneBy(McSpotQuote, { id: quoteId });
+    return quote?.credits ?? 0;
   }
 
   /** Custo real = linha não recusada com `actualUsd` > 0 ou ainda desconhecido (`null`). */

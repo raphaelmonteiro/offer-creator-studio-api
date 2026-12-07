@@ -131,7 +131,8 @@ export interface SpotDocument {
     characterBox?: SpotBox | null;
   };
   beats: SpotBeat[];
-  plan: { preset: SpotPreset; candidatesPerRound: 2 };
+  /** 2 nas versões gravadas antes da tomada única por rodada. */
+  plan: { preset: SpotPreset; candidatesPerRound: 1 | 2 };
   /** Primitiva "momento de cobertura": existe para o degrau 2 não migrar o documento; sem uso na fase 1. */
   coverageMoments: [];
   finish: {

@@ -225,7 +225,7 @@ export function buildSpotDocument(input: BuildSpotDocumentInput): SpotDocument {
     region,
     coverage,
     beats,
-    plan: { preset: input.preset, candidatesPerRound: 2 },
+    plan: { preset: input.preset, candidatesPerRound: 1 },
     coverageMoments: [],
     finish: {
       vignette: input.finish?.vignette ?? false,

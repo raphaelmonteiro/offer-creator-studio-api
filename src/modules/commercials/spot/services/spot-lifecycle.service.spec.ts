@@ -126,7 +126,8 @@ describe('SpotLifecycleService.retry', () => {
       { status: 'pending', failure: null },
     ]);
     const exec = updates.find(([e]) => e === 'McSpotExecution')!;
-    expect(exec[2]).toMatchObject({ status: 'queued' });
+    // `startedAt` zerado: o prazo do estúdio conta da tentativa nova, não da primeira
+    expect(exec[2]).toMatchObject({ status: 'queued', startedAt: null, finishedAt: null });
     expect(typeof exec[2].attempt).toBe('function');
     expect(queue.publish).toHaveBeenCalledWith(
       'mc.spot',

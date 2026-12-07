@@ -83,7 +83,7 @@ const STEPS: Step[] = [
     name: 'teto da qualidade',
     status: 422,
     code: 'SPOT_TIER_CEILING_EXCEEDED',
-    apply: ({ config }) => void (config.tierCeilingUsd = { economico: 2, premium: 7 }),
+    apply: ({ config }) => void (config.tierCeilingUsd = { economico: 1, premium: 7 }),
   },
 ];
 

@@ -17,30 +17,31 @@ export interface RoundCandidateSpec {
   variantIndex: number;
 }
 
-/**
- * Os N=2 candidatos de uma rodada (design 8.9): variantes `2r + idx` do preset e, em motor com
- * `seed.supported`, seed por (versão, rodada, tomada). As duas tomadas diferem por variante e/ou
- * seed: nunca regeram o mesmo input.
- */
-export function buildRoundCandidates(args: {
+type RoundArgs = {
   versionId: string;
   round: number;
   preset: SpotPreset;
   plan: Pick<SpotEnginePlan, 'engine' | 'resolution' | 'aspectRatio'>;
-}): RoundCandidateSpec[] {
+};
+
+/** A tomada `idx` da rodada: a variante do preset e, em motor com `seed.supported`, a seed por (versão, rodada, tomada). */
+export function buildCandidate(args: RoundArgs, idx: number): RoundCandidateSpec {
   const { plan } = args;
-  return Array.from({ length: SPOT_CANDIDATES_PER_ROUND }, (_, idx) => {
-    const variantIndex = presetVariantIndex(args.round, idx);
-    return {
-      round: args.round,
-      idx,
-      engineKey: plan.engine.key,
-      engineModel: plan.engine.model,
-      resolution: plan.resolution,
-      aspectRatio: plan.aspectRatio,
-      seed: plan.engine.seed.supported ? candidateSeed(args.versionId, args.round, idx) : null,
-      variant: presetVariantLabel(args.preset, variantIndex),
-      variantIndex,
-    };
-  });
+  const variantIndex = presetVariantIndex(args.round, idx);
+  return {
+    round: args.round,
+    idx,
+    engineKey: plan.engine.key,
+    engineModel: plan.engine.model,
+    resolution: plan.resolution,
+    aspectRatio: plan.aspectRatio,
+    seed: plan.engine.seed.supported ? candidateSeed(args.versionId, args.round, idx) : null,
+    variant: presetVariantLabel(args.preset, variantIndex),
+    variantIndex,
+  };
+}
+
+/** As tomadas que uma rodada envia ao abrir (`SPOT_CANDIDATES_PER_ROUND`; design 8.9). */
+export function buildRoundCandidates(args: RoundArgs): RoundCandidateSpec[] {
+  return Array.from({ length: SPOT_CANDIDATES_PER_ROUND }, (_, idx) => buildCandidate(args, idx));
 }

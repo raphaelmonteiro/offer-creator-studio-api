@@ -39,7 +39,7 @@ const premiumConfig = () =>
   });
 
 describe('composeVideoOf (o video das respostas do rascunho)', () => {
-  it('Grade com 5 faladas: 24 s e 360 letras no Econômico dão 2,44, com 2 tomadas e o teto do Econômico', () => {
+  it('Grade com 5 faladas: 24 s e 360 letras no Econômico dão 1,24, com 1 tomada e o teto do Econômico', () => {
     expect(
       composeVideoOf({
         tier: 'economico',
@@ -48,15 +48,15 @@ describe('composeVideoOf (o video das respostas do rascunho)', () => {
         speech: speechOf(24),
       }),
     ).toEqual({
-      estimateUsd: 2.44,
+      estimateUsd: 1.24,
       durationS: 24,
-      takes: 2,
+      takes: 1,
       ceilingUsd: 3,
       unavailableReason: null,
     });
   });
 
-  it('Premium: o mesmo rascunho dá 5,08 (OmniHuman, segundo cheio) e o teto do Premium', () => {
+  it('Premium: o mesmo rascunho dá 2,56 (OmniHuman, segundo cheio) e o teto do Premium', () => {
     expect(
       composeVideoOf({
         tier: 'premium',
@@ -65,22 +65,22 @@ describe('composeVideoOf (o video das respostas do rascunho)', () => {
         speech: speechOf(24),
       }),
     ).toEqual({
-      estimateUsd: 5.08,
+      estimateUsd: 2.56,
       durationS: 24,
-      takes: 2,
+      takes: 1,
       ceilingUsd: 7,
       unavailableReason: null,
     });
   });
 
-  it('16 s com 240 letras dão 1,63 (1,60 dos clipes, 0,006 da inspeção, 0,0192 da fala e 0,0018 da conferência)', () => {
+  it('16 s com 240 letras dão 0,83 (0,80 do clipe, 0,003 da inspeção, 0,0192 da fala e 0,0018 da conferência)', () => {
     const video = composeVideoOf({
       tier: 'economico',
       config: composeConfigFixture(),
       document: descriptorWithLetters(240, 2),
       speech: speechOf(16),
     });
-    expect(video).toMatchObject({ estimateUsd: 1.63, durationS: 16, takes: 2 });
+    expect(video).toMatchObject({ estimateUsd: 0.83, durationS: 16, takes: 1 });
   });
 
   it('a tarifa do ambiente muda a conta (a estimativa lê o mesmo registro da cotação)', () => {
@@ -95,18 +95,18 @@ describe('composeVideoOf (o video das respostas do rascunho)', () => {
       document: descriptorWithLetters(360),
       speech: speechOf(20),
     });
-    expect(video.estimateUsd).toBe(4.04);
+    expect(video.estimateUsd).toBe(2.04);
   });
 
-  it('o centavo sobe sempre: 2,437467 vira 2,44, nunca 2,43', () => {
+  it('o centavo sobe sempre: 1,234467 vira 1,24, nunca 1,23', () => {
     const video = composeVideoOf({
       tier: 'economico',
       config: composeConfigFixture(),
       document: descriptorWithLetters(360),
       speech: speechOf(24),
     });
-    expect(video.estimateUsd).toBeGreaterThan(2.4374);
-    expect(video.estimateUsd).toBe(2.44);
+    expect(video.estimateUsd).toBeGreaterThan(1.2344);
+    expect(video.estimateUsd).toBe(1.24);
   });
 
   it('sem nada falado: tudo null e no_speech', () => {

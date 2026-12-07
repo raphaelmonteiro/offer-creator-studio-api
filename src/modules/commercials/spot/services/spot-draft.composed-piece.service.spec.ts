@@ -170,11 +170,11 @@ describe('PATCH draft do spot composto: a troca de qualidade refaz a estimativa 
       const document = savedDocument(world, status);
       if (document.art.kind !== 'composed') throw new Error('o documento perdeu a arte composta');
       expect(document.tier).toBe('premium');
-      expect(document.art.composed.estimate).toEqual({ usd: 5.5, durationS: 24 });
+      expect(document.art.composed.estimate).toEqual({ usd: 2.77, durationS: 24 });
     },
   );
 
-  it('o spot de 24 s da spec (abertura curta): Econômico de 2,44 passa a 5,08 em Premium, durationS continua 24 e produce traz composedEstimateUsd 5,08', async () => {
+  it('o spot de 24 s da spec (abertura curta): Econômico de 1,24 passa a 2,56 em Premium, durationS continua 24 e produce traz composedEstimateUsd 2,56', async () => {
     const descriptor = composeDescriptorFixture();
     descriptor.speech.opening.text = 'Olá, gente!';
     const document = composedSpotDocument(descriptor);
@@ -185,17 +185,17 @@ describe('PATCH draft do spot composto: a troca de qualidade refaz a estimativa 
     const saved = savedDocument(world, 'draft');
     if (saved.art.kind !== 'composed') throw new Error('o documento perdeu a arte composta');
     expect(document.art.kind === 'composed' && document.art.composed.estimate).toEqual({
-      usd: 2.44,
+      usd: 1.24,
       durationS: 24,
     });
-    expect(saved.art.composed.estimate).toEqual({ usd: 5.08, durationS: 24 });
+    expect(saved.art.composed.estimate).toEqual({ usd: 2.56, durationS: 24 });
     const quote = composedQuoteUsd({
       document: saved,
       operation: 'produce',
       quoteUsd: 5,
       totalMs: 24_000,
     });
-    expect(quote.composedEstimateUsd).toBe(5.08);
+    expect(quote.composedEstimateUsd).toBe(2.56);
   });
 
   it('o spot e o documento guardam o mesmo tier, e a cotação de produce traz o composedEstimateUsd novo', async () => {
@@ -210,20 +210,20 @@ describe('PATCH draft do spot composto: a troca de qualidade refaz a estimativa 
       quoteUsd: 5,
       totalMs: 24_000,
     });
-    expect(quote).toMatchObject({ composedEstimateUsd: 5.5 });
+    expect(quote).toMatchObject({ composedEstimateUsd: 2.77 });
   });
 
   it('Premium de volta para Econômico: a estimativa volta ao custo da qualidade (a conta refeita, não a primeira guardada)', async () => {
     const premium = economyDocument();
     premium.tier = 'premium';
-    if (premium.art.kind === 'composed') premium.art.composed.estimate.usd = 5.5;
+    if (premium.art.kind === 'composed') premium.art.composed.estimate.usd = 2.77;
     const world = draftSetup('draft', 3, premium);
 
     await world.service.update('u1', 's1', { expectedRevision: 3, tier: 'economico' });
 
     const document = savedDocument(world, 'draft');
     if (document.art.kind !== 'composed') throw new Error('o documento perdeu a arte composta');
-    expect(document.art.composed.estimate.usd).toBe(2.64);
+    expect(document.art.composed.estimate.usd).toBe(1.34);
   });
 
   it('a mesma qualidade (ou nenhuma) não mexe na estimativa guardada', async () => {
@@ -234,7 +234,7 @@ describe('PATCH draft do spot composto: a troca de qualidade refaz a estimativa 
 
       const document = savedDocument(world, 'draft');
       if (document.art.kind !== 'composed') throw new Error('o documento perdeu a arte composta');
-      expect(document.art.composed.estimate).toEqual({ usd: 2.44, durationS: 24 });
+      expect(document.art.composed.estimate).toEqual({ usd: 1.24, durationS: 24 });
     }
   });
 
@@ -248,7 +248,7 @@ describe('PATCH draft do spot composto: a troca de qualidade refaz a estimativa 
     const document = savedDocument(world, 'draft');
     if (document.art.kind !== 'composed') throw new Error('o documento perdeu a arte composta');
     expect(document.tier).toBe('premium');
-    expect(document.art.composed.estimate).toEqual({ usd: 2.44, durationS: 24 });
+    expect(document.art.composed.estimate).toEqual({ usd: 1.24, durationS: 24 });
   });
 
   it('o descritor congelado não muda com a troca de qualidade', async () => {

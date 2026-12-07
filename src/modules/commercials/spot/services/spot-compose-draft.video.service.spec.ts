@@ -33,12 +33,12 @@ async function fourResponses(config: ReturnType<typeof composeConfigFixture>) {
 }
 
 describe('video e pendência do teto nas quatro respostas do rascunho (62)', () => {
-  it('rascunho de 26 s no Econômico: video com 2,64 e nenhuma pendência do teto nas quatro respostas', async () => {
+  it('rascunho de 26 s no Econômico: video com 1,34 e nenhuma pendência do teto nas quatro respostas', async () => {
     for (const response of await fourResponses(composeConfigFixture())) {
       expect(response.video).toEqual({
-        estimateUsd: 2.64,
+        estimateUsd: 1.34,
         durationS: 26,
-        takes: 2,
+        takes: 1,
         ceilingUsd: 3,
         unavailableReason: null,
       });
@@ -48,11 +48,11 @@ describe('video e pendência do teto nas quatro respostas do rascunho (62)', () 
   });
 
   it('teto abaixo da estimativa: as quatro respostas trazem a pendência, a estimativa e canCreate falso', async () => {
-    const config = composeConfigFixture({ tierCeilingUsd: { economico: 2, premium: 7 } });
+    const config = composeConfigFixture({ tierCeilingUsd: { economico: 1, premium: 7 } });
     for (const response of await fourResponses(config)) {
       expect(codes(response.issues)).toEqual([CEILING]);
       expect(response.canCreate).toBe(false);
-      expect(response.video).toMatchObject({ estimateUsd: 2.64, ceilingUsd: 2 });
+      expect(response.video).toMatchObject({ estimateUsd: 1.34, ceilingUsd: 1 });
     }
   });
 });

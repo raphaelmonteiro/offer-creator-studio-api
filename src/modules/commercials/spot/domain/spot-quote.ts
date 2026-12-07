@@ -4,7 +4,7 @@ import { ceilCredits } from './spot-credits';
 import { SpotDocument } from './spot-document';
 import { SpotConfig, parseSpotConfig } from './spot-engine-config';
 import { SpotRuleError } from './spot-errors';
-import { SPOT_GENERATE_ANOTHER_MAX } from './spot-limits';
+import { SPOT_GENERATE_ANOTHER_MAX, SPOT_VERSION_COST_ROUNDS } from './spot-limits';
 import { usd6 } from './spot-usd';
 import {
   checkTierCeiling,
@@ -57,7 +57,7 @@ export interface RoundCost {
   etaSeconds: number;
 }
 
-/** Custo de UMA rodada (clipes N=2 + inspeção de visão por tomada), com a duração medida/estimada. */
+/** Custo de UMA rodada (os clipes da rodada + inspeção de visão por tomada), com a duração medida/estimada. */
 export function roundCost(args: {
   document: Pick<SpotDocument, 'tier' | 'mode' | 'region' | 'art' | 'character'>;
   audioMs: number;
@@ -79,7 +79,7 @@ export function roundCost(args: {
   return roundCostOfPlan(plan, config);
 }
 
-/** O custo de uma rodada a partir do plano do motor (clipes N=2 do plano e a inspeção de visão por tomada). */
+/** O custo de uma rodada a partir do plano do motor (os clipes do plano e a inspeção de visão por tomada). */
 export function roundCostOfPlan(plan: SpotEnginePlan, config: SpotConfig): RoundCost {
   return {
     plan,
@@ -157,7 +157,7 @@ export function buildQuoteEstimate(input: QuoteCostInput): QuoteEstimate {
   };
 }
 
-/** P-53: 2 "gerar outro" por versão além da rodada 0; o 3º pede versão nova (422, nada é gasto). */
+/** P-53: `SPOT_GENERATE_ANOTHER_MAX` "gerar outro" por versão além da rodada 0; o seguinte pede versão nova (422, nada é gasto). */
 export function assertGenerateAnotherCap(rounds: number): void {
   if (rounds - 1 < SPOT_GENERATE_ANOTHER_MAX) return;
   throw new SpotRuleError(
@@ -169,7 +169,7 @@ export function assertGenerateAnotherCap(rounds: number): void {
 
 /**
  * Rede de segurança em US$ (design 9.4 b): custo já registrado da versão + clipes da rodada nova
- * acima de `teto do tier × (1 + 2)` recusa antes da chamada.
+ * acima de `teto do tier × SPOT_VERSION_COST_ROUNDS` recusa antes da chamada.
  */
 export function assertVersionCostCeiling(args: {
   tier: SpotDocument['tier'];
@@ -178,7 +178,7 @@ export function assertVersionCostCeiling(args: {
   config?: SpotConfig;
 }): void {
   const config = args.config ?? parseSpotConfig();
-  const ceiling = config.tierCeilingUsd[args.tier] * (1 + SPOT_GENERATE_ANOTHER_MAX);
+  const ceiling = config.tierCeilingUsd[args.tier] * SPOT_VERSION_COST_ROUNDS;
   if (args.spentUsd + args.roundUsd <= ceiling + 1e-9) return;
   throw new SpotRuleError(
     'SPOT_VERSION_COST_CEILING',

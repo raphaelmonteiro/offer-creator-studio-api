@@ -125,7 +125,7 @@ export function buildComposedSpotDocument(input: SpotComposedDocumentInput): {
       regions: composeCoverageRegions(descriptor),
     },
     beats: composedBeats(input),
-    plan: { preset: input.draft.preset, candidatesPerRound: 2 },
+    plan: { preset: input.draft.preset, candidatesPerRound: 1 },
     coverageMoments: [],
     finish: {
       vignette: false,

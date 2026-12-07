@@ -42,13 +42,16 @@ export interface SpotEnginePlan {
   resolution: string | null;
   aspectRatio: string | null;
   promptPlan: { send: boolean; required: boolean; note?: 'PRESET_NOT_APPLIED' };
-  /** US$ dos clipes da rodada (N = 2). Só admin. */
+  /** US$ dos clipes da rodada (`SPOT_CANDIDATES_PER_ROUND` tomadas). Só admin. */
   estimatedUsd: number;
   etaSeconds: number;
 }
 
-/** Candidatos por rodada (constante de produto). */
-export const SPOT_CANDIDATES_PER_ROUND = 2;
+/**
+ * Tomadas que a rodada envia e que a cotação e o teto contam (constante de produto). A segunda tomada automática, quando a
+ * primeira tem alerta, é cobrada à parte (`SpotAutoRetakeService`).
+ */
+export const SPOT_CANDIDATES_PER_ROUND = 1;
 
 function pickEngine(
   input: PlanSpotEngineInput,

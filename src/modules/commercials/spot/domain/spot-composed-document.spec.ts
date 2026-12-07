@@ -46,7 +46,7 @@ describe('buildComposedSpotDocument: Grade com 5 faladas', () => {
         descriptorHash: 'd'.repeat(64),
         foregroundAssetId: null,
         flatAssetId: COMPOSED_ASSETS.flatAssetId,
-        estimate: { usd: 2.44, durationS: 24 },
+        estimate: { usd: 1.24, durationS: 24 },
       },
     });
   });
@@ -57,7 +57,7 @@ describe('buildComposedSpotDocument: Grade com 5 faladas', () => {
       contextSource: 'composite',
       tier: 'economico',
       character: COMPOSED_CHARACTER,
-      plan: { preset: 'apresenta', candidatesPerRound: 2 },
+      plan: { preset: 'apresenta', candidatesPerRound: 1 },
       coverageMoments: [],
       finish: {
         vignette: false,

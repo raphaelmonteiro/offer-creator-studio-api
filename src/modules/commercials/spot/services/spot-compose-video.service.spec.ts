@@ -51,7 +51,7 @@ describe('Rota de criação do vídeo: criação', () => {
     expect(world.row.spotId).toBe(spot.id);
   });
 
-  it('o documento da versão 1 é o composto: arte de trás gravada, descritor e hash do rascunho, estimativa 2,64 e 26 s, a ficha fixada e a foto de cada card', async () => {
+  it('o documento da versão 1 é o composto: arte de trás gravada, descritor e hash do rascunho, estimativa 1,34 e 26 s, a ficha fixada e a foto de cada card', async () => {
     const world = await videoWorld();
     await world.service.create(USER, world.id, await validRequest(world), config(world));
 
@@ -68,7 +68,7 @@ describe('Rota de criação do vídeo: criação', () => {
         descriptorHash: composeDescriptorHash(world.row.document),
         foregroundAssetId: null,
         flatAssetId: back.id,
-        estimate: { usd: 2.64, durationS: 26 },
+        estimate: { usd: 1.34, durationS: 26 },
       },
     });
     expect(document.character).toMatchObject({

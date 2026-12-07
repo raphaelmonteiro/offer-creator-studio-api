@@ -52,7 +52,7 @@ const ALERTING = new Set([PROVIDER_QUOTA_CODE, PROVIDER_AUTH_CODE]);
 
 /**
  * Rodada de clipes do spot (design 15.2, worker `mc.spot`): sobe imagem e áudio UMA vez, submete as
- * duas tomadas em SÉRIE (falta de saldo na 1ª nunca cobra a 2ª), acompanha por poll re-enfileirado,
+ * tomadas da rodada em SÉRIE (uma, ou a segunda automática; falta de saldo numa nunca cobra a seguinte), acompanha por poll re-enfileirado,
  * grava o clipe e fecha a rodada: ≥ 1 pronta → `in_review`; nenhuma → `needs_attention` com o texto
  * do catálogo (nunca 402/503 ao cliente). Reentrega do job retoma o que falta, sem reenviar o que
  * já tem `providerRequestId`.

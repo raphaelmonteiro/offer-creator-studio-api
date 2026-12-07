@@ -18,7 +18,7 @@ describe('SpotQuoteService: guarda do personagem no spot composto (C-6)', () => 
 
     const view = await service.quote('u1', 's1', { operation: 'produce' });
 
-    expect(view).toMatchObject({ operation: 'produce', credits: 19 });
+    expect(view).toMatchObject({ operation: 'produce', credits: 10 });
     expect(saved).toHaveLength(1);
     expect(version.document.art.kind).toBe('composed');
   });

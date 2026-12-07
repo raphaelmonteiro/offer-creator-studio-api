@@ -25,13 +25,13 @@ const code = (p: Promise<unknown>) =>
   );
 
 describe('SpotQuoteService', () => {
-  it('produce em compiled: 19 créditos, tempo estimado, nenhum US$ na resposta e cotação persistida', async () => {
+  it('produce em compiled: 10 créditos, tempo estimado, nenhum US$ na resposta e cotação persistida', async () => {
     const { service, saved } = setup();
     const view = await service.quote('u1', 's1', { operation: 'produce' });
     expect(view).toMatchObject({
       quoteId: 'q1',
       operation: 'produce',
-      credits: 19,
+      credits: 10,
       expectedRevision: 4,
       blocked: null,
     });
@@ -41,7 +41,7 @@ describe('SpotQuoteService', () => {
       spotId: 's1',
       userId: 'u1',
       baseVersionId: 'v1',
-      credits: 19,
+      credits: 10,
     });
     expect(saved[0].expiresAt.getTime()).toBeGreaterThan(Date.now());
   });
@@ -75,29 +75,29 @@ describe('SpotQuoteService', () => {
 
   it('teto do tier: 200 com blocked e créditos visíveis (confirm é que recusa)', async () => {
     const prev = process.env.MC_SPOT_TIER_CEILING_ECONOMICO_USD;
-    process.env.MC_SPOT_TIER_CEILING_ECONOMICO_USD = '1.00';
+    process.env.MC_SPOT_TIER_CEILING_ECONOMICO_USD = '0.50';
     try {
       const view = await setup().service.quote('u1', 's1', { operation: 'produce' });
       expect(view.blocked).toMatchObject({ code: 'SPOT_TIER_CEILING_EXCEEDED' });
-      expect(view.credits).toBe(19);
+      expect(view.credits).toBe(10);
     } finally {
       if (prev === undefined) delete process.env.MC_SPOT_TIER_CEILING_ECONOMICO_USD;
       else process.env.MC_SPOT_TIER_CEILING_ECONOMICO_USD = prev;
     }
   });
 
-  it('gerar outro: 1ª e 2ª cabem; a 3ª (rounds=3) é SPOT_VERSION_CAP_REACHED sem cotação gravada', async () => {
-    for (const rounds of [1, 2]) {
+  it('gerar outro: da 1ª à 5ª cabem; a 6ª (rounds=6) é SPOT_VERSION_CAP_REACHED sem cotação gravada', async () => {
+    for (const rounds of [1, 2, 3, 4, 5]) {
       const v = await setup({ status: 'in_review', rounds }).service.quote('u1', 's1', {
         operation: 'generate_another',
       });
-      expect(v.credits).toBe(19);
+      expect(v.credits).toBe(10);
     }
-    const third = setup({ status: 'in_review', rounds: 3 });
-    expect(await code(third.service.quote('u1', 's1', { operation: 'generate_another' }))).toBe(
+    const sixth = setup({ status: 'in_review', rounds: 6 });
+    expect(await code(sixth.service.quote('u1', 's1', { operation: 'generate_another' }))).toBe(
       'SPOT_VERSION_CAP_REACHED',
     );
-    expect(third.saved).toHaveLength(0);
+    expect(sixth.saved).toHaveLength(0);
   });
 
   it('rede de segurança em US$ da versão: gasto acumulado alto recusa', async () => {
@@ -107,14 +107,14 @@ describe('SpotQuoteService', () => {
     );
   });
 
-  it('update_offer cobra o clipe novo (TTS + STT + 2 clipes), não 1 crédito', async () => {
+  it('update_offer cobra o clipe novo (TTS + STT + o clipe), não 1 crédito', async () => {
     const { service, products } = setup({ status: 'finalized', rounds: 1, document: withCard });
     const view = await service.quote('u1', 's1', {
       operation: 'update_offer',
       params: { offerBeatId: OFFER_ID },
     });
     expect(products.findOne).toHaveBeenCalledWith('p1');
-    expect(view.credits).toBeGreaterThanOrEqual(19);
+    expect(view.credits).toBe(10);
     expect(view.breakdown.map((l) => l.label)).toEqual(['clip', 'speech', 'check']);
   });
 

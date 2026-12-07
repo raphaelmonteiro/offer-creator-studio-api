@@ -113,7 +113,7 @@ describe('SpotViewService: vista do spot composto (62, 1.18)', () => {
       galleryImageUrls: composeFixtureGalleryUrls(),
       flatUrl: BACK_URL,
       backgroundUrl: null,
-      estimate: { usd: 2.44, durationS: 24 },
+      estimate: { usd: 1.24, durationS: 24 },
     });
   });
 
@@ -173,7 +173,7 @@ describe('SpotViewService: vista do spot composto (62, 1.18)', () => {
       galleryImageUrls: composeFixtureGalleryUrls(),
       flatUrl: BACK_URL,
       backgroundUrl: null,
-      estimate: { usd: 2.44, durationS: 24 },
+      estimate: { usd: 1.24, durationS: 24 },
     });
     expect(world.backgroundFind).not.toHaveBeenCalled();
   });
