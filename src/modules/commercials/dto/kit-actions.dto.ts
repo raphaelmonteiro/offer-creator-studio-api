@@ -96,7 +96,7 @@ export class UpdateKitSheetDto {
   @Type(() => KitSheetItemDto)
   accessories?: KitSheetItemDto[];
 
-  /** O personagem fica sempre com os acessórios; ausente ou null não muda a escolha. */
+  /** Na pose com produto, o acessório da arte no lugar da caixa; ausente ou null não muda a escolha. */
   @IsOptional()
   @IsBoolean()
   keepAccessories?: boolean;

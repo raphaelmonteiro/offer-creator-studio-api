@@ -1,4 +1,3 @@
-import { keptProps, keptPropsRule } from '../../domain/kit-kept-props';
 import { BibleSheet } from './bible-sheet';
 
 /** Variação de pose por candidato (3 candidatos): a identidade e o figurino nunca mudam. */
@@ -7,9 +6,6 @@ const VARIATIONS = [
   'Slight three-quarter turn, one hand open as if presenting something, warm smile.',
   'Standing straight facing the camera, relaxed shoulders, confident expression.',
 ] as const;
-
-/** Com o que segura nas mãos não há braços soltos nem mão aberta para variar. */
-const KEPT_VARIATION = 'Standing facing the camera, holding its own object, friendly expression.';
 
 export const MASTER_VIEW_COUNT_DEFAULT = 3;
 
@@ -35,19 +31,16 @@ export function buildMasterViewPrompt(input: {
   adjustments?: string | null;
 }): string {
   const { sheet } = input;
-  const kept = keptProps(sheet.canonical);
   const wardrobe = sheet.wardrobe.map((item) => item.en).filter(Boolean);
   const doNots = sheet.canonical.doNots.filter(Boolean);
   const lines = [
     `Master reference image of ${sheet.subject}.`,
     'Edit the reference image: keep the character EXACTLY the same (face, body, colors, style); only re-pose it.',
-    'Full body, head to feet, centered, on a plain light gray background. No text, no letters, no logos' +
-      (kept ? '.' : ', no props.'),
-    kept ? keptPropsRule(kept) : '',
+    'Full body, head to feet, centered, on a plain light gray background. No text, no letters, no logos, no props.',
     wardrobe.length > 0 ? `Locked wardrobe, never change it: ${wardrobe.join('; ')}.` : '',
     sheet.proportions?.en ? `Proportions: ${sheet.proportions.en}.` : '',
     doNots.length > 0 ? `Never: ${doNots.join('; ')}.` : '',
-    kept ? KEPT_VARIATION : VARIATIONS[input.idx % VARIATIONS.length],
+    VARIATIONS[input.idx % VARIATIONS.length],
     input.adjustments?.trim() ? `Extra instruction from the user: ${input.adjustments.trim()}` : '',
   ];
   return lines.filter(Boolean).join('\n');
