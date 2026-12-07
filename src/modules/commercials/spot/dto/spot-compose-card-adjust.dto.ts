@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsNumber, IsObject, Max, Min, ValidateNested } from 'class-validator';
+import { Equals, IsNumber, IsObject, Max, Min, ValidateNested } from 'class-validator';
 import { ValidateIfDefined } from '../../../../common/decorators/validate-if-defined.decorator';
 
 /** Posições em fração do card; a folga para fora cobre o canto de uma peça grande encostada na borda. */
@@ -21,6 +21,11 @@ class SpotComposeNameAdjustDto extends SpotComposePointDto {
   @ValidateIfDefined() @IsNumber() @Min(1) @Max(5) s?: number;
 }
 
+/** Deslocamento da foto; `loose` marca a que foi arrastada para fora da área dela. */
+class SpotComposePanDto extends SpotComposePointDto {
+  @ValidateIfDefined() @Equals(true) loose?: true;
+}
+
 /** Foto: o zoom e o deslocamento em fração do card. */
 class SpotComposePhotoAdjustDto {
   @ValidateIfDefined() @IsNumber() @Min(1) @Max(2) zoom?: number;
@@ -28,8 +33,8 @@ class SpotComposePhotoAdjustDto {
   @ValidateIfDefined()
   @IsObject()
   @ValidateNested()
-  @Type(() => SpotComposePointDto)
-  pan?: SpotComposePointDto;
+  @Type(() => SpotComposePanDto)
+  pan?: SpotComposePanDto;
 }
 
 /** Ajuste manual das peças do card (o formato do arranjo à mão do Encarte Pro). Peça ausente segue o modelo. */

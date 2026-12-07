@@ -20,6 +20,13 @@ describe('SpotComposeCardAdjustDto', () => {
     expect(errorsOf({ badge: { x: 0, y: 0 } })).toEqual([]);
   });
 
+  it('aceita a marca da foto arrastada para fora da área dela', () => {
+    const pan = { x: 0.6, y: -0.3, loose: true };
+
+    expect(errorsOf({ photo: { pan } })).toEqual([]);
+    expect(errorsOf({ photo: { pan: { ...pan, loose: false } } })).not.toEqual([]);
+  });
+
   it.each([
     ['selo maior que o limite', { badge: { x: 0, y: 0, s: 2 } }],
     ['posição fora do card', { name: { x: 3, y: 0 } }],

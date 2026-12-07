@@ -111,7 +111,7 @@ export type SpotComposeElement =
 export interface SpotComposeCardAdjust {
   badge?: { x: number; y: number; s?: number };
   name?: { x: number; y: number; w?: number; s?: number };
-  photo?: { zoom?: number; pan?: { x: number; y: number } };
+  photo?: { zoom?: number; pan?: { x: number; y: number; loose?: true } };
 }
 
 export interface SpotComposeCard {
