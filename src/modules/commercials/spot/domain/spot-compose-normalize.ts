@@ -4,6 +4,7 @@ import type {
 } from '../dto/spot-compose-descriptor.dto';
 import type { SpotComposeBandDto, SpotComposeFillDto } from '../dto/spot-compose-paint.dto';
 import type { SpotComposeCardDto } from '../dto/spot-compose-card.dto';
+import type { SpotComposeImageCopiesDto } from '../dto/spot-compose-image-copies.dto';
 import type { SpotComposeElementDto } from '../dto/spot-compose-element.dto';
 import type { SpotComposeRectDto } from '../dto/spot-compose-rect.dto';
 import type { SpotComposeCharacterBlockDto } from '../dto/spot-compose-character-block.dto';
@@ -19,6 +20,7 @@ import {
   SpotComposeElement,
   SpotComposeElementKind,
   SpotComposeHighlight,
+  SpotComposeImageCopies,
   SpotComposeFill,
   SpotComposeRect,
 } from './spot-compose-descriptor';
@@ -91,6 +93,12 @@ function elementOf(element: SpotComposeElementDto, owner: 'header' | 'footer'): 
 const adjustOf = (adjust: SpotComposeCardAdjust): SpotComposeCardAdjust =>
   JSON.parse(JSON.stringify(adjust)) as SpotComposeCardAdjust;
 
+/** Objeto simples na forma canônica: `{ count }` ou `{ count, stacked: true }`, sem chave vazia (o DTO já recusou o resto). */
+const imageCopiesOf = ({ count, stacked }: SpotComposeImageCopiesDto): SpotComposeImageCopies => ({
+  count,
+  ...(stacked === true ? { stacked } : {}),
+});
+
 function cardOf(card: SpotComposeCardDto): SpotComposeCard {
   return {
     id: card.id,
@@ -103,6 +111,7 @@ function cardOf(card: SpotComposeCardDto): SpotComposeCard {
     spokenOrder: card.spokenOrder ?? null,
     rect: rectOf(card.rect),
     ...(card.adjust ? { adjust: adjustOf(card.adjust) } : {}),
+    ...(card.imageCopies ? { imageCopies: imageCopiesOf(card.imageCopies) } : {}),
   };
 }
 

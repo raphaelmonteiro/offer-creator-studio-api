@@ -27,6 +27,22 @@ describe('card sem foto', () => {
     ]);
   });
 
+  it('Card sem foto com cópias: a lista traz só a pendência de card sem foto, nenhuma por causa das cópias', () => {
+    const { document, offers, card } = withoutPhoto();
+    card.imageCopies = { count: 2 };
+    const issues = cardPhotoMissingIssue(composeIssueInput({ document }));
+
+    expect(issues).toEqual([
+      expect.objectContaining({
+        code: 'SPOT_COMPOSE_CARD_NO_PHOTO',
+        blockId: offers.id,
+        elementId: card.id,
+        blocksCreate: true,
+      }),
+    ]);
+    expect(composeGalleryRefsOf(document).some((ref) => ref.elementId === card.id)).toBe(false);
+  });
+
   it('não cobra o bloco escondido nem procura a foto na galeria', () => {
     const { document, offers, card } = withoutPhoto();
     expect(composeGalleryRefsOf(document).some((ref) => ref.elementId === card.id)).toBe(false);
