@@ -1,8 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { execFile } from 'node:child_process';
 import { access, constants } from 'node:fs/promises';
 import { homedir } from 'node:os';
+import { bootCwd } from '../../common/config/uploads-dir';
+import { mcCarouselRendererKind } from './mc-carousel-renderer-kind';
+import { RENDER_PREFLIGHT_PROBES, RenderPreflightProbes } from './render-preflight-probes';
+import { resolveRemotionPackages } from './resolve-remotion-packages';
 import {
   RenderPreflight,
   RenderRequirementCheck,
@@ -22,25 +26,40 @@ export const DEJAVU_FONT_CANDIDATES = [
 
 const EXEC_TIMEOUT_MS = 10_000;
 
+/** Nota do requisito que o renderizador `mock` dispensa (a montagem é em ffmpeg e não carrega o Remotion). */
+export const NOT_REQUIRED_WITH_MOCK = 'não exigido (renderizador mock)';
+
 /**
  * Executa as checagens de ambiente do render no processo worker (design D14):
  * ffmpeg e ffprobe (binários de FFMPEG_PATH/FFPROBE_PATH), a fonte DejaVu que
  * o `drawtext` usa (MC_RENDER_FONT_FILE ou os caminhos usuais, ou `fc-list`) e
- * o navegador de render (MC_RENDER_BROWSER), que só bloqueia `offer_carousel`.
+ * o navegador de render (MC_RENDER_BROWSER), que bloqueia os formatos montados com o Remotion
+ * (`spot`, `offer_carousel` e `offer_piece`), e os pacotes do Remotion (`remotion`). Com o
+ * renderizador `mock` (a mesma `mcCarouselRendererKind` da montagem) o `remotion` não se aplica:
+ * sai `ok` com a nota `NOT_REQUIRED_WITH_MOCK` e não entra em `missing`.
  * Nunca lança: cada checagem vira `ok: false` com o motivo.
  */
 @Injectable()
 export class RenderPreflightService {
   private readonly logger = new Logger(RenderPreflightService.name);
 
-  constructor(private readonly config: ConfigService) {}
+  private readonly probes: RenderPreflightProbes;
+
+  constructor(
+    private readonly config: ConfigService,
+    @Optional() @Inject(RENDER_PREFLIGHT_PROBES) probes?: Partial<RenderPreflightProbes>,
+  ) {
+    this.probes = { resolveRemotion: resolveRemotionPackages, ...probes };
+  }
 
   async run(now: Date = new Date()): Promise<RenderPreflight> {
+    const withRemotion = this.rendersWithRemotion();
     const checks = await Promise.all([
       this.checkBinary('ffmpeg', this.config.get<string>('FFMPEG_PATH', 'ffmpeg')),
       this.checkBinary('ffprobe', this.config.get<string>('FFPROBE_PATH', 'ffprobe')),
       this.checkFonts(),
       this.checkBrowser(),
+      this.checkRemotion(withRemotion),
     ]);
     const preflight = summarizeRenderPreflight(checks, now.toISOString());
     const missing = checks.filter((c) => !c.ok).map((c) => `${c.id} (${c.detail ?? 'faltando'})`);
@@ -50,6 +69,23 @@ export class RenderPreflightService {
       this.logger.log('Preflight de render: tudo presente');
     }
     return preflight;
+  }
+
+  /** A mesma decisão da montagem (`mcCarouselRendererKind`), lida do ambiente do próprio worker. */
+  private rendersWithRemotion(): boolean {
+    const kind = mcCarouselRendererKind({
+      MC_CAROUSEL_RENDERER: this.config.get<string>('MC_CAROUSEL_RENDERER'),
+      MC_PIPELINE_PROVIDER: this.config.get<string>('MC_PIPELINE_PROVIDER'),
+    });
+    return kind === 'remotion';
+  }
+
+  /** `remotion`: `@remotion/bundler` e `@remotion/renderer` resolvem da raiz do backend, como no spot. */
+  private checkRemotion(required: boolean): RenderRequirementCheck {
+    if (!required) return { id: 'remotion', ok: true, version: NOT_REQUIRED_WITH_MOCK };
+    const packages = this.probes.resolveRemotion(bootCwd());
+    if (packages.ok) return { id: 'remotion', ok: true, version: '@remotion/bundler e renderer' };
+    return { id: 'remotion', ok: false, version: null, detail: packages.reason };
   }
 
   private async checkBinary(id: RenderRequirementId, bin: string): Promise<RenderRequirementCheck> {
@@ -92,7 +128,8 @@ export class RenderPreflightService {
         id: 'browser',
         ok: false,
         version: null,
-        detail: 'MC_RENDER_BROWSER não definido (necessário só para ofertas em sequência)',
+        detail:
+          'MC_RENDER_BROWSER não definido (necessário para os formatos montados com o Remotion)',
       };
     }
     if (!(await this.exists(bin, constants.X_OK))) {

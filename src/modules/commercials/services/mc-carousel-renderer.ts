@@ -3,14 +3,16 @@ import { createRequire } from 'module';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { FfmpegRunner } from '../../../shared/ffmpeg/ffmpeg-runner';
+import {
+  mcCarouselRendererKind,
+  McCarouselRendererKind,
+} from '../../../shared/ffmpeg/mc-carousel-renderer-kind';
 import { trackChildWork } from '../../../shared/process/in-flight-child-work';
 import { TerminalProviderError } from '../../../shared/providers/provider-errors';
 import { buildMockCarouselPlan } from '../domain/mc-carousel-mock-graph';
 import { carouselPropsIssues, OfferCarouselProps } from '../domain/mc-offer-carousel-props';
 import {
-  mcCarouselRendererKind,
   mcCompositionVersion,
-  McCarouselRendererKind,
   mcRenderTimeouts,
   MC_OFFER_CAROUSEL_COMPOSITION_ID,
 } from '../domain/mc-render.config';

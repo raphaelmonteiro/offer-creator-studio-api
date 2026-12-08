@@ -3,13 +3,13 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { bootCwd } from '../../../../common/config/uploads-dir';
 import { FfmpegRunner } from '../../../../shared/ffmpeg/ffmpeg-runner';
-import { resolveRemotionPackages } from '../../../../shared/ffmpeg/resolve-remotion-packages';
-import { TerminalProviderError } from '../../../../shared/providers/provider-errors';
 import {
   mcCarouselRendererKind,
-  mcCompositionVersion,
   McCarouselRendererKind,
-} from '../../domain/mc-render.config';
+} from '../../../../shared/ffmpeg/mc-carousel-renderer-kind';
+import { resolveRemotionPackages } from '../../../../shared/ffmpeg/resolve-remotion-packages';
+import { TerminalProviderError } from '../../../../shared/providers/provider-errors';
+import { mcCompositionVersion } from '../../domain/mc-render.config';
 import { RemotionCarouselRenderer, RemotionModules } from '../../services/mc-carousel-renderer';
 import { SPOT_CANVAS_ID } from '../../spot-canvas/spot-canvas.geometry';
 import { SpotCanvasProps, spotCanvasPropsIssues } from '../../spot-canvas/spot-canvas.props';

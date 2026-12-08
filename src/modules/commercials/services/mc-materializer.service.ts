@@ -34,7 +34,8 @@ import {
   carouselLayoutPresetOf,
   computeRenderRemotionInputsHash,
 } from '../domain/mc-offer-carousel-props';
-import { mcCarouselRendererKind, mcCompositionVersion } from '../domain/mc-render.config';
+import { mcCompositionVersion } from '../domain/mc-render.config';
+import { mcCarouselRendererKind } from '../../../shared/ffmpeg/mc-carousel-renderer-kind';
 import {
   McPieceDocument,
   pieceBlock,

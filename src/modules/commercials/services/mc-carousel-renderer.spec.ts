@@ -8,8 +8,8 @@ import {
   MC_STEP_QUEUE,
   mcExpireForQueue,
 } from '../domain/mc-pipeline.config';
+import { mcCarouselRendererKind } from '../../../shared/ffmpeg/mc-carousel-renderer-kind';
 import {
-  mcCarouselRendererKind,
   mcCompositionVersion,
   mcRenderAssetBaseUrl,
   mcRenderTimeouts,

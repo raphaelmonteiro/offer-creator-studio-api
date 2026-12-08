@@ -2,12 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import * as fs from 'fs/promises';
 import * as sharp from 'sharp';
 import { trackChildWork } from '../../../shared/process/in-flight-child-work';
+import {
+  mcCarouselRendererKind,
+  McCarouselRendererKind,
+} from '../../../shared/ffmpeg/mc-carousel-renderer-kind';
 import { TerminalProviderError } from '../../../shared/providers/provider-errors';
 import { buildMockStillPlan, OfferPieceStillProps } from '../domain/mc-piece-still-props';
 import {
-  mcCarouselRendererKind,
   mcCompositionVersion,
-  McCarouselRendererKind,
   mcRenderTimeouts,
   MC_OFFER_PIECE_STILL_COMPOSITION_ID,
 } from '../domain/mc-render.config';
