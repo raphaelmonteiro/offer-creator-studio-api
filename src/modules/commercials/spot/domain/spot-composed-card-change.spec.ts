@@ -1,4 +1,4 @@
-import type { SpotComposeDescriptor } from './spot-compose-descriptor';
+import type { SpotComposeCard, SpotComposeDescriptor } from './spot-compose-descriptor';
 import { composeBlock, composeDescriptorFixture } from './spot-compose-descriptor.testutil';
 import { composedCardChange } from './spot-composed-card-change';
 
@@ -152,5 +152,45 @@ describe('composedCardChange (D-19)', () => {
     );
 
     expect(JSON.stringify(current)).toBe(before);
+  });
+
+  describe('cópias de imagens do card (O preço mudou não muda as cópias)', () => {
+    const withCopies = (imageCopies: SpotComposeCard['imageCopies']): SpotComposeDescriptor => {
+      const descriptor = composeDescriptorFixture();
+      cardsOf(descriptor)[2].imageCopies = imageCopies;
+      return descriptor;
+    };
+
+    const refusals: Array<
+      [string, SpotComposeCard['imageCopies'], SpotComposeCard['imageCopies']]
+    > = [
+      ['pôr cópias que o card não tinha', undefined, { count: 3 }],
+      ['tirar as cópias que o card tinha', { count: 3 }, undefined],
+      ['trocar a contagem', { count: 2 }, { count: 3 }],
+      ['trocar o modo', { count: 3 }, { count: 3, stacked: true }],
+    ];
+
+    it.each(refusals)(
+      '%s com o preço certo: SPOT_COMPOSED_CHANGE_INVALID',
+      (_name, before, after) => {
+        const next = withCopies(after);
+        cardsOf(next)[2].price = '28,90';
+
+        expect(() => composedCardChange(withCopies(before), next)).toThrow(
+          expect.objectContaining(CHANGE_INVALID),
+        );
+      },
+    );
+
+    it('as mesmas cópias com o preço mudado: vale, e o card é o mesmo', () => {
+      const current = withCopies({ count: 3, stacked: true });
+      const next = withCopies({ count: 3, stacked: true });
+      cardsOf(next)[2].price = '28,90';
+
+      expect(composedCardChange(current, next)).toEqual({
+        cardId: cardsOf(next)[2].id,
+        spoken: true,
+      });
+    });
   });
 });
