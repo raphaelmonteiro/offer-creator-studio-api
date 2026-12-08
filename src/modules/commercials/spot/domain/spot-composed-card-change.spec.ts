@@ -1,5 +1,10 @@
-import type { SpotComposeCard, SpotComposeDescriptor } from './spot-compose-descriptor';
+import type {
+  SpotComposeCard,
+  SpotComposeDescriptor,
+  SpotComposeImageCopies,
+} from './spot-compose-descriptor';
 import { composeBlock, composeDescriptorFixture } from './spot-compose-descriptor.testutil';
+import { placedCopy } from './spot-compose-image-copies.testutil';
 import { composedCardChange } from './spot-composed-card-change';
 
 const cardsOf = (descriptor: SpotComposeDescriptor) => composeBlock(descriptor, 'offers').cards;
@@ -185,6 +190,46 @@ describe('composedCardChange (D-19)', () => {
     it('as mesmas cópias com o preço mudado: vale, e o card é o mesmo', () => {
       const current = withCopies({ count: 3, stacked: true });
       const next = withCopies({ count: 3, stacked: true });
+      cardsOf(next)[2].price = '28,90';
+
+      expect(composedCardChange(current, next)).toEqual({
+        cardId: cardsOf(next)[2].id,
+        spoken: true,
+      });
+    });
+
+    const placed = (x: number): SpotComposeImageCopies => ({
+      count: 3,
+      placed: [placedCopy(1, x, 0.6, 0.35)],
+    });
+
+    const noPlaced: SpotComposeImageCopies = { count: 3 };
+    const otherIndex: SpotComposeImageCopies = {
+      count: 3,
+      placed: [placedCopy(2, 0.55, 0.6, 0.35)],
+    };
+    const placedRefusals: Array<[string, SpotComposeImageCopies, SpotComposeImageCopies]> = [
+      ['pôr uma cópia solta que o card não tinha', noPlaced, placed(0.55)],
+      ['tirar a cópia solta que o card tinha', placed(0.55), noPlaced],
+      ['mover a cópia solta', placed(0.55), placed(0.56)],
+      ['trocar a cópia solta de número', placed(0.55), otherIndex],
+    ];
+
+    it.each(placedRefusals)(
+      'O preço mudou não muda as posições: %s com o preço certo é SPOT_COMPOSED_CHANGE_INVALID',
+      (_name, before, after) => {
+        const next = withCopies(after);
+        cardsOf(next)[2].price = '28,90';
+
+        expect(() => composedCardChange(withCopies(before), next)).toThrow(
+          expect.objectContaining(CHANGE_INVALID),
+        );
+      },
+    );
+
+    it('O preço mudou mantém as posições: as mesmas cópias soltas com o preço mudado valem, e o card é o mesmo', () => {
+      const current = withCopies(placed(0.55));
+      const next = withCopies(placed(0.55));
       cardsOf(next)[2].price = '28,90';
 
       expect(composedCardChange(current, next)).toEqual({

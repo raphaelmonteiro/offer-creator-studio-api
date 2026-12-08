@@ -62,4 +62,23 @@ describe('validateComposeDescriptorBody: o descritor do multipart pelas regras d
     const refused = await messagesOf(withCopies({ count: 7 }));
     expect(refused.every((m) => m.startsWith('blocks.2.cards.0.imageCopies.count'))).toBe(true);
   });
+
+  it('Cópias soltas em todas as portas: o descritor do multipart aceita uma cópia solta e recusa w 0,05 com o caminho de placed.0.w', async () => {
+    const withPlaced = (w: number): object => {
+      const descriptor = clone(composeDescriptorFixture());
+      Reflect.set(composeBlock(descriptor, 'offers').cards[0], 'imageCopies', {
+        count: 3,
+        placed: [{ index: 1, x: 0.55, y: 0.6, w }],
+      });
+      return descriptor;
+    };
+
+    await expect(validateComposeDescriptorBody(withPlaced(0.35))).resolves.toBeInstanceOf(
+      SpotComposeDescriptorDto,
+    );
+    const refused = await messagesOf(withPlaced(0.05));
+    expect(refused.every((m) => m.startsWith('blocks.2.cards.0.imageCopies.placed.0.w'))).toBe(
+      true,
+    );
+  });
 });
