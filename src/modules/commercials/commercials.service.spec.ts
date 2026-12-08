@@ -3,7 +3,10 @@ import { DataSource, EntityManager } from 'typeorm';
 import { CreditsService, InsufficientCreditsError } from '../../shared/credits/credits.service';
 import { MediaAssetsService } from '../../shared/media-assets/media-assets.service';
 import { AnimationQueueService } from '../../shared/queue/animation-queue.service';
-import { summarizeRenderPreflight } from '../../shared/ffmpeg/render-preflight';
+import {
+  RenderRequirementId,
+  summarizeRenderPreflight,
+} from '../../shared/ffmpeg/render-preflight';
 import { SystemSettingsService } from '../../shared/settings/system-settings.service';
 import { WORKER_HEARTBEAT_KEY } from '../../shared/settings/worker-heartbeat.service';
 import { TaskTransitionService } from '../../shared/state/task-transition.service';
@@ -329,11 +332,19 @@ describe('CommercialsService.createProject — kill-switch + mini-reserva (plano
   });
 
   // Preflight por formato (spec video-composition-render / design D14)
+  // os três ids do Remotion (change 63) passam quando o caso não os cita; os outros contam como faltantes
+  const REMOTION_IDS: RenderRequirementId[] = ['remotion', 'compositor', 'templates'];
   const heartbeatWith = (checks: Array<{ id: string; ok: boolean }>) => ({
     at: new Date().toISOString(),
     pid: 1,
     render: summarizeRenderPreflight(
-      checks.map((c) => ({
+      [
+        ...checks,
+        ...REMOTION_IDS.filter((id) => !checks.some((c) => c.id === id)).map((id) => ({
+          id,
+          ok: true,
+        })),
+      ].map((c) => ({
         ...c,
         version: c.ok ? c.id : null,
         detail: c.ok ? undefined : `${c.id}: não encontrado`,

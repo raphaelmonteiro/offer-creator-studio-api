@@ -14,6 +14,8 @@ export interface Opts {
   claimAffected?: number;
   moveWins?: boolean;
   spentUsd?: number;
+  /** O `assertRenderAvailable` do worker; sem ele o render está disponível. */
+  assertRender?: jest.Mock;
 }
 
 export function setup(opts: Opts = {}) {
@@ -90,6 +92,9 @@ export function setup(opts: Opts = {}) {
   const regions = { setRegion: jest.fn(async () => true) };
   const speech = { confirm: jest.fn(async () => true) };
   const composedOffer = { confirm: jest.fn(async () => true) };
+  const commercials = {
+    assertRenderAvailable: opts.assertRender ?? jest.fn().mockResolvedValue(undefined),
+  };
   const service = new SpotConfirmService(
     dataSource as never,
     state as never,
@@ -100,6 +105,7 @@ export function setup(opts: Opts = {}) {
     regions as never,
     speech as never,
     composedOffer as never,
+    commercials as never,
   );
   return {
     service,
@@ -111,6 +117,7 @@ export function setup(opts: Opts = {}) {
     regions,
     speech,
     composedOffer,
+    commercials,
   };
 }
 

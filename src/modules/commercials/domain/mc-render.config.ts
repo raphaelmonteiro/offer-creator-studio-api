@@ -16,7 +16,8 @@ import { mcExpireForQueue } from './mc-pipeline.config';
  *   URLs absolutas de mídia que o navegador do render busca (`/uploads/*` do
  *   backend; no worker da VM a API responde em 127.0.0.1:3001).
  * - `MC_CAROUSEL_RENDERER` (`remotion` | `mock`): força o renderizador; sem
- *   ele, `MC_PIPELINE_PROVIDER=mock` usa o mock em ffmpeg e o resto, o Remotion.
+ *   ele, `MC_PIPELINE_PROVIDER=mock` usa o mock em ffmpeg e o resto, o Remotion
+ *   (`mcCarouselRendererKind`, em `shared/ffmpeg/`, a mesma regra do preflight do worker).
  */
 export const MC_DEFAULT_COMPOSITION_VERSION = '0.3.0';
 export const MC_DEFAULT_RENDER_ASSET_BASE_URL = 'http://127.0.0.1:3001';
@@ -30,8 +31,6 @@ export const MC_OFFER_CAROUSEL_COMPOSITION_ID = 'OfferCarousel';
  */
 export const MC_OFFER_PIECE_STILL_COMPOSITION_ID = 'OfferPieceStill';
 
-export type McCarouselRendererKind = 'remotion' | 'mock';
-
 export function mcCompositionVersion(env: NodeJS.ProcessEnv = process.env): string {
   return (env.MC_COMPOSITION_VERSION ?? '').trim() || MC_DEFAULT_COMPOSITION_VERSION;
 }
@@ -39,15 +38,6 @@ export function mcCompositionVersion(env: NodeJS.ProcessEnv = process.env): stri
 export function mcRenderAssetBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   const raw = (env.MC_RENDER_ASSET_BASE_URL ?? '').trim() || MC_DEFAULT_RENDER_ASSET_BASE_URL;
   return raw.replace(/\/+$/, '');
-}
-
-/** Renderizador do F2: override explícito, senão mock com o pipeline mock, senão Remotion. */
-export function mcCarouselRendererKind(
-  env: NodeJS.ProcessEnv = process.env,
-): McCarouselRendererKind {
-  const forced = (env.MC_CAROUSEL_RENDERER ?? '').trim().toLowerCase();
-  if (forced === 'remotion' || forced === 'mock') return forced;
-  return (env.MC_PIPELINE_PROVIDER || 'mock') === 'mock' ? 'mock' : 'remotion';
 }
 
 /**

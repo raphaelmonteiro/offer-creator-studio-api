@@ -1,15 +1,15 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
-import { createRequire } from 'module';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { bootCwd } from '../../../../common/config/uploads-dir';
 import { FfmpegRunner } from '../../../../shared/ffmpeg/ffmpeg-runner';
-import { TerminalProviderError } from '../../../../shared/providers/provider-errors';
 import {
   mcCarouselRendererKind,
-  mcCompositionVersion,
   McCarouselRendererKind,
-} from '../../domain/mc-render.config';
+} from '../../../../shared/ffmpeg/mc-carousel-renderer-kind';
+import { resolveRemotionPackages } from '../../../../shared/ffmpeg/resolve-remotion-packages';
+import { TerminalProviderError } from '../../../../shared/providers/provider-errors';
+import { mcCompositionVersion } from '../../domain/mc-render.config';
 import { RemotionCarouselRenderer, RemotionModules } from '../../services/mc-carousel-renderer';
 import { SPOT_CANVAS_ID } from '../../spot-canvas/spot-canvas.geometry';
 import { SpotCanvasProps, spotCanvasPropsIssues } from '../../spot-canvas/spot-canvas.props';
@@ -34,7 +34,8 @@ export const SPOT_CANVAS_ENTRY = 'src/modules/commercials/spot-canvas/index.ts';
 
 /**
  * Carrega `remotion`, `@remotion/bundler` e `@remotion/renderer` do `node_modules` do próprio
- * backend (design 10.7: nenhum `@chroma/video-templates`). Peça ausente → `RENDER_UNAVAILABLE`
+ * backend (design 10.7: nenhum `@chroma/video-templates`), pela mesma resolução que o preflight do
+ * worker prova (`resolveRemotionPackages`). Peça ausente → `RENDER_UNAVAILABLE`
  * (terminal, sem retry). O "núcleo" devolvido só informa o id da composição e a versão.
  */
 export async function loadSpotRemotionModules(
@@ -44,10 +45,11 @@ export async function loadSpotRemotionModules(
     const root = bootCwd();
     const entryPoint = path.join(root, SPOT_CANVAS_ENTRY);
     await fs.access(entryPoint);
-    const resolveFrom = createRequire(path.join(root, 'package.json'));
+    const packages = resolveRemotionPackages(root);
+    if (!packages.ok) throw new Error(packages.reason);
     const [bundler, renderer] = await Promise.all([
-      import(resolveFrom.resolve('@remotion/bundler')),
-      import(resolveFrom.resolve('@remotion/renderer')),
+      import(packages.bundler),
+      import(packages.renderer),
     ]);
     return {
       bundler,

@@ -2,6 +2,8 @@ import { HttpException, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ProductsService } from '../../../products/products.service';
 import { CommercialsService } from '../../commercials.service';
+import { realCommercialsReading } from '../../render-gate.testutil';
+import { renderHeartbeat } from '../../../../shared/ffmpeg/render-heartbeat.testutil';
 import { McCharacterKit } from '../../entities/mc-character-kit.entity';
 import { McArtService } from '../../services/mc-art.service';
 import { McFromArtService } from '../../services/mc-from-art.service';
@@ -27,7 +29,7 @@ const dto = (over: Record<string, unknown> = {}) =>
     ...over,
   }) as never;
 
-function build(opts: { kit?: unknown; bible?: unknown } = {}) {
+function build(opts: { kit?: unknown; bible?: unknown; commercials?: CommercialsService } = {}) {
   const saved: Array<{ entity: unknown; row: Record<string, unknown> }> = [];
   const kit = 'kit' in opts ? opts.kit : { id: KIT, userId: USER, source: 'mascot' };
   const bible =
@@ -63,10 +65,12 @@ function build(opts: { kit?: unknown; bible?: unknown } = {}) {
     getRepository: (entity: unknown) => repos.get(entity),
     transaction: (fn: (m: unknown) => unknown) => fn(manager),
   } as unknown as DataSource;
-  const commercials = {
-    appendEvent: jest.fn(),
-    assertRenderAvailable: jest.fn().mockResolvedValue(undefined),
-  } as unknown as CommercialsService;
+  const commercials =
+    opts.commercials ??
+    ({
+      appendEvent: jest.fn(),
+      assertRenderAvailable: jest.fn().mockResolvedValue(undefined),
+    } as unknown as CommercialsService);
   const art = {
     findOwned: jest.fn().mockResolvedValue({
       id: ART,
@@ -121,6 +125,24 @@ describe('SpotService.create', () => {
   });
   afterAll(() => {
     process.env = prev;
+  });
+
+  it('worker sem o Remotion: 422 RENDER_UNAVAILABLE antes de qualquer consulta ao kit ou ao catálogo', async () => {
+    const commercials = realCommercialsReading(
+      renderHeartbeat({ remotion: '@remotion/bundler: não encontrado' }),
+    );
+    const { service, saved, repos, products, art } = build({ commercials });
+    const refused = await codeOf(service.create(USER, dto()));
+    expect(refused).toMatchObject({
+      status: 422,
+      code: 'RENDER_UNAVAILABLE',
+      details: { format: 'spot', missing: ['remotion'] },
+    });
+    expect(saved).toEqual([]);
+    const kits = repos.get(McCharacterKit) as { findOneBy: jest.Mock };
+    expect(kits.findOneBy).not.toHaveBeenCalled();
+    expect(products.findOne).not.toHaveBeenCalled();
+    expect((art as unknown as { findOwned: jest.Mock }).findOwned).not.toHaveBeenCalled();
   });
 
   it('cria o rascunho: spot + versão 1 (schemaVersion 3, personagem@versão) e evento, sem chamada paga', async () => {

@@ -2,7 +2,7 @@ import { computeInputHash, MC_BUILDER_VERSIONS_V2 } from './input-hash';
 import { alignmentToWords, ElevenLabsAlignment } from './mc-captions';
 import { compositionDimensions } from './mc-composition.config';
 import { parsePreco } from './mc-preco-extenso';
-import { McCarouselRendererKind } from './mc-render.config';
+import { McCarouselRendererKind } from '../../../shared/ffmpeg/mc-carousel-renderer-kind';
 import { buildSpeechTimeline, MC_TALK_GAP_MS } from './mc-talk-conform-graph';
 import { safeAreaFor, SafeAreaPx } from './mc-talking-art-window';
 import {

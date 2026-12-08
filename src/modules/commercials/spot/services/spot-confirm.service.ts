@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
+import { CommercialsService } from '../../commercials.service';
 import { assertSpotFormatEnabled } from '../../domain/mc-pipeline.config';
 import { SpotCompiled } from '../domain/spot-compiled';
 import { SpotDocument } from '../domain/spot-document';
@@ -38,7 +39,8 @@ const ROUND_OPERATIONS = ['produce', 'generate_another'];
 
 /**
  * `operations/confirm` (design 7.3 rota 11): consome a cotação UMA vez (CAS em `confirmedAt`;
- * repetir devolve o mesmo resultado com `replayed`), confere revisão (409 sem cobrança), refaz as
+ * repetir devolve o mesmo resultado com `replayed`, sem consultar o render), confere revisão (409
+ * sem cobrança), o render do worker (422 `RENDER_UNAVAILABLE`), refaz as
  * recusas de regra, cobra os créditos COTADOS, abre os N=2 candidatos e enfileira o worker, tudo
  * na mesma transação. Hoje confirma `produce` e `generate_another`; as operações que criam a
  * versão N+1 (`update_offer`, `edit_script`, `set_preset`, `set_region`) chegam nas tasks 1.15–1.18.
@@ -55,6 +57,7 @@ export class SpotConfirmService {
     private readonly regions: SpotOperationsService,
     private readonly speech: SpotSpeechOperationService,
     private readonly composedOffer: SpotComposedOfferService,
+    private readonly commercials: CommercialsService,
   ) {}
 
   async confirm(userId: string, spotId: string, dto: SpotConfirmDto): Promise<SpotCommandResult> {
@@ -72,6 +75,8 @@ export class SpotConfirmService {
     if (quote.confirmedAt) return this.replay(spot);
     this.assertFresh(spot, quote, dto);
     try {
+      // worker sem o render do spot: recusa ANTES de cobrar e de abrir a rodada do clipe pago (change 63, D-4 (b))
+      await this.commercials.assertRenderAvailable('spot');
       const won = await this.run(spot, quote, dto);
       return won ? this.result(spot, false) : this.replay(spot);
     } catch (err) {

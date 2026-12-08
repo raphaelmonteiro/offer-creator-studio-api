@@ -2,7 +2,10 @@ import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { CreditsService } from '../../shared/credits/credits.service';
-import { summarizeRenderPreflight } from '../../shared/ffmpeg/render-preflight';
+import {
+  RENDER_REQUIREMENT_IDS,
+  summarizeRenderPreflight,
+} from '../../shared/ffmpeg/render-preflight';
 import { MediaAssetsService } from '../../shared/media-assets/media-assets.service';
 import { AnimationQueueService } from '../../shared/queue/animation-queue.service';
 import { SystemSettingsService } from '../../shared/settings/system-settings.service';
@@ -34,7 +37,7 @@ describe('CommercialsService.getConfig — formatos habilitados + render do hear
 
   const preflight = (missing: string[]) =>
     summarizeRenderPreflight(
-      (['ffmpeg', 'ffprobe', 'fonts', 'browser'] as const).map((id) => ({
+      RENDER_REQUIREMENT_IDS.map((id) => ({
         id,
         ok: !missing.includes(id),
         version: missing.includes(id) ? null : id,
@@ -157,6 +160,34 @@ describe('CommercialsService.getConfig — formatos habilitados + render do hear
       // spot (spot-ator-unico 1.13): SpotCanvas também precisa do navegador
       spot: { available: false, missing: ['browser'] },
     });
+  });
+
+  it('compositor que não roda: spot e carrossel ficam indisponíveis e a peça segue como o resto', async () => {
+    settings.getFresh.mockResolvedValue({
+      at: '2026-10-12T00:00:00.000Z',
+      pid: 1,
+      render: preflight(['compositor']),
+    });
+    const config = await service.getConfig({ MC_FORMATS: 'spot,offer_carousel' });
+    expect(config.render).toEqual({
+      scenes: { available: true, missing: [] },
+      talking_art: { available: true, missing: [] },
+      offer_carousel: { available: false, missing: ['compositor'] },
+      offer_piece: { available: true, missing: [] },
+      spot: { available: false, missing: ['compositor'] },
+    });
+  });
+
+  it('pacote de templates ausente: carrossel e peça ficam indisponíveis e o spot segue', async () => {
+    settings.getFresh.mockResolvedValue({
+      at: '2026-10-12T00:00:00.000Z',
+      pid: 1,
+      render: preflight(['templates']),
+    });
+    const config = await service.getConfig({ MC_FORMATS: 'spot,offer_carousel' });
+    expect(config.render?.offer_carousel).toEqual({ available: false, missing: ['templates'] });
+    expect(config.render?.offer_piece).toEqual({ available: false, missing: ['templates'] });
+    expect(config.render?.spot).toEqual({ available: true, missing: [] });
   });
 
   it('heartbeat sem preflight ou leitura falhando → render null (desconhecido, não bloqueia)', async () => {
