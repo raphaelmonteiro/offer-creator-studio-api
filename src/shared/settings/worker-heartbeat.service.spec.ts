@@ -1,8 +1,5 @@
-import {
-  RENDER_REQUIREMENT_IDS,
-  RenderPreflight,
-  summarizeRenderPreflight,
-} from '../ffmpeg/render-preflight';
+import { RenderPreflight, summarizeRenderPreflight } from '../ffmpeg/render-preflight';
+import { renderRequirementChecks } from '../ffmpeg/render-requirement-checks.testutil';
 import { RenderPreflightService } from '../ffmpeg/render-preflight.service';
 import { SystemSettingsService } from './system-settings.service';
 import {
@@ -28,7 +25,7 @@ const fakePreflight: RenderPreflight = summarizeRenderPreflight(
 
 /** Os sete requisitos passando: o preflight que volta à hora. */
 const passingPreflight: RenderPreflight = summarizeRenderPreflight(
-  RENDER_REQUIREMENT_IDS.map((id) => ({ id, ok: true, version: id })),
+  renderRequirementChecks(),
   '2026-10-12T00:00:00.000Z',
 );
 

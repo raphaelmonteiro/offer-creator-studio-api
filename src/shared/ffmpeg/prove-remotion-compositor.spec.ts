@@ -86,6 +86,14 @@ describe('proveRemotionCompositor', () => {
     expect(proof.detail).not.toContain('/app');
   });
 
+  it('código do compositor na saída de erro do filho (que sai com 2): o motivo traz o código do compositor', async () => {
+    const { runner } = fakeRunner(
+      done({ code: 2, stderr: 'Compositor exited with code 1: falhou em /app/x' }),
+    );
+    const proof = await prove(runner);
+    expect(proof).toEqual({ ok: false, detail: 'o compositor saiu com código 1' });
+  });
+
   it('filho que morre com write EPIPE: vira motivo e não lança', async () => {
     const { runner } = fakeRunner(
       done({ code: 1, stderr: 'Error: write EPIPE\n    at /app/x.js' }),
@@ -185,6 +193,14 @@ describe('proveRemotionCompositor com o executor real', () => {
     );
     const proof = await proveReal(renderer);
     expect(proof).toEqual({ ok: false, detail: 'o compositor encerrou com o sinal SIGSEGV' });
+  });
+
+  it('renderer que rejeita com o código do compositor: o motivo traz o código real, não o do filho', async () => {
+    const renderer = rendererStub(
+      "exports.getVideoMetadata = () => Promise.reject(new Error('Compositor exited with code 1: falhou ao abrir /app/node_modules/x'));",
+    );
+    const proof = await proveReal(renderer);
+    expect(proof).toEqual({ ok: false, detail: 'o compositor saiu com código 1' });
   });
 
   it('renderer que lança write EPIPE fora de promessa: o filho morre e a prova só devolve o motivo', async () => {
