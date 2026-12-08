@@ -34,6 +34,9 @@ const READ_METADATA_SCRIPT =
   '(m) => { process.stdout.write(JSON.stringify({ width: m.width, height: m.height })); process.exit(0); },' +
   '(e) => { process.stderr.write(String((e && e.message) || e).slice(0, 500)); process.exit(2); });';
 
+/** O Remotion rejeita com "Compositor exited with code N: …"; só o número entra no motivo. */
+const COMPOSITOR_CODE = /Compositor exited with code (\d+)/;
+
 const SIGNAL = /\b(SIG(?:SEGV|ABRT|BUS|ILL|FPE|KILL|TERM|PIPE))\b/;
 
 const fail = (detail: string): CompositorProof => ({ ok: false, detail });
@@ -48,7 +51,11 @@ function readOutcome(result: ProofProcessResult, timeoutMs: number): CompositorP
   const signal = result.signal ?? result.stderr.match(SIGNAL)?.[1];
   if (signal) return fail(`o compositor encerrou com o sinal ${signal}`);
   if (result.code === null) return fail('a prova do compositor não chegou a rodar');
-  if (result.code !== 0) return fail(`o compositor saiu com código ${result.code}`);
+  if (result.code !== 0) {
+    // o código do filho é sempre o do script (2); o do compositor vem na mensagem, quando há
+    const code = result.stderr.match(COMPOSITOR_CODE)?.[1] ?? result.code;
+    return fail(`o compositor saiu com código ${code}`);
+  }
   const size = parseSize(result.stdout);
   if (size?.width !== PROOF_SIZE || size?.height !== PROOF_SIZE) {
     return fail('o compositor leu um MP4 de prova com medidas inesperadas');

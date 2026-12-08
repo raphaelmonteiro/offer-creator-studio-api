@@ -1,10 +1,10 @@
 import {
-  RENDER_REQUIREMENT_IDS,
   RenderRequirementCheck,
   RenderRequirementId,
   renderMissingFor,
   summarizeRenderPreflight,
 } from './render-preflight';
+import { renderRequirementChecks } from './render-requirement-checks.testutil';
 
 const at = '2026-10-12T00:00:00.000Z';
 const ok = (id: RenderRequirementId, version: string = id): RenderRequirementCheck => ({
@@ -21,7 +21,7 @@ const missing = (id: RenderRequirementId): RenderRequirementCheck => ({
 
 /** Os sete requisitos passando, menos os que o caso derruba. */
 const checksWithout = (...failing: RenderRequirementId[]): RenderRequirementCheck[] =>
-  RENDER_REQUIREMENT_IDS.map((id) => (failing.includes(id) ? missing(id) : ok(id)));
+  renderRequirementChecks(Object.fromEntries(failing.map((id) => [id, `${id}: não encontrado`])));
 
 /** Spec render-preflight — "Requisitos de render por formato". */
 describe('preflight de render por formato', () => {

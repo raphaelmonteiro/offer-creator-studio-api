@@ -13,7 +13,12 @@ export const RENDER_PREFLIGHT_PROBES = 'RENDER_PREFLIGHT_PROBES';
 export interface RenderPreflightProbes {
   /** `@remotion/bundler` e `@remotion/renderer` a partir da raiz dada (`resolveRemotionPackages`). */
   resolveRemotion(root: string): RemotionPackagesResolution;
-  /** Roda uma prova num processo filho com limite de tempo (`runProofProcess`): a carga do núcleo de templates. */
+  /**
+   * Roda uma prova num processo filho com limite de tempo (`runProofProcess`), nas duas checagens
+   * que executam código de fora do worker: a carga do núcleo de templates (`check-video-templates.ts`)
+   * e, na prova do compositor, a geração do MP4 pelo ffmpeg e a leitura dos metadados
+   * (`prove-remotion-compositor.ts`).
+   */
   runProof: ProofProcessRunner;
   /** O compositor sobe e lê um vídeo (`proveRemotionCompositor`), em processo separado e com limite. */
   proveCompositor(input: CompositorProofInput): Promise<CompositorProof>;
