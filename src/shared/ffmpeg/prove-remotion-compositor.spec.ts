@@ -179,6 +179,14 @@ describe('proveRemotionCompositor com o executor real', () => {
     await expect(proveReal(renderer)).resolves.toEqual({ ok: true });
   });
 
+  it('renderer que rejeita com a mensagem do Remotion para o sinal (o musl do Alpine): o motivo traz o sinal', async () => {
+    const renderer = rendererStub(
+      "exports.getVideoMetadata = () => Promise.reject(new Error('Compositor exited with signal SIGSEGV em /app/node_modules/x'));",
+    );
+    const proof = await proveReal(renderer);
+    expect(proof).toEqual({ ok: false, detail: 'o compositor encerrou com o sinal SIGSEGV' });
+  });
+
   it('renderer que lança write EPIPE fora de promessa: o filho morre e a prova só devolve o motivo', async () => {
     const renderer = rendererStub(
       "exports.getVideoMetadata = () => { setImmediate(() => { throw Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }); }); return new Promise(() => {}); };",

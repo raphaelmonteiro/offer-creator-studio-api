@@ -23,12 +23,16 @@ export interface CompositorProof {
 /** O quadro de prova é azul de 64x64; a leitura tem de devolver essas medidas. */
 const PROOF_SIZE = 64;
 
-/** Lê os metadados do MP4 com o compositor do Remotion; o filho imprime só `{width,height}`. */
+/**
+ * Lê os metadados do MP4 com o compositor do Remotion; o filho imprime só `{width,height}`. Ao
+ * rejeitar, escreve a mensagem na saída de erro: é por ela que o pai acha o sinal (o Remotion
+ * rejeita com "Compositor exited with signal SIGSEGV"); o pai só extrai o nome do sinal.
+ */
 const READ_METADATA_SCRIPT =
   'const { getVideoMetadata } = require(process.argv[1]);' +
   'getVideoMetadata(process.argv[2]).then(' +
   '(m) => { process.stdout.write(JSON.stringify({ width: m.width, height: m.height })); process.exit(0); },' +
-  '() => process.exit(2));';
+  '(e) => { process.stderr.write(String((e && e.message) || e).slice(0, 500)); process.exit(2); });';
 
 const SIGNAL = /\b(SIG(?:SEGV|ABRT|BUS|ILL|FPE|KILL|TERM|PIPE))\b/;
 
