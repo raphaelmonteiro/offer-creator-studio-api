@@ -36,10 +36,10 @@ describeIfE2eDb('GET /v1/flyer-pro/documents: listar (e2e)', () => {
         'creationKey',
         'deletedAt',
         'lastExportedAt',
-        'thumbnailUrl',
       ]) {
         expect(page.data[0]).not.toHaveProperty(absent);
       }
+      expect(page.data[0].thumbnailUrl).toBeNull(); // chave leve da lista; null enquanto não há miniatura
       expect(beyond.data).toEqual([]);
       expect(beyond.pagination).toMatchObject({ page: 5, total: 25 });
       expect(standard.pagination).toMatchObject({ page: 1, limit: 20 });

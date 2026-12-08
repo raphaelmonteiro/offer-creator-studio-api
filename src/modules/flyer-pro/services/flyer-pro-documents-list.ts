@@ -47,7 +47,7 @@ export async function listDocuments(
   const limit = query.limit ?? FLYER_PRO_LIMITS.listDefaultLimit;
   const { where, params } = listWhere(query);
   const rows: Array<FlyerProDocumentListRow & { total: number }> = await dataSource.query(
-    `SELECT d.id, d.name, d."clientId", c.name AS "clientName", d.format, d."pageCount", d.step,
+    `SELECT d.id, d.name, d."clientId", c.name AS "clientName", d.format, d."pageCount", d.step, d."thumbnailUrl",
             (SELECT count(*)::int FROM flyer_pro_items i WHERE i."documentId" = d.id) AS "itemCount",
             d.revision, d."updatedByUserId", u.name AS "updatedByName", d."createdAt", d."updatedAt",
             (count(*) OVER ())::int AS total

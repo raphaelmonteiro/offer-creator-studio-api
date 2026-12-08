@@ -53,6 +53,8 @@ export interface FlyerProDocumentView {
   pageCount: number;
   pagesFrozen: boolean;
   step: string;
+  /** A URL relativa da miniatura da primeira página (com `?v=`), ou `null` enquanto nenhuma foi enviada. */
+  thumbnailUrl: string | null;
   ui: Record<string, unknown>;
   schemaVersion: number;
   engineVersion: number;
@@ -90,6 +92,7 @@ export interface FlyerProDocumentListRow {
   format: FlyerProFormat;
   pageCount: number;
   step: string;
+  thumbnailUrl: string | null;
   itemCount: number;
   revision: number;
   updatedByUserId: string | null;
@@ -178,6 +181,7 @@ export function toDocumentView({
     pageCount: document.pageCount,
     pagesFrozen: document.pagesFrozen,
     step: document.step,
+    thumbnailUrl: document.thumbnailUrl ?? null,
     ui: document.ui ?? {},
     schemaVersion: document.schemaVersion,
     engineVersion: document.engineVersion,
@@ -208,6 +212,7 @@ export function toListItemView(row: FlyerProDocumentListRow): FlyerProDocumentLi
     format: row.format,
     pageCount: row.pageCount,
     step: row.step,
+    thumbnailUrl: row.thumbnailUrl ?? null,
     itemCount: row.itemCount,
     revision: row.revision,
     updatedByUserId: row.updatedByUserId ?? null,

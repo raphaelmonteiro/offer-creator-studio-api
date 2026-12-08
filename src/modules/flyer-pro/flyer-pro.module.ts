@@ -14,6 +14,7 @@ import { FlyerProEnrichmentController } from './controllers/flyer-pro-enrichment
 import { FlyerProExportsController } from './controllers/flyer-pro-exports.controller';
 import { FlyerProPhotoSearchController } from './controllers/flyer-pro-photo-search.controller';
 import { FlyerProStructureSuggestionController } from './controllers/flyer-pro-structure-suggestion.controller';
+import { FlyerProThumbnailController } from './controllers/flyer-pro-thumbnail.controller';
 import { FlyerProTemplatesController } from './controllers/flyer-pro-templates.controller';
 import {
   FLYER_PRO_ENRICH_CONFIG,
@@ -52,6 +53,7 @@ import { FlyerProPhotoDownloadService } from './services/flyer-pro-photo-downloa
 import { FlyerProPhotoSearchService } from './services/flyer-pro-photo-search.service';
 import { FlyerProPhotoSearchStore } from './services/flyer-pro-photo-search-store';
 import { FlyerProSetupService } from './services/flyer-pro-setup.service';
+import { FlyerProThumbnailService } from './services/flyer-pro-thumbnail.service';
 import { FlyerProStructureLimiter } from './services/flyer-pro-structure-limiter';
 import { FlyerProStructureSuggestionService } from './services/flyer-pro-structure-suggestion.service';
 import { FlyerProSceneReader } from './services/flyer-pro-scene.reader';
@@ -61,7 +63,7 @@ import { FlyerProTemplatesService } from './services/flyer-pro-templates.service
 /**
  * Módulo do Encarte Pro (backend): a leitura dos templates das cenas do Templates v2 (N7), o montador da cópia congelada
  * do template, o encarte guardado no servidor (criar, listar, abrir e excluir: N1, N2, N3 e N6) e o serviço de guarda que
- * o módulo de clientes chama ao excluir um cliente, o registro e o histórico das exportações (N8 e N9), a sugestão de estrutura por IA (N19, só leitura) e a busca de fotos do item no Google (B1, só leitura) e o download da foto escolhida para a Galeria (B2). Lê as tabelas das cenas sem passar pela flag `TEMPLATE_SCENE_ENABLED`.
+ * o módulo de clientes chama ao excluir um cliente, o registro e o histórico das exportações (N8 e N9), a sugestão de estrutura por IA (N19, só leitura) e a busca de fotos do item no Google (B1, só leitura), o download da foto escolhida para a Galeria (B2) e a miniatura da primeira página, enviada ao exportar. Lê as tabelas das cenas sem passar pela flag `TEMPLATE_SCENE_ENABLED`.
  * Importa a Galeria para registrar a escolha da foto depois do `PATCH` (change 27).
  */
 @Module({
@@ -82,6 +84,7 @@ import { FlyerProTemplatesService } from './services/flyer-pro-templates.service
     FlyerProTemplatesController,
     FlyerProDocumentsController,
     FlyerProExportsController,
+    FlyerProThumbnailController,
     FlyerProStructureSuggestionController,
     FlyerProPhotoSearchController,
     FlyerProEnrichmentController,
@@ -98,6 +101,7 @@ import { FlyerProTemplatesService } from './services/flyer-pro-templates.service
     FlyerProClientGuardService,
     FlyerProImportsService,
     FlyerProExportsService,
+    FlyerProThumbnailService,
     FlyerProImageLinkService,
     FlyerProStructureSuggestionService,
     FlyerProPhotoSearchService,

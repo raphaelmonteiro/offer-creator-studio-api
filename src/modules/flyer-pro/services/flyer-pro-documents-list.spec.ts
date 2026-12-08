@@ -9,6 +9,7 @@ const row = (id: string, total: number) => ({
   format: '27x40',
   pageCount: 1,
   step: 'products',
+  thumbnailUrl: `/uploads/flyer-pro/thumbnails/${id}.jpg?v=1765150000000`,
   itemCount: 3,
   revision: 0,
   updatedByUserId: 'u1',
@@ -66,6 +67,7 @@ describe('listDocuments', () => {
     expect(sql).toContain('LEFT JOIN users u');
     expect(sql).toContain('FROM flyer_pro_items');
     expect(sql).toContain('count(*) OVER ()');
+    expect(sql).toContain('d."thumbnailUrl"');
     expect(sql).toContain('ORDER BY d."updatedAt" DESC, d.id DESC');
     expect(params).toEqual(['c1', 20, 20]);
     expect(page.pagination).toEqual({ page: 2, limit: 20, total: 25, totalPages: 2 });
@@ -83,6 +85,7 @@ describe('listDocuments', () => {
       itemCount: 3,
       updatedByName: 'Ana',
       updatedAt: '2026-11-14T14:00:00.000Z',
+      thumbnailUrl: '/uploads/flyer-pro/thumbnails/a.jpg?v=1765150000000',
     });
     expect(page.data[0]).not.toHaveProperty('total');
   });
