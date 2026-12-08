@@ -18,7 +18,7 @@ export interface PreflightWorld {
 /**
  * Serviço do preflight com ferramentas falsas que passam (ffmpeg, ffprobe, fonte e navegador) e o
  * ambiente do caso por cima: o caso só decide o que muda (`MC_PIPELINE_PROVIDER`, `MC_VIDEO_TEMPLATES_DIR`…)
- * e as provas simuladas do Remotion (A-7).
+ * e as provas simuladas do Remotion (A-7); o compositor passa por padrão.
  */
 export function preflightWorld(
   extraEnv: Record<string, string> = {},
@@ -39,7 +39,11 @@ export function preflightWorld(
   };
   const config = { get: (key: string, fallback?: unknown) => env[key] ?? fallback };
   return {
-    service: new RenderPreflightService(config as unknown as ConfigService, probes),
+    service: new RenderPreflightService(config as unknown as ConfigService, {
+      // a prova real do compositor sobe processos; só os casos dela a pedem (proveRemotionCompositor)
+      proveCompositor: async () => ({ ok: true }),
+      ...probes,
+    }),
     dir,
     tool,
     env,

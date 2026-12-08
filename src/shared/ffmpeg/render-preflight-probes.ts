@@ -1,3 +1,4 @@
+import { CompositorProof, CompositorProofInput } from './prove-remotion-compositor';
 import { RemotionPackagesResolution } from './resolve-remotion-packages';
 import { ProofProcessRunner } from './run-proof-process';
 
@@ -14,4 +15,6 @@ export interface RenderPreflightProbes {
   resolveRemotion(root: string): RemotionPackagesResolution;
   /** Roda uma prova num processo filho com limite de tempo (`runProofProcess`): a carga do núcleo de templates. */
   runProof: ProofProcessRunner;
+  /** O compositor sobe e lê um vídeo (`proveRemotionCompositor`), em processo separado e com limite. */
+  proveCompositor(input: CompositorProofInput): Promise<CompositorProof>;
 }

@@ -8,8 +8,9 @@ import { mcCarouselRendererKind } from './mc-carousel-renderer-kind';
 import { RENDER_PREFLIGHT_PROBES, RenderPreflightProbes } from './render-preflight-probes';
 import { checkVideoTemplates } from './check-video-templates';
 import { pathAccessible } from './path-accessible';
-import { resolveRemotionPackages } from './resolve-remotion-packages';
-import { runProofProcess } from './run-proof-process';
+import { proveRemotionCompositor } from './prove-remotion-compositor';
+import { RemotionPackagesResolution, resolveRemotionPackages } from './resolve-remotion-packages';
+import { PROOF_TIMEOUT_MS, runProofProcess } from './run-proof-process';
 import {
   RenderPreflight,
   RenderRequirementCheck,
@@ -32,15 +33,29 @@ const EXEC_TIMEOUT_MS = 10_000;
 /** Nota do requisito que o renderizador `mock` dispensa (a montagem é em ffmpeg e não carrega o Remotion). */
 export const NOT_REQUIRED_WITH_MOCK = 'não exigido (renderizador mock)';
 
+const notRequired = (id: RenderRequirementId): RenderRequirementCheck => ({
+  id,
+  ok: true,
+  version: NOT_REQUIRED_WITH_MOCK,
+});
+
+const failed = (id: RenderRequirementId, detail: string): RenderRequirementCheck => ({
+  id,
+  ok: false,
+  version: null,
+  detail,
+});
+
 /**
  * Executa as checagens de ambiente do render no processo worker (design D14):
  * ffmpeg e ffprobe (binários de FFMPEG_PATH/FFPROBE_PATH), a fonte DejaVu que
  * o `drawtext` usa (MC_RENDER_FONT_FILE ou os caminhos usuais, ou `fc-list`) e
  * o navegador de render (MC_RENDER_BROWSER), que bloqueia os formatos montados com o Remotion
- * (`spot`, `offer_carousel` e `offer_piece`), os pacotes do Remotion (`remotion`) e o pacote de
- * templates (`templates`). Com o renderizador `mock` (a mesma `mcCarouselRendererKind` da
- * montagem) esses dois não se aplicam: saem `ok` com a nota `NOT_REQUIRED_WITH_MOCK` e não entram
- * em `missing`.
+ * (`spot`, `offer_carousel` e `offer_piece`). Change 63: também os pacotes do Remotion
+ * (`remotion`), o compositor que sobe e lê um vídeo (`compositor`, provado em processo separado,
+ * com limite) e o pacote de templates (`templates`). Com o renderizador `mock` (a mesma
+ * `mcCarouselRendererKind` da montagem) esses três não se aplicam: saem `ok` com a nota
+ * `NOT_REQUIRED_WITH_MOCK` e não entram em `missing`.
  * Nunca lança: cada checagem vira `ok: false` com o motivo.
  */
 @Injectable()
@@ -56,18 +71,23 @@ export class RenderPreflightService {
     this.probes = {
       resolveRemotion: resolveRemotionPackages,
       runProof: runProofProcess,
+      proveCompositor: proveRemotionCompositor,
       ...probes,
     };
   }
 
   async run(now: Date = new Date()): Promise<RenderPreflight> {
     const withRemotion = this.rendersWithRemotion();
+    const ffmpegBin = this.config.get<string>('FFMPEG_PATH', 'ffmpeg');
+    const ffmpeg = this.checkBinary('ffmpeg', ffmpegBin);
+    const packages = withRemotion ? this.probes.resolveRemotion(bootCwd()) : null;
     const checks = await Promise.all([
-      this.checkBinary('ffmpeg', this.config.get<string>('FFMPEG_PATH', 'ffmpeg')),
+      ffmpeg,
       this.checkBinary('ffprobe', this.config.get<string>('FFPROBE_PATH', 'ffprobe')),
       this.checkFonts(),
       this.checkBrowser(),
-      this.checkRemotion(withRemotion),
+      this.checkRemotion(packages),
+      this.checkCompositor({ ffmpegBin, ffmpeg, packages }),
       this.checkTemplates(withRemotion),
     ]);
     const preflight = summarizeRenderPreflight(checks, now.toISOString());
@@ -90,18 +110,42 @@ export class RenderPreflightService {
   }
 
   /** `remotion`: `@remotion/bundler` e `@remotion/renderer` resolvem da raiz do backend, como no spot. */
-  private checkRemotion(required: boolean): RenderRequirementCheck {
-    if (!required) return { id: 'remotion', ok: true, version: NOT_REQUIRED_WITH_MOCK };
-    const packages = this.probes.resolveRemotion(bootCwd());
+  private checkRemotion(packages: RemotionPackagesResolution | null): RenderRequirementCheck {
+    if (!packages) return notRequired('remotion');
     if (packages.ok) return { id: 'remotion', ok: true, version: '@remotion/bundler e renderer' };
-    return { id: 'remotion', ok: false, version: null, detail: packages.reason };
+    return failed('remotion', packages.reason);
+  }
+
+  /**
+   * `compositor`: o compositor do Remotion sobe e lê um vídeo, provado em processo separado e com
+   * limite (`proveRemotionCompositor`). Não começa sem os pacotes nem sem o ffmpeg que gera o MP4.
+   */
+  private async checkCompositor(input: {
+    ffmpegBin: string;
+    ffmpeg: Promise<RenderRequirementCheck>;
+    packages: RemotionPackagesResolution | null;
+  }): Promise<RenderRequirementCheck> {
+    if (!input.packages) return notRequired('compositor');
+    if (!input.packages.ok)
+      return failed('compositor', 'não verificado: pacotes do Remotion ausentes');
+    if (!(await input.ffmpeg).ok)
+      return failed('compositor', 'sem ffmpeg para gerar o MP4 de prova');
+    const proof = await this.probes.proveCompositor({
+      ffmpegBin: input.ffmpegBin,
+      rendererPath: input.packages.renderer,
+      cwd: bootCwd(),
+      timeoutMs: PROOF_TIMEOUT_MS,
+      runProof: this.probes.runProof,
+    });
+    if (!proof.ok) return failed('compositor', proof.detail);
+    return { id: 'compositor', ok: true, version: 'getVideoMetadata' };
   }
 
   /** `templates`: o pacote `@chroma/video-templates` inteiro, como o carregador do carrossel o usa. */
   private checkTemplates(
     required: boolean,
   ): Promise<RenderRequirementCheck> | RenderRequirementCheck {
-    if (!required) return { id: 'templates', ok: true, version: NOT_REQUIRED_WITH_MOCK };
+    if (!required) return notRequired('templates');
     const env = { MC_VIDEO_TEMPLATES_DIR: this.config.get<string>('MC_VIDEO_TEMPLATES_DIR') };
     return checkVideoTemplates(env, this.probes);
   }
