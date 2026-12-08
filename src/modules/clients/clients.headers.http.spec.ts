@@ -1,81 +1,23 @@
-import { INestApplication } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { JwtModule, JwtService } from '@nestjs/jwt';
-import { PassportModule } from '@nestjs/passport';
-import { Test } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
-import * as request from 'supertest';
-import { HttpExceptionFilter } from '../../common/filters/http-exception.filter';
-import { SmartValidationPipe } from '../../common/pipes/smart-validation.pipe';
-import { AuthService } from '../auth/auth.service';
-import { JwtStrategy } from '../auth/strategies/jwt.strategy';
-import { UploadsService } from '../uploads/uploads.service';
-import { FlyerProClientGuardService } from '../flyer-pro/services/flyer-pro-client-guard.service';
-import { ClientsController } from './clients.controller';
-import { ClientsService } from './clients.service';
-import { ClientContact } from './entities/client-contact.entity';
-import { ClientStore } from './entities/client-store.entity';
-import { Client } from './entities/client.entity';
-import {
-  FakeClientRepository,
-  fakeChildRepository,
-  fakeClientGuard,
-  footerItem,
-  headerItem,
-} from './clients.testutil';
-
-const SECRET = 'segredo-http-clients';
+import { createClientsHttpApp, ClientsHttpApp } from './clients.http.testutil';
+import { footerItem, headerItem } from './clients.testutil';
 
 /** Fluxo base HTTP com o guard JWT real, o pipe global real e o repositório em memória. */
 describe('Clients headers (HTTP)', () => {
-  let app: INestApplication;
-  let auth: string;
+  let ctx: ClientsHttpApp;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [
-        ConfigModule.forRoot({
-          isGlobal: true,
-          ignoreEnvFile: true,
-          load: [() => ({ JWT_SECRET: SECRET })],
-        }),
-        PassportModule,
-        JwtModule.register({ secret: SECRET }),
-      ],
-      controllers: [ClientsController],
-      providers: [
-        ClientsService,
-        JwtStrategy,
-        { provide: getRepositoryToken(Client), useValue: new FakeClientRepository() },
-        { provide: getRepositoryToken(ClientContact), useValue: fakeChildRepository() },
-        { provide: getRepositoryToken(ClientStore), useValue: fakeChildRepository() },
-        { provide: UploadsService, useValue: {} },
-        { provide: FlyerProClientGuardService, useValue: fakeClientGuard() },
-        {
-          provide: AuthService,
-          useValue: {
-            validateUserById: async (id: string) => ({ id, email: 'a@b.c', role: 'admin' }),
-          },
-        },
-      ],
-    }).compile();
-    app = moduleRef.createNestApplication();
-    app.useGlobalFilters(new HttpExceptionFilter());
-    app.useGlobalPipes(
-      new SmartValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-    );
-    await app.init();
-    auth = `Bearer ${moduleRef.get(JwtService).sign({ sub: 'u1' })}`;
+    ctx = await createClientsHttpApp();
   });
 
-  afterAll(() => app.close());
+  afterAll(() => ctx.app.close());
 
-  const http = () => request(app.getHttpServer());
+  const http = () => ctx.http();
+  const auth = () => ctx.auth;
 
   it('fluxo base: cria com headers, lê, atualiza só headers e limpa; rodapés intactos', async () => {
     const created = await http()
       .post('/clients')
-      .set('Authorization', auth)
+      .set('Authorization', auth())
       .send({
         name: 'C',
         cnpj: '10',
@@ -88,18 +30,18 @@ describe('Clients headers (HTTP)', () => {
 
     const patched = await http()
       .patch(`/clients/${id}`)
-      .set('Authorization', auth)
+      .set('Authorization', auth())
       .send({ headers: [headerItem('h3', 'C')] })
       .expect(200);
     expect(patched.body.headers).toHaveLength(1);
     expect(patched.body.footers).toHaveLength(1);
 
-    const read = await http().get(`/clients/${id}`).set('Authorization', auth).expect(200);
+    const read = await http().get(`/clients/${id}`).set('Authorization', auth()).expect(200);
     expect(read.body.headers[0].id).toBe('h3');
 
     const cleared = await http()
       .patch(`/clients/${id}`)
-      .set('Authorization', auth)
+      .set('Authorization', auth())
       .send({ headers: [] })
       .expect(200);
     expect(cleared.body.headers).toEqual([]);

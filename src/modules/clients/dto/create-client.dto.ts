@@ -57,6 +57,13 @@ export class CreateClientDto {
   @IsObject({ each: true })
   headers?: Record<string, unknown>[] | null;
 
+  // Biblioteca de cards do cliente — array opaco de `{ id, name, theme, fonts }`; `null` e `[]` limpam.
+  @ApiProperty({ required: false, nullable: true, type: 'array', items: { type: 'object' } })
+  @IsOptional()
+  @IsArray()
+  @IsObject({ each: true })
+  cards?: Record<string, unknown>[] | null;
+
   @ApiProperty({ type: [ClientContactDto], required: false })
   @IsOptional()
   @IsArray()

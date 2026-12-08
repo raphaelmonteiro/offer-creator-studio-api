@@ -52,6 +52,7 @@ export class ClientsService {
       footer: createClientDto.footer ?? null,
       footers: createClientDto.footers ?? null,
       headers: createClientDto.headers ?? null,
+      cards: createClientDto.cards ?? null,
     });
 
     const savedClient = await this.clientRepository.save(client);
@@ -178,6 +179,10 @@ export class ClientsService {
 
     if (updateClientDto.headers !== undefined) {
       client.headers = updateClientDto.headers;
+    }
+
+    if (updateClientDto.cards !== undefined) {
+      client.cards = updateClientDto.cards;
     }
 
     await this.clientRepository.save(client);
