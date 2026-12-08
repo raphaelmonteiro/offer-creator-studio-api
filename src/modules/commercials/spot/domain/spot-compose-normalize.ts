@@ -4,6 +4,8 @@ import type {
 } from '../dto/spot-compose-descriptor.dto';
 import type { SpotComposeBandDto, SpotComposeFillDto } from '../dto/spot-compose-paint.dto';
 import type { SpotComposeCardDto } from '../dto/spot-compose-card.dto';
+import type { SpotComposeClientCardDto } from '../dto/spot-compose-client-card.dto';
+import type { SpotComposeOffersBlockDto } from '../dto/spot-compose-offers-block.dto';
 import type { SpotComposeElementDto } from '../dto/spot-compose-element.dto';
 import type { SpotComposeRectDto } from '../dto/spot-compose-rect.dto';
 import type { SpotComposeCharacterBlockDto } from '../dto/spot-compose-character-block.dto';
@@ -14,6 +16,8 @@ import {
   SpotComposeBlock,
   SpotComposeCardAdjust,
   SpotComposeCharacterBlock,
+  SpotComposeClientCard,
+  SpotComposeOffersBlock,
   SpotComposeCard,
   SpotComposeDescriptor,
   SpotComposeElement,
@@ -91,6 +95,12 @@ function elementOf(element: SpotComposeElementDto, owner: 'header' | 'footer'): 
 const adjustOf = (adjust: SpotComposeCardAdjust): SpotComposeCardAdjust =>
   JSON.parse(JSON.stringify(adjust)) as SpotComposeCardAdjust;
 
+/** A cópia como chegou (o `snapshot` é o mesmo objeto, sem aparar nem reordenar), em objeto simples e só com as cinco chaves. */
+function clientCardOf(copy: SpotComposeClientCardDto): SpotComposeClientCard {
+  const { id, name, lookHash, capturedAt, snapshot } = copy;
+  return { id, name, lookHash, capturedAt, snapshot };
+}
+
 function cardOf(card: SpotComposeCardDto): SpotComposeCard {
   return {
     id: card.id,
@@ -103,6 +113,18 @@ function cardOf(card: SpotComposeCardDto): SpotComposeCard {
     spokenOrder: card.spokenOrder ?? null,
     rect: rectOf(card.rect),
     ...(card.adjust ? { adjust: adjustOf(card.adjust) } : {}),
+  };
+}
+
+/** O estilo das ofertas: cores em maiúsculas, o ajuste manual em objeto simples e a cópia do card do cliente como chegou. */
+function offersStyleOf(style: SpotComposeOffersBlockDto['style']): SpotComposeOffersBlock['style'] {
+  return {
+    ...style,
+    cardBg: normalizeColor(style.cardBg),
+    sealBg: normalizeColor(style.sealBg),
+    priceColor: normalizeColor(style.priceColor),
+    ...(style.layout ? { layout: adjustOf(style.layout) } : {}),
+    ...(style.clientCard ? { clientCard: clientCardOf(style.clientCard) } : {}),
   };
 }
 
@@ -151,13 +173,7 @@ function blockOf(block: SpotComposeBlockDto): SpotComposeBlock {
         ...base,
         type: 'offers',
         panel: { ...block.panel, color: normalizeColor(block.panel.color) },
-        style: {
-          ...block.style,
-          cardBg: normalizeColor(block.style.cardBg),
-          sealBg: normalizeColor(block.style.sealBg),
-          priceColor: normalizeColor(block.style.priceColor),
-          ...(block.style.layout ? { layout: adjustOf(block.style.layout) } : {}),
-        },
+        style: offersStyleOf(block.style),
         cards: block.cards.map(cardOf),
       };
     case 'character':

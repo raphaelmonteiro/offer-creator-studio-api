@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import type { SpotComposeDescriptor } from './spot-compose-descriptor';
+import { clientCardCopy, withClientCard } from './spot-compose-client-card.testutil';
 import { composeDescriptorHash } from './spot-compose-descriptor-hash';
 
 /**
@@ -85,5 +86,50 @@ describe('composeDescriptorHash: vetor de referência para o frontend', () => {
     Object.assign(withUndefined.blocks[0], { ghost: undefined });
 
     expect(composeDescriptorHash(withUndefined)).toBe(VECTOR_HASH);
+  });
+});
+
+/**
+ * O mesmo vetor com `style.clientCard` (change 64): a cópia do "Card Promo Amarelo" entra no JSON canônico, com as chaves
+ * em ordem alfabética em todos os níveis (`clientCard` fica entre `cardBg` e `model`). O frontend afirma o mesmo
+ * hexadecimal sobre o mesmo JSON. O vetor de cima não muda: sem `clientCard`, o hash é o de antes.
+ */
+const CARD_CANONICAL =
+  '{"capturedAt":"2026-12-08T14:30:00.000Z","id":"c-amarelo","lookHash":"3f9a1c0b7d2e4a65","name":"Card Promo Amarelo",' +
+  '"snapshot":{"fonts":{},"theme":{"colors":{"badgeBg":"#0E7A3B","cardBg":"#FFFFFF","priceText":"#FFE600"}}}}';
+const CANONICAL_WITH_CARD = CANONICAL.replace(
+  '"style":{"cardBg":"#FFFFFF","model"',
+  `"style":{"cardBg":"#FFFFFF","clientCard":${CARD_CANONICAL},"model"`,
+);
+const VECTOR_HASH_WITH_CARD = '796142444574a56e48d18e23b75acf7f5ebd34971f4f073be7828e6fa02a1a01';
+
+describe('composeDescriptorHash: vetor com a cópia do card do cliente', () => {
+  it('o hash do vetor com a cópia é o hexadecimal fixado, e o sha-256 do JSON canônico escrito acima', () => {
+    expect(CANONICAL_WITH_CARD).not.toBe(CANONICAL);
+    expect(composeDescriptorHash(withClientCard(vector()))).toBe(VECTOR_HASH_WITH_CARD);
+    expect(sha256(CANONICAL_WITH_CARD)).toBe(VECTOR_HASH_WITH_CARD);
+  });
+
+  it('o vetor sem a cópia segue com o hash de antes, byte a byte', () => {
+    expect(composeDescriptorHash(vector())).toBe(VECTOR_HASH);
+    expect(sha256(CANONICAL)).toBe(VECTOR_HASH);
+  });
+
+  it('com a cópia o hash muda com o conteúdo, e o sem cópia é diferente dos dois', () => {
+    const yellow = composeDescriptorHash(withClientCard(vector()));
+    const green = composeDescriptorHash(
+      withClientCard(
+        vector(),
+        clientCardCopy({
+          snapshot: {
+            theme: { colors: { cardBg: '#FFFFFF', badgeBg: '#0E7A3B', priceText: '#00A651' } },
+            fonts: {},
+          },
+        }),
+      ),
+    );
+
+    expect(yellow).not.toBe(green);
+    expect([yellow, green]).not.toContain(composeDescriptorHash(vector()));
   });
 });
