@@ -114,11 +114,24 @@ export interface SpotComposeCardAdjust {
   photo?: { zoom?: number; pan?: { x: number; y: number; loose?: true } };
 }
 
+/**
+ * Uma cópia da foto que o operador soltou do arranjo: `index` é o número da cópia menos um; `x`, `y` e `w` são fração
+ * do card (canto superior esquerdo e largura). A altura não é gravada: sai de `w` e da proporção da foto.
+ */
+export interface SpotComposePlacedCopy {
+  index: number;
+  x: number;
+  y: number;
+  w: number;
+}
+
 /** Cópias da foto do card ("pague 2 leve 3"): ausente é uma só foto, e `{ count: 1 }` nunca é gravado. */
 export interface SpotComposeImageCopies {
-  count: 2 | 3;
+  count: 2 | 3 | 4 | 5 | 6;
   /** Empilhadas em vez de lado a lado; ausente é lado a lado. */
   stacked?: true;
+  /** As cópias soltas, em ordem crescente de `index`; ausente é "todas seguem o arranjo". Nunca vazia. */
+  placed?: SpotComposePlacedCopy[];
 }
 
 export interface SpotComposeCard {
