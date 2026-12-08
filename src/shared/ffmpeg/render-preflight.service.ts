@@ -1,12 +1,15 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { execFile } from 'node:child_process';
-import { access, constants } from 'node:fs/promises';
+import { constants } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { bootCwd } from '../../common/config/uploads-dir';
 import { mcCarouselRendererKind } from './mc-carousel-renderer-kind';
 import { RENDER_PREFLIGHT_PROBES, RenderPreflightProbes } from './render-preflight-probes';
+import { checkVideoTemplates } from './check-video-templates';
+import { pathAccessible } from './path-accessible';
 import { resolveRemotionPackages } from './resolve-remotion-packages';
+import { runProofProcess } from './run-proof-process';
 import {
   RenderPreflight,
   RenderRequirementCheck,
@@ -34,9 +37,10 @@ export const NOT_REQUIRED_WITH_MOCK = 'não exigido (renderizador mock)';
  * ffmpeg e ffprobe (binários de FFMPEG_PATH/FFPROBE_PATH), a fonte DejaVu que
  * o `drawtext` usa (MC_RENDER_FONT_FILE ou os caminhos usuais, ou `fc-list`) e
  * o navegador de render (MC_RENDER_BROWSER), que bloqueia os formatos montados com o Remotion
- * (`spot`, `offer_carousel` e `offer_piece`), e os pacotes do Remotion (`remotion`). Com o
- * renderizador `mock` (a mesma `mcCarouselRendererKind` da montagem) o `remotion` não se aplica:
- * sai `ok` com a nota `NOT_REQUIRED_WITH_MOCK` e não entra em `missing`.
+ * (`spot`, `offer_carousel` e `offer_piece`), os pacotes do Remotion (`remotion`) e o pacote de
+ * templates (`templates`). Com o renderizador `mock` (a mesma `mcCarouselRendererKind` da
+ * montagem) esses dois não se aplicam: saem `ok` com a nota `NOT_REQUIRED_WITH_MOCK` e não entram
+ * em `missing`.
  * Nunca lança: cada checagem vira `ok: false` com o motivo.
  */
 @Injectable()
@@ -49,7 +53,11 @@ export class RenderPreflightService {
     private readonly config: ConfigService,
     @Optional() @Inject(RENDER_PREFLIGHT_PROBES) probes?: Partial<RenderPreflightProbes>,
   ) {
-    this.probes = { resolveRemotion: resolveRemotionPackages, ...probes };
+    this.probes = {
+      resolveRemotion: resolveRemotionPackages,
+      runProof: runProofProcess,
+      ...probes,
+    };
   }
 
   async run(now: Date = new Date()): Promise<RenderPreflight> {
@@ -60,6 +68,7 @@ export class RenderPreflightService {
       this.checkFonts(),
       this.checkBrowser(),
       this.checkRemotion(withRemotion),
+      this.checkTemplates(withRemotion),
     ]);
     const preflight = summarizeRenderPreflight(checks, now.toISOString());
     const missing = checks.filter((c) => !c.ok).map((c) => `${c.id} (${c.detail ?? 'faltando'})`);
@@ -88,6 +97,15 @@ export class RenderPreflightService {
     return { id: 'remotion', ok: false, version: null, detail: packages.reason };
   }
 
+  /** `templates`: o pacote `@chroma/video-templates` inteiro, como o carregador do carrossel o usa. */
+  private checkTemplates(
+    required: boolean,
+  ): Promise<RenderRequirementCheck> | RenderRequirementCheck {
+    if (!required) return { id: 'templates', ok: true, version: NOT_REQUIRED_WITH_MOCK };
+    const env = { MC_VIDEO_TEMPLATES_DIR: this.config.get<string>('MC_VIDEO_TEMPLATES_DIR') };
+    return checkVideoTemplates(env, this.probes);
+  }
+
   private async checkBinary(id: RenderRequirementId, bin: string): Promise<RenderRequirementCheck> {
     try {
       const out = await this.exec(bin, ['-version']);
@@ -105,7 +123,7 @@ export class RenderPreflightService {
       ? [configured, ...DEJAVU_FONT_CANDIDATES]
       : DEJAVU_FONT_CANDIDATES;
     for (const file of candidates) {
-      if (await this.exists(file)) return { id: 'fonts', ok: true, version: file };
+      if (await pathAccessible(file)) return { id: 'fonts', ok: true, version: file };
     }
     try {
       const list = await this.exec('fc-list', [':', 'family']);
@@ -132,7 +150,7 @@ export class RenderPreflightService {
           'MC_RENDER_BROWSER não definido (necessário para os formatos montados com o Remotion)',
       };
     }
-    if (!(await this.exists(bin, constants.X_OK))) {
+    if (!(await pathAccessible(bin, constants.X_OK))) {
       return { id: 'browser', ok: false, version: null, detail: `${bin}: não executável` };
     }
     try {
@@ -151,15 +169,6 @@ export class RenderPreflightService {
         resolve(`${stdout ?? ''}${stderr ?? ''}`);
       });
     });
-  }
-
-  private async exists(file: string, mode: number = constants.R_OK): Promise<boolean> {
-    try {
-      await access(file, mode);
-      return true;
-    } catch {
-      return false;
-    }
   }
 
   private describe(err: unknown): string {

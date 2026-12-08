@@ -1,12 +1,12 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { createRequire } from 'module';
 import * as fs from 'fs/promises';
-import * as path from 'path';
 import { FfmpegRunner } from '../../../shared/ffmpeg/ffmpeg-runner';
 import {
   mcCarouselRendererKind,
   McCarouselRendererKind,
 } from '../../../shared/ffmpeg/mc-carousel-renderer-kind';
+import { resolveRemotionPackages } from '../../../shared/ffmpeg/resolve-remotion-packages';
+import { resolveVideoTemplatesPackage } from '../../../shared/ffmpeg/resolve-video-templates-package';
 import { trackChildWork } from '../../../shared/process/in-flight-child-work';
 import { TerminalProviderError } from '../../../shared/providers/provider-errors';
 import { buildMockCarouselPlan } from '../domain/mc-carousel-mock-graph';
@@ -16,7 +16,6 @@ import {
   mcRenderTimeouts,
   MC_OFFER_CAROUSEL_COMPOSITION_ID,
 } from '../domain/mc-render.config';
-import { bootCwd, resolveAppPath } from '../../../common/config/uploads-dir';
 import { McRenderPhase, toRenderFailure } from './mc-render-failure';
 import { RenderDeathWatch } from './mc-render-watchdog';
 
@@ -134,32 +133,20 @@ export async function loadRemotionModules(
   env: NodeJS.ProcessEnv = process.env,
   importer: (specifier: string) => Promise<unknown> = (specifier) => import(specifier),
 ): Promise<RemotionModules> {
-  const templatesDir = (env.MC_VIDEO_TEMPLATES_DIR ?? '').trim();
   try {
-    let pkgDir: string;
-    let resolveFrom: NodeJS.Require;
-    if (templatesDir) {
-      pkgDir = resolveAppPath(templatesDir);
-      resolveFrom = createRequire(path.join(pkgDir, 'package.json'));
-    } else {
-      resolveFrom = createRequire(path.join(bootCwd(), 'package.json'));
-      pkgDir = path.dirname(resolveFrom.resolve('@chroma/video-templates/package.json'));
-    }
-    const pkg = JSON.parse(await fs.readFile(path.join(pkgDir, 'package.json'), 'utf8')) as {
-      remotionEntry?: string;
-    };
-    const entryPoint = path.join(pkgDir, pkg.remotionEntry ?? 'src/index.ts');
-    const corePath = path.join(pkgDir, 'dist', 'cjs', 'core', 'index.js');
+    const templates = await resolveVideoTemplatesPackage(env);
+    const packages = resolveRemotionPackages(templates.remotionRoot);
+    if (!packages.ok) throw new Error(packages.reason);
     const [bundler, renderer, core] = await Promise.all([
-      importer(resolveFrom.resolve('@remotion/bundler')),
-      importer(resolveFrom.resolve('@remotion/renderer')),
-      importer(corePath),
+      importer(packages.bundler),
+      importer(packages.renderer),
+      importer(templates.corePath),
     ]);
     return {
       bundler: bundler as RemotionBundlerModule,
       renderer: renderer as RemotionRendererModule,
       core: core as VideoTemplatesCoreModule,
-      entryPoint,
+      entryPoint: templates.entryPoint,
     };
   } catch (err) {
     throw new TerminalProviderError(

@@ -1,4 +1,5 @@
 import { RemotionPackagesResolution } from './resolve-remotion-packages';
+import { ProofProcessRunner } from './run-proof-process';
 
 /** Token de injeção opcional: os testes entregam provas simuladas; em produção valem as reais. */
 export const RENDER_PREFLIGHT_PROBES = 'RENDER_PREFLIGHT_PROBES';
@@ -11,4 +12,6 @@ export const RENDER_PREFLIGHT_PROBES = 'RENDER_PREFLIGHT_PROBES';
 export interface RenderPreflightProbes {
   /** `@remotion/bundler` e `@remotion/renderer` a partir da raiz dada (`resolveRemotionPackages`). */
   resolveRemotion(root: string): RemotionPackagesResolution;
+  /** Roda uma prova num processo filho com limite de tempo (`runProofProcess`): a carga do núcleo de templates. */
+  runProof: ProofProcessRunner;
 }
