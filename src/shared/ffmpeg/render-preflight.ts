@@ -22,23 +22,33 @@ export const RENDER_FORMATS = [
 ] as const;
 export type RenderFormat = (typeof RENDER_FORMATS)[number];
 
-export const RENDER_REQUIREMENT_IDS = ['ffmpeg', 'ffprobe', 'fonts', 'browser'] as const;
+export const RENDER_REQUIREMENT_IDS = [
+  'ffmpeg',
+  'ffprobe',
+  'fonts',
+  'browser',
+  // change 63: o que a montagem com o Remotion carrega além das ferramentas
+  'remotion', // `@remotion/bundler` e `@remotion/renderer` resolvidos pelo carregador do spot
+  'compositor', // o compositor do Remotion sobe e lê um vídeo (prova em processo separado)
+  'templates', // o pacote `@chroma/video-templates` inteiro, como o carregador do carrossel o usa
+] as const;
 export type RenderRequirementId = (typeof RENDER_REQUIREMENT_IDS)[number];
 
 /**
- * Requisitos por formato: compositor e sonda de vídeo e fontes para todos;
- * o navegador de render só para "ofertas em sequência" (Remotion). A versão
- * da composição (`compositionVersion`) entra nessa checagem quando o pacote
- * de templates existir (grupo 6 das tarefas).
+ * Requisitos por formato. Todos precisam de ffmpeg, ffprobe e fonte (a DejaVu do `drawtext`).
+ * Os que montam com o Remotion somam o navegador de render e os pacotes do Remotion: o spot e o
+ * carrossel de ofertas também o compositor (o `OffthreadVideo` lê o vídeo); a peça de ofertas só
+ * desenha um quadro parado (`renderStill`) e não o exige; o carrossel e a peça carregam
+ * composições do pacote de templates, e o spot usa a do próprio backend.
  */
 export const RENDER_REQUIREMENTS: Record<RenderFormat, readonly RenderRequirementId[]> = {
   scenes: ['ffmpeg', 'ffprobe', 'fonts'],
   talking_art: ['ffmpeg', 'ffprobe', 'fonts'],
-  offer_carousel: ['ffmpeg', 'ffprobe', 'fonts', 'browser'],
+  offer_carousel: ['ffmpeg', 'ffprobe', 'fonts', 'browser', 'remotion', 'compositor', 'templates'],
   // peça de ofertas: o quadro parado é renderizado no navegador (render_still) e o vídeo no ffmpeg
-  offer_piece: ['ffmpeg', 'ffprobe', 'fonts', 'browser'],
+  offer_piece: ['ffmpeg', 'ffprobe', 'fonts', 'browser', 'remotion', 'templates'],
   // spot: composição Remotion (navegador) + finalize em ffmpeg + fonte DejaVu do texto por código
-  spot: ['ffmpeg', 'ffprobe', 'fonts', 'browser'],
+  spot: ['ffmpeg', 'ffprobe', 'fonts', 'browser', 'remotion', 'compositor'],
 };
 
 export interface RenderRequirementCheck {

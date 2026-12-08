@@ -14,6 +14,9 @@ const fakePreflight: RenderPreflight = summarizeRenderPreflight(
     { id: 'ffprobe', ok: true, version: '6.1.2' },
     { id: 'fonts', ok: true, version: '/usr/share/fonts/ttf-dejavu/DejaVuSans.ttf' },
     { id: 'browser', ok: false, version: null, detail: 'MC_RENDER_BROWSER não definido' },
+    { id: 'remotion', ok: true },
+    { id: 'compositor', ok: true },
+    { id: 'templates', ok: true },
   ],
   '2026-10-12T00:00:00.000Z',
 );

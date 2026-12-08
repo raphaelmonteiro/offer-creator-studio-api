@@ -2,7 +2,10 @@ import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { CreditsService } from '../../shared/credits/credits.service';
-import { summarizeRenderPreflight } from '../../shared/ffmpeg/render-preflight';
+import {
+  RENDER_REQUIREMENT_IDS,
+  summarizeRenderPreflight,
+} from '../../shared/ffmpeg/render-preflight';
 import { MediaAssetsService } from '../../shared/media-assets/media-assets.service';
 import { AnimationQueueService } from '../../shared/queue/animation-queue.service';
 import { SystemSettingsService } from '../../shared/settings/system-settings.service';
@@ -34,7 +37,7 @@ describe('CommercialsService.getConfig — formatos habilitados + render do hear
 
   const preflight = (missing: string[]) =>
     summarizeRenderPreflight(
-      (['ffmpeg', 'ffprobe', 'fonts', 'browser'] as const).map((id) => ({
+      RENDER_REQUIREMENT_IDS.map((id) => ({
         id,
         ok: !missing.includes(id),
         version: missing.includes(id) ? null : id,
