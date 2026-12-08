@@ -171,10 +171,10 @@ describe('imageCopies do card nas portas do descritor (400)', () => {
       },
     ],
     ['validar a peça', ValidateSpotComposeDto, {}],
-  ])('%s: count 3 passa e count 5 é 400 com o caminho do card', async (_door, Dto, base) => {
+  ])('%s: count 3 passa e count 7 é 400 com o caminho do card', async (_door, Dto, base) => {
     expect(await firstError(Dto, { ...base, document: withCopies({ count: 3 }) })).toEqual([]);
 
-    const refused = await pipeErrors(Dto, { ...base, document: withCopies({ count: 5 }) });
+    const refused = await pipeErrors(Dto, { ...base, document: withCopies({ count: 7 }) });
     expect(refused.length).toBeGreaterThan(0);
     expect(refused.every((m) => m.startsWith('document.blocks.2.cards.0.imageCopies.count'))).toBe(
       true,

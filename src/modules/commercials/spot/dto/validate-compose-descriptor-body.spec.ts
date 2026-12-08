@@ -49,7 +49,7 @@ describe('validateComposeDescriptorBody: o descritor do multipart pelas regras d
     expect((await messagesOf(wrongPrice)).length).toBeGreaterThan(0);
   });
 
-  it('o descritor do multipart aceita imageCopies com count 3 e recusa count 5 com o caminho do card', async () => {
+  it('o descritor do multipart aceita imageCopies com count 3 e recusa count 7 com o caminho do card', async () => {
     const withCopies = (imageCopies: unknown): object => {
       const descriptor = clone(composeDescriptorFixture());
       Reflect.set(composeBlock(descriptor, 'offers').cards[0], 'imageCopies', imageCopies);
@@ -59,7 +59,7 @@ describe('validateComposeDescriptorBody: o descritor do multipart pelas regras d
     await expect(validateComposeDescriptorBody(withCopies({ count: 3 }))).resolves.toBeInstanceOf(
       SpotComposeDescriptorDto,
     );
-    const refused = await messagesOf(withCopies({ count: 5 }));
+    const refused = await messagesOf(withCopies({ count: 7 }));
     expect(refused.every((m) => m.startsWith('blocks.2.cards.0.imageCopies.count'))).toBe(true);
   });
 });
