@@ -162,6 +162,34 @@ describe('CommercialsService.getConfig — formatos habilitados + render do hear
     });
   });
 
+  it('compositor que não roda: spot e carrossel ficam indisponíveis e a peça segue como o resto', async () => {
+    settings.getFresh.mockResolvedValue({
+      at: '2026-10-12T00:00:00.000Z',
+      pid: 1,
+      render: preflight(['compositor']),
+    });
+    const config = await service.getConfig({ MC_FORMATS: 'spot,offer_carousel' });
+    expect(config.render).toEqual({
+      scenes: { available: true, missing: [] },
+      talking_art: { available: true, missing: [] },
+      offer_carousel: { available: false, missing: ['compositor'] },
+      offer_piece: { available: true, missing: [] },
+      spot: { available: false, missing: ['compositor'] },
+    });
+  });
+
+  it('pacote de templates ausente: carrossel e peça ficam indisponíveis e o spot segue', async () => {
+    settings.getFresh.mockResolvedValue({
+      at: '2026-10-12T00:00:00.000Z',
+      pid: 1,
+      render: preflight(['templates']),
+    });
+    const config = await service.getConfig({ MC_FORMATS: 'spot,offer_carousel' });
+    expect(config.render?.offer_carousel).toEqual({ available: false, missing: ['templates'] });
+    expect(config.render?.offer_piece).toEqual({ available: false, missing: ['templates'] });
+    expect(config.render?.spot).toEqual({ available: true, missing: [] });
+  });
+
   it('heartbeat sem preflight ou leitura falhando → render null (desconhecido, não bloqueia)', async () => {
     settings.getFresh.mockResolvedValueOnce({ at: '2026-10-12T00:00:00.000Z', pid: 1 });
     expect((await service.getConfig({ MC_FORMATS: 'talking_art' })).render).toBeNull();

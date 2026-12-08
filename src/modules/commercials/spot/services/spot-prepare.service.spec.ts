@@ -1,3 +1,5 @@
+import { realCommercialsReading } from '../../render-gate.testutil';
+import { renderHeartbeat } from '../../../../shared/ffmpeg/render-heartbeat.testutil';
 import { computeCompileHash } from '../domain/spot-compiled';
 import { composedSpotDocument } from '../domain/spot-composed-document.testutil';
 import { McSpot } from '../entities/mc-spot.entity';
@@ -51,7 +53,7 @@ const doc = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function setup(version: Record<string, unknown>, runs = 1) {
+function setup(version: Record<string, unknown>, runs = 1, commercials?: unknown) {
   const spot = { id: 's1', userId: 'u1', currentVersionId: 'v1', revision: 3 };
   const fullVersion = { id: 'v1', spotId: 's1', version: 1, compileHash: null, ...version };
   const repos = new Map<unknown, unknown>([
@@ -73,9 +75,9 @@ function setup(version: Record<string, unknown>, runs = 1) {
     queue as never,
     views as never,
     executions as never,
-    { assertRenderAvailable: jest.fn().mockResolvedValue(undefined) } as never,
+    (commercials ?? { assertRenderAvailable: jest.fn().mockResolvedValue(undefined) }) as never,
   );
-  return { service, state, queue };
+  return { service, state, queue, executions };
 }
 
 beforeAll(() => {
@@ -86,6 +88,37 @@ afterAll(() => {
 });
 
 describe('SpotPrepareService', () => {
+  it('worker sem o Remotion: 422 RENDER_UNAVAILABLE, o rascunho fica e nenhum trabalho pago é enfileirado', async () => {
+    const commercials = realCommercialsReading(
+      renderHeartbeat({ remotion: '@remotion/bundler: não encontrado' }),
+    );
+    const { service, state, queue } = setup({ status: 'draft', document: doc() }, 1, commercials);
+    const refused = await service.prepare('u1', 's1', 3).then(
+      () => null,
+      (err: { getStatus(): number; getResponse(): Record<string, unknown> }) => ({
+        status: err.getStatus(),
+        body: err.getResponse(),
+      }),
+    );
+    expect(refused).toMatchObject({
+      status: 422,
+      body: { code: 'RENDER_UNAVAILABLE', details: { missing: ['remotion'] } },
+    });
+    expect(state.move).not.toHaveBeenCalled(); // o spot segue em rascunho
+    expect(queue.publish).not.toHaveBeenCalled(); // a compilação é quem paga a fala, a conferência e a leitura da imagem
+  });
+
+  it('worker sem o compositor: a mesma recusa, com missing compositor', async () => {
+    const commercials = realCommercialsReading(
+      renderHeartbeat({ compositor: 'sem resposta em 20 s' }),
+    );
+    const { service, queue } = setup({ status: 'draft', document: doc() }, 1, commercials);
+    await expect(service.prepare('u1', 's1', 3)).rejects.toMatchObject({
+      response: { code: 'RENDER_UNAVAILABLE', details: { missing: ['compositor'] } },
+    });
+    expect(queue.publish).not.toHaveBeenCalled();
+  });
+
   it('draft válido: CAS draft → compiling com a revisão do cliente e job na mesma transação', async () => {
     const { service, state, queue } = setup({ status: 'draft', document: doc() });
     const result = await service.prepare('u1', 's1', 3);
