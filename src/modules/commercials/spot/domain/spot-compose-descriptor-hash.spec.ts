@@ -1,3 +1,4 @@
+import type { SpotComposeCard } from './spot-compose-descriptor';
 import { composeBlock, composeDescriptorFixture } from './spot-compose-descriptor.testutil';
 import { composeDescriptorHash } from './spot-compose-descriptor-hash';
 
@@ -32,5 +33,33 @@ describe('composeDescriptorHash', () => {
 
     expect(composeDescriptorHash(price)).not.toBe(base);
     expect(composeDescriptorHash(order)).not.toBe(base);
+  });
+
+  describe('cópias de imagens do card', () => {
+    const hashWith = (imageCopies: SpotComposeCard['imageCopies']): string => {
+      const descriptor = composeDescriptorFixture();
+      composeBlock(descriptor, 'offers').cards[2].imageCopies = imageCopies;
+      return composeDescriptorHash(descriptor);
+    };
+    const base = composeDescriptorHash(composeDescriptorFixture());
+
+    it('mudar só o count ou só o stacked muda o hash, e cada combinação tem o seu', () => {
+      const hashes = [
+        hashWith({ count: 2 }),
+        hashWith({ count: 3 }),
+        hashWith({ count: 2, stacked: true }),
+        hashWith({ count: 3, stacked: true }),
+      ];
+
+      expect(new Set([base, ...hashes]).size).toBe(5);
+    });
+
+    it('sem o campo o hash é o de antes, e o campo ausente não conta como undefined nem como uma cópia', () => {
+      const withUndefined = composeDescriptorFixture();
+      Object.assign(composeBlock(withUndefined, 'offers').cards[2], { imageCopies: undefined });
+
+      expect(composeDescriptorHash(withUndefined)).toBe(base);
+      expect(hashWith({ count: 2 })).not.toBe(base);
+    });
   });
 });

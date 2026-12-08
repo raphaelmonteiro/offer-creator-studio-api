@@ -114,6 +114,13 @@ export interface SpotComposeCardAdjust {
   photo?: { zoom?: number; pan?: { x: number; y: number; loose?: true } };
 }
 
+/** Cópias da foto do card ("pague 2 leve 3"): ausente é uma só foto, e `{ count: 1 }` nunca é gravado. */
+export interface SpotComposeImageCopies {
+  count: 2 | 3;
+  /** Empilhadas em vez de lado a lado; ausente é lado a lado. */
+  stacked?: true;
+}
+
 export interface SpotComposeCard {
   id: string;
   /** `null`: card ainda sem foto. */
@@ -128,6 +135,8 @@ export interface SpotComposeCard {
   spokenOrder: number | null;
   rect: SpotComposeRect;
   adjust?: SpotComposeCardAdjust;
+  /** Fora de `adjust`: é conteúdo do card, não arranjo à mão (não segue o "Voltar ao modelo"). */
+  imageCopies?: SpotComposeImageCopies;
 }
 
 export interface SpotComposeCutTouches {
