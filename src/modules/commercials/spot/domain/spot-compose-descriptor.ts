@@ -166,6 +166,15 @@ export interface SpotComposeHeaderBlock extends SpotComposeBlockBase {
   elements: SpotComposeElement[];
 }
 
+/** A cópia do card do cliente escolhido (change 64): `snapshot` é `{ theme, fonts }`, opaco para o servidor. */
+export interface SpotComposeClientCard {
+  id: string;
+  name: string;
+  lookHash: string;
+  capturedAt: string;
+  snapshot: Record<string, unknown>;
+}
+
 export interface SpotComposeOffersBlock extends SpotComposeBlockBase {
   type: 'offers';
   panel: { enabled: boolean; color: string; corners: SpotComposeCorners };
@@ -180,6 +189,8 @@ export interface SpotComposeOffersBlock extends SpotComposeBlockBase {
     showUnit: boolean;
     showBadge: boolean;
     layout?: SpotComposeCardAdjust;
+    /** Cópia do card do cliente; ausente é "sem card do cliente" e não entra no hash. */
+    clientCard?: SpotComposeClientCard;
   };
   cards: SpotComposeCard[];
 }

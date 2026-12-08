@@ -4,7 +4,12 @@ import type { SpotDocument } from '../domain/spot-document';
 import { fakeGalleryUrl, httpFailure, USER } from './spot-compose-draft.testutil';
 import { validRequest, videoWorld } from './spot-compose-video.testutil';
 import { frontPlane } from './spot-composed-art.testutil';
-import { composeBlock, COMPOSE_IDS } from '../domain/spot-compose-descriptor.testutil';
+import {
+  composeBlock,
+  composeDescriptorFixture,
+  COMPOSE_IDS,
+} from '../domain/spot-compose-descriptor.testutil';
+import { clientCardCopy, withClientCard } from '../domain/spot-compose-client-card.testutil';
 
 const config = (world: Awaited<ReturnType<typeof videoWorld>>) => world.config;
 
@@ -84,6 +89,24 @@ describe('Rota de criação do vídeo: criação', () => {
       [1, 2, 3, 4, 5].map((n) => fakeGalleryUrl(COMPOSE_IDS.image(n))),
     );
     expect(world.queries.gallery).toBe(2);
+  });
+
+  it('rascunho com a cópia do card do cliente: o descritor congelado e o hash levam a mesma style.clientCard, e mudar o cadastro depois não muda o vídeo', async () => {
+    const world = await videoWorld();
+    withClientCard(world.row.document);
+    const hashWithout = composeDescriptorHash(composeDescriptorFixture());
+
+    await world.service.create(USER, world.id, await validRequest(world), config(world));
+    world.clients.set(COMPOSE_IDS.client, {
+      id: COMPOSE_IDS.client,
+      logoUrl: null,
+      cards: [],
+    } as never);
+
+    const { composed } = (world.rows.versions[0].document as SpotDocument).art;
+    expect(composeBlock(composed.descriptor, 'offers').style.clientCard).toEqual(clientCardCopy());
+    expect(composed.descriptorHash).toBe(composeDescriptorHash(world.row.document));
+    expect(composed.descriptorHash).not.toBe(hashWithout);
   });
 
   it('com bloco na frente do personagem: os três arquivos e as três linhas de animation_assets, o plano da frente com alfa, e o documento aponta para os três', async () => {

@@ -1,12 +1,14 @@
 import { NotFoundException } from '@nestjs/common';
 import { composeBlocksOf } from '../domain/spot-compose-blocks-of';
+import { clientCardCopy, withClientCard } from '../domain/spot-compose-client-card.testutil';
 import { composeDescriptorFixture } from '../domain/spot-compose-descriptor.testutil';
 import { McSpotComposeBackground } from '../entities/mc-spot-compose-background.entity';
 import { McSpotComposeDraft } from '../entities/mc-spot-compose-draft.entity';
 import { SpotComposeDraftDuplicateService } from './spot-compose-draft-duplicate.service';
 
-const source = () => {
+const source = (withCard = false) => {
   const document = composeDescriptorFixture();
+  if (withCard) withClientCard(document);
   const [background] = composeBlocksOf(document, 'background');
   background.fill = { kind: 'ai', imageId: 'bg1' } as typeof background.fill;
   background.ai.generatedIds = ['bg1'];
@@ -22,8 +24,8 @@ const source = () => {
   } as unknown as McSpotComposeDraft;
 };
 
-function world(failInsert = false) {
-  const original = source();
+function world(failInsert = false, withCard = false) {
+  const original = source(withCard);
   const inserted = new Map<unknown, unknown>();
   const dataSource = {
     getRepository: () => ({
@@ -74,6 +76,17 @@ describe('SpotComposeDraftDuplicateService', () => {
     expect(row.imageUrl).toBe(`/u/${copy.id}/${row.id}.png`);
     expect(composeBlocksOf(copy.document, 'background')[0].ai.generatedIds).toEqual([row.id]);
     expect(composeBlocksOf(original.document, 'background')[0].ai.generatedIds).toEqual(['bg1']);
+  });
+
+  it('leva a cópia do card do cliente junto: o rascunho novo tem a mesma style.clientCard, e o original não muda', async () => {
+    const { service, original, inserted } = world(false, true);
+    await service.duplicate('u1', 'd1', {} as never);
+
+    const copy = inserted.get(McSpotComposeDraft) as McSpotComposeDraft;
+    expect(composeBlocksOf(copy.document, 'offers')[0].style.clientCard).toEqual(clientCardCopy());
+    expect(composeBlocksOf(original.document, 'offers')[0].style.clientCard).toEqual(
+      clientCardCopy(),
+    );
   });
 
   it('rascunho de outro usuário: 404 e nada é copiado', async () => {

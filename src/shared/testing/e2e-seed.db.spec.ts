@@ -77,10 +77,11 @@ describeIfE2eDb('Semente do e2e (banco chroma_x_e2e)', () => {
     const withLibrary = applied.clientWithLibrary;
     expect(withLibrary.headers).toEqual([expect.objectContaining({ format: '27x40' })]);
     expect(withLibrary.footers).toHaveLength(2);
+    expect(withLibrary.cards).toEqual([expect.objectContaining({ id: 'card-1' })]);
     expect(withLibrary.footer).toEqual(withLibrary.footers[0].section);
     const legacy = applied.clientLegacyFooter;
     expect(legacy.footer).not.toBeNull();
-    expect([legacy.footers, legacy.headers]).toEqual([null, null]);
+    expect([legacy.footers, legacy.headers, legacy.cards]).toEqual([null, null, null]);
 
     const { frontBack, tabloid } = applied.scenes;
     expect([frontBack.formatId, frontBack.layout]).toEqual(['folheto-27x40', 'front_back']);

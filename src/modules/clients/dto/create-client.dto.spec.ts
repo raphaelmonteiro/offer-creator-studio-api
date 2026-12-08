@@ -25,3 +25,32 @@ describe('headers nos DTOs de cliente', () => {
     }
   });
 });
+
+describe('cards nos DTOs de cliente', () => {
+  const invalidOn = async (dto: new () => object, body: object) =>
+    (await validate(plainToInstance(dto, body))).map((e) => e.property);
+
+  it('rejeita cards que não é lista, texto ou objeto (UpdateClientDto)', async () => {
+    for (const cards of ['abc', { id: 'x' }, 7]) {
+      expect(await invalidOn(UpdateClientDto, { cards })).toContain('cards');
+    }
+  });
+
+  it('rejeita item de cards que não é objeto, nulo inclusive (CreateClientDto)', async () => {
+    for (const cards of [['x', 1], [{ id: 'c1' }, null], [[]]]) {
+      expect(await invalidOn(CreateClientDto, { name: 'E', cnpj: '12', cards })).toContain('cards');
+    }
+  });
+
+  it('aceita cards null, lista vazia e objetos com conteúdo qualquer', async () => {
+    for (const cards of [null, [], [{ id: 'c1', name: 'A', theme: { novo: 1 }, fonts: {} }]]) {
+      expect(await invalidOn(CreateClientDto, { name: 'E', cnpj: '12', cards })).not.toContain(
+        'cards',
+      );
+    }
+  });
+
+  it('aceita o PATCH sem cards', async () => {
+    expect(await invalidOn(UpdateClientDto, { name: 'Só o nome' })).not.toContain('cards');
+  });
+});

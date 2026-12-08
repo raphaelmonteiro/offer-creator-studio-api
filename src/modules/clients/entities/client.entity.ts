@@ -59,6 +59,14 @@ export class Client {
   @Column({ type: 'jsonb', nullable: true })
   headers: Record<string, unknown>[] | null;
 
+  /**
+   * Biblioteca de cards do cliente (o card do Encarte Pro: tema e faces de fonte da etapa Card),
+   * irmã de `headers`: `{ id, name, theme, fonts }`. Opaca no servidor, sem espelho legado; nulo =
+   * lista vazia. O Encarte Pro e o vídeo de ofertas guardam uma cópia, nunca leem esta coluna.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  cards: Record<string, unknown>[] | null;
+
   @OneToMany(() => ClientContact, (contact) => contact.client, {
     cascade: true,
     eager: true,

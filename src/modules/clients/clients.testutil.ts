@@ -77,5 +77,12 @@ export const headerItem = (id: string, name: string) => ({
   format: '27x40',
   section: SECTION,
 });
+/** Um card do cliente (`{ id, name, theme, fonts }`); o conteúdo é opaco para o servidor. */
+export const cardItem = (id: string, name: string) => ({
+  id,
+  name,
+  theme: { colors: { cardBg: '#FFFFFF', badgeBg: '#D7261E', priceText: '#FFE600' } },
+  fonts: {},
+});
 export const footerItem = (id: string, name: string) => ({ id, name, section: SECTION });
 export const baseClient = (cnpj: string) => ({ name: 'Cliente', cnpj });
