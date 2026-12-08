@@ -15,6 +15,7 @@ import { SPOT_COMPOSE_SHAPE_MAX, SPOT_COMPOSE_TEXT_MAX } from '../domain/spot-co
 import { ValidateIfDefined } from '../../../../common/decorators/validate-if-defined.decorator';
 import { NoControlChars } from './typed-offer.dto';
 import { SpotComposeCardAdjustDto } from './spot-compose-card-adjust.dto';
+import { SpotComposeImageCopiesDto } from './spot-compose-image-copies.dto';
 import { SpotComposeRectDto } from './spot-compose-rect.dto';
 
 /** Maior texto de preço aceito na forma; a regra do preço (> 0, legível) é do 422, não do DTO. */
@@ -50,4 +51,10 @@ export class SpotComposeCardDto {
   @ValidateNested()
   @Type(() => SpotComposeCardAdjustDto)
   adjust?: SpotComposeCardAdjustDto;
+  /** Cópias da foto do card; ausente é uma só foto. `null` é 400. */
+  @ValidateIfDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => SpotComposeImageCopiesDto)
+  imageCopies?: SpotComposeImageCopiesDto;
 }
