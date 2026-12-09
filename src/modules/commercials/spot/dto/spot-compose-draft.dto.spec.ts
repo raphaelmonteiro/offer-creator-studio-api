@@ -171,13 +171,41 @@ describe('imageCopies do card nas portas do descritor (400)', () => {
       },
     ],
     ['validar a peça', ValidateSpotComposeDto, {}],
-  ])('%s: count 3 passa e count 5 é 400 com o caminho do card', async (_door, Dto, base) => {
+  ])('%s: count 3 passa e count 7 é 400 com o caminho do card', async (_door, Dto, base) => {
     expect(await firstError(Dto, { ...base, document: withCopies({ count: 3 }) })).toEqual([]);
 
-    const refused = await pipeErrors(Dto, { ...base, document: withCopies({ count: 5 }) });
+    const refused = await pipeErrors(Dto, { ...base, document: withCopies({ count: 7 }) });
     expect(refused.length).toBeGreaterThan(0);
     expect(refused.every((m) => m.startsWith('document.blocks.2.cards.0.imageCopies.count'))).toBe(
       true,
     );
   });
+  it.each([
+    ['criar o rascunho', CreateSpotComposeDraftDto, { creationKey: KEY }],
+    [
+      'salvar o rascunho',
+      SaveSpotComposeDraftDto,
+      {
+        mutationId: KEY,
+        expectedRevision: 3,
+        title: 'Ofertas da semana 49',
+        tier: 'economico',
+        preset: 'comemora',
+      },
+    ],
+    ['validar a peça', ValidateSpotComposeDto, {}],
+  ])(
+    'Cópias soltas em todas as portas, %s: uma cópia solta passa e w 0,05 é 400 com o caminho de placed.0.w',
+    async (_door, Dto, base) => {
+      const placed = (w: number) => ({ count: 3, placed: [{ index: 1, x: 0.55, y: 0.6, w }] });
+
+      expect(await firstError(Dto, { ...base, document: withCopies(placed(0.35)) })).toEqual([]);
+
+      const refused = await pipeErrors(Dto, { ...base, document: withCopies(placed(0.05)) });
+      expect(refused.length).toBeGreaterThan(0);
+      expect(
+        refused.every((m) => m.startsWith('document.blocks.2.cards.0.imageCopies.placed.0.w')),
+      ).toBe(true);
+    },
+  );
 });

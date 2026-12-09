@@ -6,7 +6,6 @@ import type { SpotComposeBandDto, SpotComposeFillDto } from '../dto/spot-compose
 import type { SpotComposeCardDto } from '../dto/spot-compose-card.dto';
 import type { SpotComposeClientCardDto } from '../dto/spot-compose-client-card.dto';
 import type { SpotComposeOffersBlockDto } from '../dto/spot-compose-offers-block.dto';
-import type { SpotComposeImageCopiesDto } from '../dto/spot-compose-image-copies.dto';
 import type { SpotComposeElementDto } from '../dto/spot-compose-element.dto';
 import type { SpotComposeRectDto } from '../dto/spot-compose-rect.dto';
 import type { SpotComposeCharacterBlockDto } from '../dto/spot-compose-character-block.dto';
@@ -26,6 +25,7 @@ import {
   SpotComposeHighlight,
   SpotComposeImageCopies,
   SpotComposeFill,
+  SpotComposePlacedCopy,
   SpotComposeRect,
 } from './spot-compose-descriptor';
 import { normalizeColor, normalizeTypedPrice } from './spot-piece-descriptor';
@@ -103,10 +103,26 @@ function clientCardOf(copy: SpotComposeClientCardDto): SpotComposeClientCard {
   return { id, name, lookHash, capturedAt, snapshot };
 }
 
-/** Objeto simples na forma canônica: `{ count }` ou `{ count, stacked: true }`, sem chave vazia (o DTO já recusou o resto). */
-const imageCopiesOf = ({ count, stacked }: SpotComposeImageCopiesDto): SpotComposeImageCopies => ({
+/** Uma cópia solta como objeto simples, as quatro chaves na ordem de sempre. */
+const placedCopyOf = ({ index, x, y, w }: SpotComposePlacedCopy): SpotComposePlacedCopy => ({
+  index,
+  x,
+  y,
+  w,
+});
+
+/**
+ * Objeto simples na forma canônica: `{ count }`, com `stacked: true` e `placed` só quando vieram, sem chave vazia
+ * (o DTO já recusou o resto); as cópias soltas seguem na ordem recebida.
+ */
+const imageCopiesOf = ({
+  count,
+  stacked,
+  placed,
+}: SpotComposeImageCopies): SpotComposeImageCopies => ({
   count,
   ...(stacked === true ? { stacked } : {}),
+  ...(placed ? { placed: placed.map(placedCopyOf) } : {}),
 });
 
 function cardOf(card: SpotComposeCardDto): SpotComposeCard {
