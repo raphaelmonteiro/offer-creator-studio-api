@@ -19,6 +19,8 @@ import { MascotScriptService } from './mascot-script.service';
 import { OpenAiRetiringModelsWarning } from './openai-retiring-models.service';
 import { UploadsModule } from '../uploads/uploads.module';
 import { GalleryModule } from '../gallery/gallery.module';
+import { GalleryCutoutController } from './gallery-cutout.controller';
+import { GalleryCutoutService } from './gallery-cutout.service';
 import { TaxonomyService } from './metadata/taxonomy/taxonomy.service';
 import { ImageMetadataService } from './metadata/image-metadata.service';
 import { ProductNameParserService } from './metadata/product-name-parser.service';
@@ -54,12 +56,14 @@ import { FlyerEanResolutionService } from './ean/dotcompany/flyer-ean-resolution
   imports: [UploadsModule, GalleryModule, SharedModule, EmailModule],
   controllers: [
     AiController,
+    GalleryCutoutController,
     EanMatchAdminController,
     EanReviewController,
     DotcompanyAdminController,
   ],
   providers: [
     AiService,
+    GalleryCutoutService,
     OpenAiImageService,
     OpenAiVisionService,
     OpenAiDirectorService,

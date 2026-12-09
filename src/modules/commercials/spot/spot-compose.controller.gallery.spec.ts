@@ -18,7 +18,7 @@ const ALL_URLS = composeFixtureGalleryUrls();
 
 function setup() {
   const world = composeWorld();
-  const controller = new SpotComposeController(world.service, world.saver);
+  const controller = new SpotComposeController(world.service, world.saver, {} as never);
   const res = { status: jest.fn() } as unknown as Response;
   const create = (dto: Partial<CreateSpotComposeDraftDto>) =>
     controller.create(

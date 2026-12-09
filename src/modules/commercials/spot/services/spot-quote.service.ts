@@ -26,7 +26,6 @@ import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotQuote } from '../entities/mc-spot-quote.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { currentVersionOf, findOwnedSpot, initialRegionOf } from './spot-lookup';
-import { SpotCharacterCoverageService } from './spot-character-coverage.service';
 import { SpotLedgerService } from './spot-ledger.service';
 import { estimateComposedOffer } from './spot-composed-offer-estimate';
 import { findComposedUpload } from './spot-composed-upload-lookup';
@@ -99,7 +98,6 @@ export class SpotQuoteService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly products: ProductsService,
     private readonly ledger: SpotLedgerService,
-    private readonly coverage: SpotCharacterCoverageService,
   ) {}
 
   async quote(userId: string, spotId: string, dto: SpotQuoteDto): Promise<SpotQuoteView> {
@@ -135,7 +133,6 @@ export class SpotQuoteService {
     const compiled = version.compiled as unknown as SpotCompiled | null;
     if (!compiled) throw new SpotRuleError('SPOT_NOT_COMPILED', 'Prepare o roteiro primeiro.');
     if (params.operation === 'generate_another') assertGenerateAnotherCap(version.rounds);
-    await this.coverage.assertSpotUncovered(spot.userId, document);
     const estimate = await this.estimateOf(spot, version, { document, compiled, params });
     if (estimate.roundUsd > 0) {
       assertVersionCostCeiling({

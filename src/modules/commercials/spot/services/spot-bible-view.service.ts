@@ -6,7 +6,7 @@ import { VoiceCatalogEntry } from '../../../../shared/voice/voice-catalog.entity
 import { McCharacterKit } from '../../entities/mc-character-kit.entity';
 import { McKitCandidate } from '../../entities/mc-kit-candidate.entity';
 import { MC_CANDIDATES_EXPIRE_S } from '../../services/mc-kit-candidates.service';
-import { BibleSheet } from '../domain/bible-sheet';
+import { BibleSheet, sheetForView } from '../domain/bible-sheet';
 import { bibleCandidateStatus, bibleRoundStatus } from '../domain/bible-round';
 import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 
@@ -79,7 +79,7 @@ export class SpotBibleViewService {
       version: version.version,
       status: version.status,
       revision: version.revision,
-      sheet: version.sheet as unknown as BibleSheet,
+      sheet: sheetForView(version.sheet as unknown as BibleSheet),
       voice: voice ? { id: voice.id, name: voice.name } : null,
       voiceDelivery: version.voiceDelivery,
       lexicon: version.lexicon,

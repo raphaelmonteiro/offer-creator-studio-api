@@ -13,6 +13,23 @@ export const cardsLimitIssue: SpotComposeIssueRule = ({ document, config }) =>
       ),
     );
 
+/** Card visível sem foto: a pendência aponta o card, um a um, e o vídeo não sai até escolher a foto. */
+export const cardPhotoMissingIssue: SpotComposeIssueRule = ({ document }) =>
+  composeBlocksOf(document, 'offers')
+    .filter((block) => block.visible)
+    .flatMap((block) =>
+      block.cards
+        .filter((card) => card.galleryImageId === null)
+        .map((card) =>
+          composeIssue('SPOT_COMPOSE_CARD_NO_PHOTO', `Falta a foto de "${card.name}".`, {
+            part: SPOT_COMPOSE_PARTS.offers,
+            blockId: block.id,
+            elementId: card.id,
+            field: 'galleryImageId',
+          }),
+        ),
+    );
+
 /**
  * No máximo uma pendência por bloco de ofertas quando há mais falados que `spokenMax` (D-29, PV-7):
  * no card da primeira ordem de fala acima do limite (`spokenMax` + 1 quando a fala é contínua),

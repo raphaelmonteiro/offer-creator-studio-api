@@ -1,4 +1,4 @@
-import { composeDescriptorFixture } from '../domain/spot-compose-descriptor.testutil';
+import { composeBlock, composeDescriptorFixture } from '../domain/spot-compose-descriptor.testutil';
 import {
   CreateSpotComposeDraftDto,
   ListSpotComposeDraftsQueryDto,
@@ -147,4 +147,65 @@ describe('ValidateSpotComposeDto e ListSpotComposeDraftsQueryDto (forma, 400)', 
     const ok = await throughPipe(ListSpotComposeDraftsQueryDto, { page: '1', limit: '50' });
     expect('value' in ok && ok.value).toEqual({ page: 1, limit: 50 });
   });
+});
+
+describe('imageCopies do card nas portas do descritor (400)', () => {
+  /** O descritor de teste com `imageCopies` no primeiro card da peça de ofertas. */
+  const withCopies = (imageCopies: unknown): object => {
+    const descriptor = clone(composeDescriptorFixture());
+    Reflect.set(composeBlock(descriptor, 'offers').cards[0], 'imageCopies', imageCopies);
+    return descriptor;
+  };
+
+  it.each([
+    ['criar o rascunho', CreateSpotComposeDraftDto, { creationKey: KEY }],
+    [
+      'salvar o rascunho',
+      SaveSpotComposeDraftDto,
+      {
+        mutationId: KEY,
+        expectedRevision: 3,
+        title: 'Ofertas da semana 49',
+        tier: 'economico',
+        preset: 'comemora',
+      },
+    ],
+    ['validar a peça', ValidateSpotComposeDto, {}],
+  ])('%s: count 3 passa e count 7 é 400 com o caminho do card', async (_door, Dto, base) => {
+    expect(await firstError(Dto, { ...base, document: withCopies({ count: 3 }) })).toEqual([]);
+
+    const refused = await pipeErrors(Dto, { ...base, document: withCopies({ count: 7 }) });
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused.every((m) => m.startsWith('document.blocks.2.cards.0.imageCopies.count'))).toBe(
+      true,
+    );
+  });
+  it.each([
+    ['criar o rascunho', CreateSpotComposeDraftDto, { creationKey: KEY }],
+    [
+      'salvar o rascunho',
+      SaveSpotComposeDraftDto,
+      {
+        mutationId: KEY,
+        expectedRevision: 3,
+        title: 'Ofertas da semana 49',
+        tier: 'economico',
+        preset: 'comemora',
+      },
+    ],
+    ['validar a peça', ValidateSpotComposeDto, {}],
+  ])(
+    'Cópias soltas em todas as portas, %s: uma cópia solta passa e w 0,05 é 400 com o caminho de placed.0.w',
+    async (_door, Dto, base) => {
+      const placed = (w: number) => ({ count: 3, placed: [{ index: 1, x: 0.55, y: 0.6, w }] });
+
+      expect(await firstError(Dto, { ...base, document: withCopies(placed(0.35)) })).toEqual([]);
+
+      const refused = await pipeErrors(Dto, { ...base, document: withCopies(placed(0.05)) });
+      expect(refused.length).toBeGreaterThan(0);
+      expect(
+        refused.every((m) => m.startsWith('document.blocks.2.cards.0.imageCopies.placed.0.w')),
+      ).toBe(true);
+    },
+  );
 });

@@ -2,7 +2,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { DataSource } from 'typeorm';
 import { User } from '../../modules/auth/entities/user.entity';
-import { footerItem, headerItem, SECTION } from '../../modules/clients/clients.testutil';
+import { cardItem, footerItem, headerItem, SECTION } from '../../modules/clients/clients.testutil';
 import { Client } from '../../modules/clients/entities/client.entity';
 import { solidPng } from '../../modules/template-scenes/testing/scene-template-fixtures';
 import { deleteTestScenes } from '../../modules/template-scenes/testing/scene-test-db';
@@ -25,7 +25,7 @@ export interface SeededImage {
 export interface E2eSeed {
   identity: SeedIdentity;
   user: User;
-  /** O cliente com 1 cabeçalho (`27x40`) e 2 rodapés, com `footer` espelhando o primeiro. */
+  /** O cliente com 1 cabeçalho (`27x40`), 2 rodapés (com `footer` espelhando o primeiro) e 1 card. */
   clientWithLibrary: Client;
   /** O cliente só com `footer` legado (`footers` e `headers` nulos). */
   clientLegacyFooter: Client;
@@ -75,6 +75,7 @@ async function seedClients(dataSource: DataSource, identity: SeedIdentity) {
   const clientWithLibrary = await seedClient(dataSource, {
     ...identity.clientWithLibrary,
     headers: [headerItem('cabecalho-1', 'Cabeçalho 27x40')],
+    cards: [cardItem('card-1', 'Card Vermelho Piccin')],
     footers,
     footer: footers[0].section,
   });
@@ -83,6 +84,7 @@ async function seedClients(dataSource: DataSource, identity: SeedIdentity) {
     footer: SECTION,
     footers: null,
     headers: null,
+    cards: null,
   });
   return { clientWithLibrary, clientLegacyFooter };
 }

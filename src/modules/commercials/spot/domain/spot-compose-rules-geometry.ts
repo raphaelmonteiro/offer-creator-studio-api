@@ -43,7 +43,7 @@ export function insideFrame({ x, y, w, h }: SpotComposeRect): boolean {
   return x >= -t && y >= -t && x + w <= 1 + t && y + h <= 1 + t;
 }
 
-/** O personagem pode passar da borda, mas precisa ter parte dentro do quadro. */
+/** O personagem, o logo e a imagem importada podem passar da borda, mas precisam ter parte dentro do quadro. */
 function touchesFrame({ x, y, w, h }: SpotComposeRect): boolean {
   return x < 1 && y < 1 && x + w > 0 && y + h > 0;
 }
@@ -58,7 +58,13 @@ function outOfFrame(blockId: string, elementId: string | null): SpotRuleError {
   );
 }
 
-/** Elementos do topo e do rodapé e cards não saem do quadro (tolerância de 0,001); o card entra como `elementId`. */
+/** O logo e a imagem têm borda transparente: basta uma parte dentro; texto e card ficam inteiros no quadro. */
+function partInFrame(part: { rect: SpotComposeRect; kind?: string }): boolean {
+  const free = part.kind === 'logo' || part.kind === 'image';
+  return free ? touchesFrame(part.rect) : insideFrame(part.rect);
+}
+
+/** Textos do topo e do rodapé e cards não saem do quadro (tolerância de 0,001); o card entra como `elementId`. */
 export const frameRule: SpotComposeDocumentRule = (descriptor) => {
   for (const block of descriptor.blocks) {
     const parts =
@@ -68,7 +74,7 @@ export const frameRule: SpotComposeDocumentRule = (descriptor) => {
           ? block.cards
           : [];
     for (const part of parts) {
-      if (!insideFrame(part.rect)) throw outOfFrame(block.id, part.id);
+      if (!partInFrame(part)) throw outOfFrame(block.id, part.id);
     }
     if (block.type === 'character' && !touchesFrame(block.rect)) throw outOfFrame(block.id, null);
   }

@@ -4,11 +4,11 @@ import { SPOT_COMPOSE_HEX_PATTERN } from '../domain/spot-compose-limits';
 
 const HEX = { message: '$property deve ser uma cor #RRGGBB.' };
 
-/** Preenchimento do fundo: `solid` (`color`), `gradient` (`from`, `to`, `angleDeg`) ou `ai` (`imageId`). */
+/** Preenchimento do fundo: `solid` (`color`), `gradient` (`from`, `to`, `angleDeg`), `ai` (`imageId`) ou `image` (`imageId` da galeria e `color`). */
 export class SpotComposeFillDto {
-  @IsIn(['solid', 'gradient', 'ai']) kind: 'solid' | 'gradient' | 'ai';
+  @IsIn(['solid', 'gradient', 'ai', 'image']) kind: 'solid' | 'gradient' | 'ai' | 'image';
 
-  @ValidateIf((o: SpotComposeFillDto) => o.kind === 'solid')
+  @ValidateIf((o: SpotComposeFillDto) => o.kind === 'solid' || o.kind === 'image')
   @Matches(SPOT_COMPOSE_HEX_PATTERN, HEX)
   color?: string;
 
@@ -26,7 +26,7 @@ export class SpotComposeFillDto {
   @Max(360)
   angleDeg?: number;
 
-  @ValidateIf((o: SpotComposeFillDto) => o.kind === 'ai')
+  @ValidateIf((o: SpotComposeFillDto) => o.kind === 'ai' || o.kind === 'image')
   @IsUUID()
   imageId?: string;
 }

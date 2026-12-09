@@ -41,7 +41,7 @@ export function composedInputOf(
     descriptorHash: 'd'.repeat(64),
     character: COMPOSED_CHARACTER,
     art: COMPOSED_ASSETS,
-    estimate: { usd: 2.44, durationS: 24 },
+    estimate: { usd: 1.24, durationS: 24 },
     imageUrls: new Map(cards.map((card) => [card.galleryImageId, `/uploads/g/${card.id}.jpg`])),
     ...over,
   };

@@ -49,12 +49,6 @@ export function setup(version: Record<string, unknown> = {}, opts: QuoteSetupOpt
     }),
   };
   const ledger = { versionSpentUsd: jest.fn().mockResolvedValue(opts.spentUsd ?? 0) };
-  const coverage = { assertSpotUncovered: jest.fn(async () => undefined) };
-  const service = new SpotQuoteService(
-    dataSource as never,
-    products as never,
-    ledger as never,
-    coverage as never,
-  );
-  return { service, saved, products, ledger, coverage };
+  const service = new SpotQuoteService(dataSource as never, products as never, ledger as never);
+  return { service, saved, products, ledger };
 }

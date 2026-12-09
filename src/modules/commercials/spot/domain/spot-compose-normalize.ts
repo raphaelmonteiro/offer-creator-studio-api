@@ -4,6 +4,8 @@ import type {
 } from '../dto/spot-compose-descriptor.dto';
 import type { SpotComposeBandDto, SpotComposeFillDto } from '../dto/spot-compose-paint.dto';
 import type { SpotComposeCardDto } from '../dto/spot-compose-card.dto';
+import type { SpotComposeClientCardDto } from '../dto/spot-compose-client-card.dto';
+import type { SpotComposeOffersBlockDto } from '../dto/spot-compose-offers-block.dto';
 import type { SpotComposeElementDto } from '../dto/spot-compose-element.dto';
 import type { SpotComposeRectDto } from '../dto/spot-compose-rect.dto';
 import type { SpotComposeCharacterBlockDto } from '../dto/spot-compose-character-block.dto';
@@ -12,12 +14,18 @@ import {
   SpotComposeAlign,
   SpotComposeBand,
   SpotComposeBlock,
+  SpotComposeCardAdjust,
   SpotComposeCharacterBlock,
+  SpotComposeClientCard,
+  SpotComposeOffersBlock,
   SpotComposeCard,
   SpotComposeDescriptor,
   SpotComposeElement,
   SpotComposeElementKind,
+  SpotComposeHighlight,
+  SpotComposeImageCopies,
   SpotComposeFill,
+  SpotComposePlacedCopy,
   SpotComposeRect,
 } from './spot-compose-descriptor';
 import { normalizeColor, normalizeTypedPrice } from './spot-piece-descriptor';
@@ -42,6 +50,9 @@ const priceOf = (raw: string): string => normalizeTypedPrice(raw) ?? raw.trim();
 function fillOf(fill: SpotComposeFillDto): SpotComposeFill {
   if (fill.kind === 'solid') return { kind: 'solid', color: normalizeColor(fill.color) };
   if (fill.kind === 'ai') return { kind: 'ai', imageId: fill.imageId };
+  if (fill.kind === 'image') {
+    return { kind: 'image', imageId: fill.imageId, color: normalizeColor(fill.color) };
+  }
   return {
     kind: 'gradient',
     from: normalizeColor(fill.from),
@@ -67,6 +78,9 @@ function bandOf(band: SpotComposeBandDto): SpotComposeBand {
 function elementOf(element: SpotComposeElementDto, owner: 'header' | 'footer'): SpotComposeElement {
   const { id, rect, visible } = element;
   if (element.kind === 'logo') return { id, kind: 'logo', rect: rectOf(rect), visible };
+  if (element.kind === 'image') {
+    return { id, kind: 'image', rect: rectOf(rect), visible, imageId: element.imageId };
+  }
   return {
     id,
     kind: element.kind,
@@ -79,6 +93,38 @@ function elementOf(element: SpotComposeElementDto, owner: 'header' | 'footer'): 
   };
 }
 
+/** Objetos simples no lugar das instâncias do DTO, sem chaves vazias: o mesmo ajuste dá o mesmo descritor. */
+const adjustOf = (adjust: SpotComposeCardAdjust): SpotComposeCardAdjust =>
+  JSON.parse(JSON.stringify(adjust)) as SpotComposeCardAdjust;
+
+/** A cópia como chegou (o `snapshot` é o mesmo objeto, sem aparar nem reordenar), em objeto simples e só com as cinco chaves. */
+function clientCardOf(copy: SpotComposeClientCardDto): SpotComposeClientCard {
+  const { id, name, lookHash, capturedAt, snapshot } = copy;
+  return { id, name, lookHash, capturedAt, snapshot };
+}
+
+/** Uma cópia solta como objeto simples, as quatro chaves na ordem de sempre. */
+const placedCopyOf = ({ index, x, y, w }: SpotComposePlacedCopy): SpotComposePlacedCopy => ({
+  index,
+  x,
+  y,
+  w,
+});
+
+/**
+ * Objeto simples na forma canônica: `{ count }`, com `stacked: true` e `placed` só quando vieram, sem chave vazia
+ * (o DTO já recusou o resto); as cópias soltas seguem na ordem recebida.
+ */
+const imageCopiesOf = ({
+  count,
+  stacked,
+  placed,
+}: SpotComposeImageCopies): SpotComposeImageCopies => ({
+  count,
+  ...(stacked === true ? { stacked } : {}),
+  ...(placed ? { placed: placed.map(placedCopyOf) } : {}),
+});
+
 function cardOf(card: SpotComposeCardDto): SpotComposeCard {
   return {
     id: card.id,
@@ -90,6 +136,20 @@ function cardOf(card: SpotComposeCardDto): SpotComposeCard {
     badge: textOrNull(card.badge),
     spokenOrder: card.spokenOrder ?? null,
     rect: rectOf(card.rect),
+    ...(card.adjust ? { adjust: adjustOf(card.adjust) } : {}),
+    ...(card.imageCopies ? { imageCopies: imageCopiesOf(card.imageCopies) } : {}),
+  };
+}
+
+/** O estilo das ofertas: cores em maiúsculas, o ajuste manual em objeto simples e a cópia do card do cliente como chegou. */
+function offersStyleOf(style: SpotComposeOffersBlockDto['style']): SpotComposeOffersBlock['style'] {
+  return {
+    ...style,
+    cardBg: normalizeColor(style.cardBg),
+    sealBg: normalizeColor(style.sealBg),
+    priceColor: normalizeColor(style.priceColor),
+    ...(style.layout ? { layout: adjustOf(style.layout) } : {}),
+    ...(style.clientCard ? { clientCard: clientCardOf(style.clientCard) } : {}),
   };
 }
 
@@ -138,12 +198,7 @@ function blockOf(block: SpotComposeBlockDto): SpotComposeBlock {
         ...base,
         type: 'offers',
         panel: { ...block.panel, color: normalizeColor(block.panel.color) },
-        style: {
-          ...block.style,
-          cardBg: normalizeColor(block.style.cardBg),
-          sealBg: normalizeColor(block.style.sealBg),
-          priceColor: normalizeColor(block.style.priceColor),
-        },
+        style: offersStyleOf(block.style),
         cards: block.cards.map(cardOf),
       };
     case 'character':
@@ -156,6 +211,17 @@ function blockOf(block: SpotComposeBlockDto): SpotComposeBlock {
         cut: cutOf(block.cut),
       };
   }
+}
+
+/** Só o que sai do padrão fica gravado: a peça no padrão não ganha o campo (o hash das antigas não muda). */
+function highlightOf(
+  input: SpotComposeDescriptorDto['highlight'],
+): Pick<SpotComposeDescriptor, 'highlight'> {
+  const highlight: SpotComposeHighlight = {
+    ...(input?.offers === false ? { offers: false } : {}),
+    ...(input?.logo === true ? { logo: true } : {}),
+  };
+  return Object.keys(highlight).length ? { highlight } : {};
 }
 
 /**
@@ -173,6 +239,7 @@ export function normalizeComposeDescriptor(input: SpotComposeDescriptorDto): Spo
       opening: { text: input.speech.opening.text.trim(), source: input.speech.opening.source },
       closing: { text: input.speech.closing.text.trim(), source: input.speech.closing.source },
     },
+    ...highlightOf(input.highlight),
     blocks: input.blocks.map(blockOf),
   };
 }

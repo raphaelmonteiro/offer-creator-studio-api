@@ -6,12 +6,14 @@ import { CommercialsService } from '../../commercials.service';
 import { McKitStatus } from '../../domain/mc-state-machines';
 import { McCharacterKit } from '../../entities/mc-character-kit.entity';
 import { McKitCandidate } from '../../entities/mc-kit-candidate.entity';
+import { McKitCandidatesService } from '../../services/mc-kit-candidates.service';
 import { McKitsService } from '../../services/mc-kits.service';
 import { McKitViewService } from '../../services/mc-kit-view.service';
 import { McVoicesService } from '../../services/mc-voices.service';
 import { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 import { SpotBibleMasterViewService } from './spot-bible-master-view.service';
 import { SpotBibleService } from './spot-bible.service';
+import { SpotBibleWardrobeService } from './spot-bible-wardrobe.service';
 import { SpotBibleViewService } from './spot-bible-view.service';
 
 export type Row = Record<string, unknown>;
@@ -116,6 +118,8 @@ export function build(opts: { kitStatus?: McKitStatus; kitOwner?: string } = {})
   const commercials = { appendEvent: jest.fn() };
   const transitions = { notify: jest.fn() };
   const queue = { publish: jest.fn() };
+  const wardrobes = { suggest: jest.fn().mockResolvedValue([]) };
+  const candidates = { translateAdjustments: jest.fn(async (text: string) => `en:${text}`) };
   const service = new SpotBibleService(
     dataSource,
     views as unknown as SpotBibleViewService,
@@ -123,6 +127,8 @@ export function build(opts: { kitStatus?: McKitStatus; kitOwner?: string } = {})
     voices as unknown as McVoicesService,
     commercials as unknown as CommercialsService,
     transitions as unknown as TaskTransitionService,
+    candidates as unknown as McKitCandidatesService,
+    wardrobes as unknown as SpotBibleWardrobeService,
   );
   const master = new SpotBibleMasterViewService(
     dataSource,
@@ -131,7 +137,7 @@ export function build(opts: { kitStatus?: McKitStatus; kitOwner?: string } = {})
     kitView as unknown as McKitViewService,
     queue as unknown as AnimationQueueService,
   );
-  return { service, master, store, kits, voices, queue, views, kitView };
+  return { service, master, store, kits, voices, queue, views, kitView, candidates, wardrobes };
 }
 
 export const codeOf = (promise: Promise<unknown>) =>

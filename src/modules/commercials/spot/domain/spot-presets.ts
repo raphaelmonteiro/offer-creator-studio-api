@@ -17,7 +17,7 @@ const DIRECTION: Record<SpotPreset, (subject: string, side: 'left' | 'right') =>
     `${subject} celebrates while speaking: waves a hand, then raises both hands in joy and smiles at the camera.`,
 };
 
-/** Oração curta de variação: as duas tomadas diferem por variante e/ou seed, nunca regeram o mesmo input. */
+/** Oração curta de variação: tomadas diferentes diferem por variante e/ou seed. */
 const VARIATION: readonly string[] = [
   'a slight friendly head bob.',
   'a warm smile at the end of each sentence.',
@@ -27,9 +27,12 @@ const VARIATION: readonly string[] = [
   'lively eyebrows and a bright smile.',
 ];
 
-/** Índice da variante da tomada `idx` da rodada `round`. */
+/**
+ * Índice da variante da tomada `idx` da rodada `round`: as rodadas seguidas variam a primeira tomada, e a segunda (a
+ * automática) fica meia volta adiante.
+ */
 export function presetVariantIndex(round: number, idx: number): number {
-  return (2 * round + idx) % SPOT_PRESET_VARIANTS;
+  return (round + idx * (SPOT_PRESET_VARIANTS / 2)) % SPOT_PRESET_VARIANTS;
 }
 
 /** `apresenta/v2`: preset + variante, gravado em `mc_spot_candidates.variant`. */

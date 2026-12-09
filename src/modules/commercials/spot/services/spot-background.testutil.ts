@@ -18,6 +18,7 @@ export function backgroundRow(
     requestKey: randomUUID(),
     format: '9:16',
     prompt: 'Raios de sol verdes',
+    parentId: null,
     status: 'generating',
     failureCode: null,
     imageUrl: null,

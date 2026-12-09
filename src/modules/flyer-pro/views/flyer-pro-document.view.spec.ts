@@ -37,6 +37,13 @@ const view = (
   });
 
 describe('toDocumentView', () => {
+  it('thumbnailUrl é a gravada, ou nula no encarte sem miniatura', () => {
+    const thumbnailUrl = '/uploads/flyer-pro/thumbnails/d1.jpg?v=1765150000000';
+    expect(view({ thumbnailUrl }).thumbnailUrl).toBe(thumbnailUrl);
+    expect(view({ thumbnailUrl: null }).thumbnailUrl).toBeNull();
+    expect(view({ thumbnailUrl: undefined }).thumbnailUrl).toBeNull();
+  });
+
   it('traz exatamente as chaves da abertura e nenhuma de uso interno', () => {
     expect(Object.keys(view()).sort()).toEqual(
       [
@@ -48,6 +55,7 @@ describe('toDocumentView', () => {
         'pageCount',
         'pagesFrozen',
         'step',
+        'thumbnailUrl',
         'ui',
         'schemaVersion',
         'engineVersion',
@@ -227,6 +235,7 @@ describe('toListItemView', () => {
     format: '27x40',
     pageCount: 2,
     step: 'assembly',
+    thumbnailUrl: '/uploads/flyer-pro/thumbnails/d1.jpg?v=1765150000000',
     itemCount: 78,
     revision: 37,
     updatedByUserId: 'u1',
@@ -246,6 +255,7 @@ describe('toListItemView', () => {
         'format',
         'pageCount',
         'step',
+        'thumbnailUrl',
         'itemCount',
         'revision',
         'updatedByUserId',
@@ -257,6 +267,12 @@ describe('toListItemView', () => {
     expect(result.createdAt).toBe('2026-11-14T13:02:11.000Z');
     expect(result.updatedAt).toBe('2026-11-14T14:32:05.000Z');
     expect(result.itemCount).toBe(78);
+    expect(result.thumbnailUrl).toBe('/uploads/flyer-pro/thumbnails/d1.jpg?v=1765150000000');
+  });
+
+  it('encarte sem miniatura vem com thumbnailUrl nulo', () => {
+    expect(toListItemView({ ...row, thumbnailUrl: null }).thumbnailUrl).toBeNull();
+    expect(toListItemView({ ...row, thumbnailUrl: undefined }).thumbnailUrl).toBeNull();
   });
 
   it('autor que não existe mais vem com updatedByName nulo', () => {

@@ -1,6 +1,6 @@
 import { composeBlocksOf } from './spot-compose-blocks-of';
 import type { SpotComposeElement } from './spot-compose-descriptor';
-import { composeIssue, SPOT_COMPOSE_PARTS, SpotComposeIssueRule } from './spot-compose-issue';
+import { composeWarning, SPOT_COMPOSE_PARTS, SpotComposeIssueRule } from './spot-compose-issue';
 
 type TextElement = Extract<SpotComposeElement, { text: string }>;
 
@@ -12,7 +12,7 @@ const TEXT_EMPTY_MESSAGES: Record<Exclude<TextElement['kind'], 'text'>, string> 
 };
 
 const FREE_TEXT_EMPTY_MESSAGES = {
-  header: 'O texto livre do topo está vazio. Escreva o texto ou remova o texto livre.',
+  header: 'O texto livre do cabeçalho está vazio. Escreva o texto ou remova o texto livre.',
   footer: 'O texto livre do rodapé está vazio. Escreva o texto ou remova o texto livre.',
 } as const;
 
@@ -34,12 +34,12 @@ export const headerLogoIssues: SpotComposeIssueRule = ({ document, client }) =>
       if (!logo) return [];
       if (!document.clientId) {
         return [
-          composeIssue('SPOT_COMPOSE_LOGO_CLIENT_MISSING', 'Escolha o cliente do logo.', where),
+          composeWarning('SPOT_COMPOSE_LOGO_CLIENT_MISSING', 'Escolha o cliente do logo.', where),
         ];
       }
       if (client?.hasLogo !== false) return [];
       return [
-        composeIssue(
+        composeWarning(
           'SPOT_COMPOSE_CLIENT_NO_LOGO',
           'O cliente não tem logo cadastrado. Escolha outro cliente ou esconda o logo.',
           where,
@@ -57,7 +57,7 @@ export const emptyTextIssues: SpotComposeIssueRule = ({ document }) =>
           .filter((element): element is TextElement => 'text' in element)
           .filter((element) => element.visible && element.text.trim() === '')
           .map((element) =>
-            composeIssue(
+            composeWarning(
               'SPOT_COMPOSE_TEXT_EMPTY',
               element.kind === 'text'
                 ? FREE_TEXT_EMPTY_MESSAGES[type]

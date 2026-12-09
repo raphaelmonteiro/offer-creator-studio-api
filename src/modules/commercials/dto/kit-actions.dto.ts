@@ -96,6 +96,11 @@ export class UpdateKitSheetDto {
   @Type(() => KitSheetItemDto)
   accessories?: KitSheetItemDto[];
 
+  /** Na pose com produto, o acessório da arte no lugar da caixa; ausente ou null não muda a escolha. */
+  @IsOptional()
+  @IsBoolean()
+  keepAccessories?: boolean;
+
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(20)

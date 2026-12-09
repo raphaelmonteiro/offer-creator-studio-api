@@ -80,13 +80,13 @@ describe('SpotComposeDescriptorDto: forma do descritor (400)', () => {
     ]);
   });
 
-  it('fala: texto até 140 caracteres (vazio vale), origem da lista', async () => {
+  it('fala: texto até 450 caracteres (vazio vale), origem da lista', async () => {
     expect(await errorsOf((d) => (d.speech.opening.text = ''))).toEqual([]);
-    expect(await errorsOf((d) => (d.speech.opening.text = 'a'.repeat(140)))).toEqual([]);
-    expect(await errorsOf((d) => (d.speech.opening.text = 'a'.repeat(141)))).toEqual([
+    expect(await errorsOf((d) => (d.speech.opening.text = 'a'.repeat(450)))).toEqual([]);
+    expect(await errorsOf((d) => (d.speech.opening.text = 'a'.repeat(451)))).toEqual([
       expect.stringContaining('speech.opening.text'),
     ]);
-    expect(await errorsOf((d) => (d.speech.closing.text = 'a'.repeat(141)))).toEqual([
+    expect(await errorsOf((d) => (d.speech.closing.text = 'a'.repeat(451)))).toEqual([
       expect.stringContaining('speech.closing.text'),
     ]);
     expect(await errorsOf((d) => (d.speech.closing.source = 'robot'))).toEqual([
@@ -161,12 +161,12 @@ describe('SpotComposeDescriptorDto: forma do descritor (400)', () => {
     ]);
   });
 
-  it('elementos: até 6 por bloco, tamanho e cor da lista, texto longo demais para qualquer tipo', async () => {
+  it('elementos: até 10 por bloco, tamanho e cor da lista, texto longo demais para qualquer tipo', async () => {
     const element = (d: Json, kind: string): Json =>
       block(d, 'footer').elements.find((e: Json) => e.kind === kind);
     expect(
       await errorsOf((d) =>
-        block(d, 'header').elements.push(...Array(5).fill(clone(block(d, 'header').elements[0]))),
+        block(d, 'header').elements.push(...Array(9).fill(clone(block(d, 'header').elements[0]))),
       ),
     ).toEqual([expect.stringContaining('elements')]);
     expect(await errorsOf((d) => (element(d, 'validity').size = 'XL'))).toEqual([

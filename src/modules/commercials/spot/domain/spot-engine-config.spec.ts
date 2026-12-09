@@ -94,7 +94,7 @@ describe('parseSpotConfig', () => {
       inspectionEnabled: true,
       composedEnabled: false,
       composedCardsMax: 12,
-      backgroundMaxPerPiece: 4,
+      backgroundMaxPerPiece: 15,
       backgroundProvider: 'mock',
       backgroundEstimateUsd: 0.13,
     });

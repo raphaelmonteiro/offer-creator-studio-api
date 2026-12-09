@@ -1,6 +1,7 @@
+import { realCommercialsReading } from '../../render-gate.testutil';
+import { renderHeartbeat } from '../../../../shared/ffmpeg/render-heartbeat.testutil';
 import { computeCompileHash } from '../domain/spot-compiled';
 import { composedSpotDocument } from '../domain/spot-composed-document.testutil';
-import { SpotRuleError } from '../domain/spot-errors';
 import { McSpot } from '../entities/mc-spot.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
 import { SpotPrepareService } from './spot-prepare.service';
@@ -52,7 +53,7 @@ const doc = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function setup(version: Record<string, unknown>, runs = 1) {
+function setup(version: Record<string, unknown>, runs = 1, commercials?: unknown) {
   const spot = { id: 's1', userId: 'u1', currentVersionId: 'v1', revision: 3 };
   const fullVersion = { id: 'v1', spotId: 's1', version: 1, compileHash: null, ...version };
   const repos = new Map<unknown, unknown>([
@@ -68,17 +69,15 @@ function setup(version: Record<string, unknown>, runs = 1) {
   const queue = { publish: jest.fn().mockResolvedValue('job') };
   const views = { load: jest.fn().mockResolvedValue({ id: 's1' }) };
   const executions = { countSpeechRuns: jest.fn().mockResolvedValue(runs) };
-  const coverage = { assertSpotUncovered: jest.fn().mockResolvedValue(undefined) };
   const service = new SpotPrepareService(
     dataSource as never,
     state as never,
     queue as never,
     views as never,
     executions as never,
-    { assertRenderAvailable: jest.fn().mockResolvedValue(undefined) } as never,
-    coverage as never,
+    (commercials ?? { assertRenderAvailable: jest.fn().mockResolvedValue(undefined) }) as never,
   );
-  return { service, state, queue, coverage };
+  return { service, state, queue, executions };
 }
 
 beforeAll(() => {
@@ -89,6 +88,37 @@ afterAll(() => {
 });
 
 describe('SpotPrepareService', () => {
+  it('worker sem o Remotion: 422 RENDER_UNAVAILABLE, o rascunho fica e nenhum trabalho pago é enfileirado', async () => {
+    const commercials = realCommercialsReading(
+      renderHeartbeat({ remotion: '@remotion/bundler: não encontrado' }),
+    );
+    const { service, state, queue } = setup({ status: 'draft', document: doc() }, 1, commercials);
+    const refused = await service.prepare('u1', 's1', 3).then(
+      () => null,
+      (err: { getStatus(): number; getResponse(): Record<string, unknown> }) => ({
+        status: err.getStatus(),
+        body: err.getResponse(),
+      }),
+    );
+    expect(refused).toMatchObject({
+      status: 422,
+      body: { code: 'RENDER_UNAVAILABLE', details: { missing: ['remotion'] } },
+    });
+    expect(state.move).not.toHaveBeenCalled(); // o spot segue em rascunho
+    expect(queue.publish).not.toHaveBeenCalled(); // a compilação é quem paga a fala, a conferência e a leitura da imagem
+  });
+
+  it('worker sem o compositor: a mesma recusa, com missing compositor', async () => {
+    const commercials = realCommercialsReading(
+      renderHeartbeat({ compositor: 'sem resposta em 20 s' }),
+    );
+    const { service, queue } = setup({ status: 'draft', document: doc() }, 1, commercials);
+    await expect(service.prepare('u1', 's1', 3)).rejects.toMatchObject({
+      response: { code: 'RENDER_UNAVAILABLE', details: { missing: ['compositor'] } },
+    });
+    expect(queue.publish).not.toHaveBeenCalled();
+  });
+
   it('draft válido: CAS draft → compiling com a revisão do cliente e job na mesma transação', async () => {
     const { service, state, queue } = setup({ status: 'draft', document: doc() });
     const result = await service.prepare('u1', 's1', 3);
@@ -185,40 +215,14 @@ describe('SpotPrepareService: guarda do personagem no spot composto (C-6)', () =
     document.region = { x: 0.06, y: 0.12, w: 0.3, h: 0.1 };
     return document;
   };
-  const refusal = () =>
-    new SpotRuleError('SPOT_REGION_INVALID', 'O personagem cobre o preço.', {
-      reason: 'CHARACTER_COVERS',
-      blocks: [],
-    });
-
-  it('a janela sobre um card e a silhueta livre: prepare passa e enfileira o roteiro', async () => {
+  it('a janela sobre um card: prepare passa e enfileira o roteiro', async () => {
     const document = composedOverCard();
-    const { service, queue, coverage } = setup({ status: 'draft', document });
+    const { service, queue } = setup({ status: 'draft', document });
 
     const result = await service.prepare('u1', 's1', 3);
 
     expect(result.replayed).toBe(false);
-    expect(coverage.assertSpotUncovered).toHaveBeenCalledWith('u1', document);
     expect(queue.publish).toHaveBeenCalledTimes(1);
-  });
-
-  it('a silhueta sobre o preço: 422 SPOT_REGION_INVALID com CHARACTER_COVERS, nada enfileirado', async () => {
-    const { service, queue, state, coverage } = setup({
-      status: 'draft',
-      document: composedOverCard(),
-    });
-    coverage.assertSpotUncovered.mockRejectedValue(refusal());
-
-    await expect(service.prepare('u1', 's1', 3)).rejects.toMatchObject({
-      status: 422,
-      response: expect.objectContaining({
-        code: 'SPOT_REGION_INVALID',
-        details: expect.objectContaining({ reason: 'CHARACTER_COVERS' }),
-      }),
-    });
-
-    expect(state.move).not.toHaveBeenCalled();
-    expect(queue.publish).not.toHaveBeenCalled();
   });
 
   it('arte enviada com a janela sobre a cobertura: segue 422 SPOT_REGION_INVALID pela guarda da janela', async () => {

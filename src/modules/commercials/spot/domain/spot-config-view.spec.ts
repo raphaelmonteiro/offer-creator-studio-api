@@ -15,8 +15,8 @@ describe('spotConfigView (GET config)', () => {
     expect(off).toMatchObject({
       durationS: { min: 15, max: 30 },
       offers: { min: 1, max: 6 },
-      maxGenerateAnother: 2,
-      candidatesPerRound: 2,
+      maxGenerateAnother: 5,
+      candidatesPerRound: 1,
       prepareEstimateCredits: 1,
       regionLimits: { minSide: 0.18, maxSide: 0.65 },
     });
@@ -59,7 +59,7 @@ describe('spotConfigView: bloco spot.composed (modo "Compor a peça", change 56)
       defaultFormat: '9:16',
       cardsMax: 12,
       spokenMax: 6,
-      aiBackgroundsMax: 4,
+      aiBackgroundsMax: 15,
       aiBackgroundUnitUsd: 0.13,
       logoMinWidthPct: 20,
       characterMinHeightPct: 18,
@@ -86,8 +86,8 @@ describe('spotConfigView: bloco spot.composed (modo "Compor a peça", change 56)
       cardName: 60,
       cardUnit: 20,
       cardBadge: 16,
-      opening: 140,
-      closing: 140,
+      opening: 450,
+      closing: 450,
       aiPrompt: 300,
     });
     expect(composed?.freeTextsMax).toBe(3);
@@ -118,8 +118,8 @@ describe('spotConfigView: bloco spot.composed (modo "Compor a peça", change 56)
       durationS: { min: 15, max: 30 },
       offers: { min: 1, max: 6 },
       presets: ['apresenta', 'aponta', 'comemora'],
-      maxGenerateAnother: 2,
-      candidatesPerRound: 2,
+      maxGenerateAnother: 5,
+      candidatesPerRound: 1,
       tiers: [
         { id: 'economico', available: true, modes: ['over_art'] },
         { id: 'premium', available: false, modes: ['over_art', 'full_frame'] },

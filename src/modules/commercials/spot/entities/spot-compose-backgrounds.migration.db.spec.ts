@@ -1,12 +1,13 @@
 import { randomUUID } from 'crypto';
 import { DataSource, QueryRunner } from 'typeorm';
 import { CreateSpotComposeBackgrounds1768600000000 } from '../../../../migrations/1768600000000-CreateSpotComposeBackgrounds';
+import { AddSpotComposeBackgroundParent1768700000000 } from '../../../../migrations/1768700000000-AddSpotComposeBackgroundParent';
 import { describeIfE2eDb, openE2eDb } from '../../../../shared/testing/e2e-test-db';
 import { catalogOf } from '../../../flyer-pro/entities/flyer-pro-documents.catalog.testutil';
 
 const TABLE = 'mc_spot_compose_backgrounds';
 
-/** As 20 colunas como o catálogo as descreve, sem o padrão do `id` (a migration usa `gen_random_uuid()`, o TypeORM `uuid_generate_v4()`). */
+/** As colunas como o catálogo as descreve, sem o padrão do `id` (a migration usa `gen_random_uuid()`, o TypeORM `uuid_generate_v4()`). */
 const COLUMNS = [
   'mc_spot_compose_backgrounds.actualUsd: numeric null',
   'mc_spot_compose_backgrounds.createdAt: timestamp with time zone not null default now()',
@@ -223,11 +224,13 @@ describeIfE2eDb('Fundo por IA do modo "Compor a peça" (migration e entidade, ba
     expect(await catalog()).toEqual(firstUp);
   });
 
-  it('a entidade, montada no public pelo synchronize, tem as mesmas colunas, chaves, check e índices da migration', async () => {
+  it('a entidade, montada no public pelo synchronize, tem as mesmas colunas, chaves, check e índices das migrations', async () => {
+    await new AddSpotComposeBackgroundParent1768700000000().up(runner);
+    const migrated = await catalog();
     const fromEntity = await catalogOf(dataSource, 'public', [TABLE]);
 
-    expect(withoutIdDefault(fromEntity.columns)).toEqual(withoutIdDefault(firstUp.columns));
-    expect(fromEntity.constraints).toEqual(firstUp.constraints);
-    expect(fromEntity.indexes).toEqual(firstUp.indexes);
+    expect(withoutIdDefault(fromEntity.columns)).toEqual(withoutIdDefault(migrated.columns));
+    expect(fromEntity.constraints).toEqual(migrated.constraints);
+    expect(fromEntity.indexes).toEqual(migrated.indexes);
   });
 });

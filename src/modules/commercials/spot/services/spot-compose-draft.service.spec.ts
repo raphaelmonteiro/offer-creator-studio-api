@@ -29,7 +29,7 @@ const codes = (state: { issues: Array<{ code: string }> }) =>
   state.issues.map((issue) => issue.code);
 
 describe('SpotComposeDraftService.create', () => {
-  it('peça nova (D-13): 9:16, em branco, só o fundo branco, "Peça sem título", padrões e as pendências do personagem e da oferta', async () => {
+  it('peça nova (D-13): 9:16, em branco, só o fundo branco, "Peça sem título", padrões e as pendências do personagem e da fala', async () => {
     const { service, config } = composeWorld();
     const { state, created } = await service.create(USER, { creationKey: randomUUID() }, config);
 
@@ -67,10 +67,7 @@ describe('SpotComposeDraftService.create', () => {
       [],
     );
     expect(state.draft.document.blocks).toHaveLength(1);
-    expect(codes(state)).toEqual([
-      'SPOT_COMPOSE_CHARACTER_MISSING',
-      'SPOT_COMPOSE_SPOKEN_OFFER_MISSING',
-    ]);
+    expect(codes(state)).toEqual(['SPOT_COMPOSE_CHARACTER_MISSING', 'SPOT_COMPOSE_SPEECH_MISSING']);
     expect(state.canCreate).toBe(false);
   });
 

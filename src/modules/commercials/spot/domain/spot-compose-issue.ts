@@ -15,11 +15,14 @@ export const SPOT_COMPOSE_PARTS = {
   offers: 3,
   footer: 4,
   character: 5,
+  /** A fala não tem bloco: é uma seção própria da tela. */
+  speech: 6,
 } as const;
 
 /**
- * Pendência: o que ainda impede criar o vídeo, mas não impede guardar o rascunho. `blocksCreate` é `true` em todas as da
- * change 56; `canCreate` é "nenhuma pendência bloqueia".
+ * Pendência da peça. Com `blocksCreate` ela impede criar o vídeo (só o que o vídeo não tem como dispensar: personagem,
+ * fala, duração máxima, teto de custo e arquivos que sumiram); sem ele é um aviso. `canCreate` é "nenhuma bloqueia".
+ * Nenhuma impede guardar o rascunho.
  */
 export interface SpotComposeIssue {
   code: string;
@@ -56,4 +59,9 @@ export function composeIssue(code: string, message: string, where: Where = {}): 
     message,
     blocksCreate: true,
   };
+}
+
+/** Um aviso: aparece na parte e não impede criar o vídeo. */
+export function composeWarning(code: string, message: string, where: Where = {}): SpotComposeIssue {
+  return { ...composeIssue(code, message, where), blocksCreate: false };
 }

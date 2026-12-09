@@ -1,4 +1,4 @@
-import { buildRoundCandidates } from './spot-round';
+import { buildCandidate, buildRoundCandidates } from './spot-round';
 import {
   buildPresetPrompt,
   candidateSeed,
@@ -10,10 +10,12 @@ import {
 import { defaultSpotEngines } from './spot-engines';
 
 describe('presets e variantes', () => {
-  it('rodada r, tomada idx usa a variante 2r + idx (v0/v1, v2/v3, v4/v5)', () => {
-    expect([0, 1].map((i) => presetVariantIndex(0, i))).toEqual([0, 1]);
-    expect([0, 1].map((i) => presetVariantIndex(1, i))).toEqual([2, 3]);
-    expect([0, 1].map((i) => presetVariantIndex(2, i))).toEqual([4, 5]);
+  it('rodadas seguidas variam a primeira tomada; a segunda fica meia volta adiante', () => {
+    expect([0, 1, 2, 3, 4, 5].map((round) => presetVariantIndex(round, 0))).toEqual([
+      0, 1, 2, 3, 4, 5,
+    ]);
+    expect([0, 1].map((i) => presetVariantIndex(0, i))).toEqual([0, 3]);
+    expect([0, 1].map((i) => presetVariantIndex(4, i))).toEqual([4, 1]);
     expect(presetVariantLabel('aponta', 3)).toBe('aponta/v3');
   });
 
@@ -32,7 +34,7 @@ describe('presets e variantes', () => {
     expect(prompt.length).toBeLessThan(700);
   });
 
-  it('as duas tomadas da rodada têm prompts diferentes em todos os presets', () => {
+  it('a primeira tomada e a automática têm prompts diferentes em todos os presets', () => {
     for (const preset of ['apresenta', 'aponta', 'comemora'] as const) {
       const [a, b] = [0, 1].map((idx) =>
         buildPresetPrompt({
@@ -69,15 +71,20 @@ describe('buildRoundCandidates', () => {
     aspectRatio: '3:4',
   });
 
-  it('duas tomadas por rodada; Hedra (sem seed) varia só a variante', () => {
-    const [a, b] = buildRoundCandidates({
+  it('uma tomada por rodada; a segunda (buildCandidate) muda só a variante na Hedra (sem seed)', () => {
+    const args = {
       versionId: 'v',
       round: 1,
-      preset: 'apresenta',
+      preset: 'apresenta' as const,
       plan: plan('hedra_c3'),
-    });
+    };
+    const takes = buildRoundCandidates(args);
+    expect(takes).toHaveLength(1);
+    const [a] = takes;
+    const b = buildCandidate(args, 1);
     expect([a.idx, b.idx]).toEqual([0, 1]);
-    expect([a.variant, b.variant]).toEqual(['apresenta/v2', 'apresenta/v3']);
+    expect([a.variant, b.variant]).toEqual(['apresenta/v1', 'apresenta/v4']);
+    expect(b.seed).toBeNull();
     expect(a.seed).toBeNull();
     expect(a).toMatchObject({ engineKey: 'hedra_c3', resolution: '720p', round: 1 });
   });

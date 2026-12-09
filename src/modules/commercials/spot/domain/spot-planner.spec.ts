@@ -27,13 +27,13 @@ function refusal(fn: () => unknown): SpotPlanError {
 }
 
 describe('planSpotEngine', () => {
-  it('Hedra: cotação exata do clipe (18,181 s e 27,324 s), N=2', () => {
+  it('Hedra: cotação exata do clipe (18,181 s e 27,324 s), uma tomada', () => {
     expect(planSpotEngine({ ...base, audioMs: 18181, engines: off }).estimatedUsd).toBeCloseTo(
-      1.8181,
+      0.90905,
       6,
     );
     expect(planSpotEngine({ ...base, audioMs: 27324, engines: off }).estimatedUsd).toBeCloseTo(
-      2.7324,
+      1.3662,
       6,
     );
   });
@@ -41,10 +41,10 @@ describe('planSpotEngine', () => {
   it('OmniHuman: segundos arredondados para cima (19 s e 28 s)', () => {
     const p = planSpotEngine({ ...base, tier: 'premium', audioMs: 18181, engines: on });
     expect(p.engine.key).toBe('omnihuman_v2');
-    expect(p.estimatedUsd).toBeCloseTo(3.99, 6);
+    expect(p.estimatedUsd).toBeCloseTo(1.995, 6);
     expect(
       planSpotEngine({ ...base, tier: 'premium', audioMs: 27324, engines: on }).estimatedUsd,
-    ).toBeCloseTo(5.88, 6);
+    ).toBeCloseTo(2.94, 6);
     expect(p.resolution).toBeNull();
   });
 
@@ -112,7 +112,7 @@ describe('planSpotEngine', () => {
     const cfg = parseSpotConfig({ MC_SPOT_AUDIO_MIN_S: '5' });
     const p = planSpotEngine({ ...base, origin: 'logo', audioMs: 5100, engines: on, config: cfg });
     expect(p.requestAudioMs).toBe(5150);
-    expect(p.estimatedUsd).toBeCloseTo(0.08 * 5.15 * 2, 6);
+    expect(p.estimatedUsd).toBeCloseTo(0.08 * 5.15, 6);
   });
 
   it('prompt: Hedra obrigatório; H3 sem prompt devolve PRESET_NOT_APPLIED', () => {
@@ -148,8 +148,9 @@ describe('teto do tier', () => {
       code: 'SPOT_TIER_CEILING_EXCEEDED',
     });
   });
-  it('inclui a inspeção da rodada (2 × 0,003) e usa o teto próprio do premium', () => {
-    expect(checkTierCeiling({ tier: 'economico', clipsUsd: 2.995, config })).not.toBeNull();
+  it('inclui a inspeção da rodada (1 × 0,003) e usa o teto próprio do premium', () => {
+    expect(checkTierCeiling({ tier: 'economico', clipsUsd: 2.997, config })).toBeNull();
+    expect(checkTierCeiling({ tier: 'economico', clipsUsd: 2.998, config })).not.toBeNull();
     expect(checkTierCeiling({ tier: 'premium', clipsUsd: 5.88, config })).toBeNull();
   });
   it('assert lança o mesmo código (confirm 422) e a mensagem não cita US$', () => {

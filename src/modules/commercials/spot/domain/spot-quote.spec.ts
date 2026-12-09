@@ -20,9 +20,9 @@ const document = (over: Record<string, unknown> = {}) =>
   }) as never;
 
 describe('cotação do spot (créditos)', () => {
-  it('econômico 18,181 s: clipes N=2 + visão = US$ 1,8241 → 19 créditos (arredonda para cima, sem margem)', () => {
+  it('econômico 18,181 s: um clipe + visão = US$ 0,91205 → 10 créditos (arredonda para cima, sem margem)', () => {
     const round = roundCost({ document: document(), audioMs: 18_181 });
-    expect(round.clipsUsd).toBeCloseTo(1.8181, 6);
+    expect(round.clipsUsd).toBeCloseTo(0.90905, 6);
     const quote = buildQuoteEstimate({
       operation: 'produce',
       tier: 'economico',
@@ -30,13 +30,13 @@ describe('cotação do spot (créditos)', () => {
       speechChars: 0,
       sttAudioMs: 18_181,
     });
-    expect(quote.credits).toBe(19);
+    expect(quote.credits).toBe(10);
     expect(quote.blocked).toBeNull();
     expect(quote.etaSeconds).toBeGreaterThan(0);
     expect(quote.engineKey).toBe('hedra_c3');
   });
 
-  it('27,324 s no econômico = 28 créditos; premium (flag ligada) 18,181 s = 40', () => {
+  it('27,324 s no econômico = 14 créditos; premium (flag ligada) 18,181 s = 20', () => {
     const econ = buildQuoteEstimate({
       operation: 'produce',
       tier: 'economico',
@@ -44,7 +44,7 @@ describe('cotação do spot (créditos)', () => {
       speechChars: 0,
       sttAudioMs: 27_324,
     });
-    expect(econ.credits).toBe(28);
+    expect(econ.credits).toBe(14);
     const prev = process.env.MC_SPOT_PREMIUM_ENABLED;
     process.env.MC_SPOT_PREMIUM_ENABLED = 'true';
     try {
@@ -55,7 +55,7 @@ describe('cotação do spot (créditos)', () => {
         speechChars: 0,
         sttAudioMs: 18_181,
       });
-      expect(premium.credits).toBe(40);
+      expect(premium.credits).toBe(20);
     } finally {
       if (prev === undefined) delete process.env.MC_SPOT_PREMIUM_ENABLED;
       else process.env.MC_SPOT_PREMIUM_ENABLED = prev;
@@ -93,7 +93,7 @@ describe('cotação do spot (créditos)', () => {
       speechChars: 60,
       sttAudioMs: 20_000,
     });
-    expect(quote.credits).toBeGreaterThanOrEqual(19);
+    expect(quote.credits).toBe(11);
     expect(quote.breakdown.map((l) => l.label)).toEqual(['clip', 'speech', 'check']);
     expect(quote.estimatedUsd).toBeCloseTo(
       round.clipsUsd + round.visionUsd + speechCostUsd(60) + sttCostUsd(20_000),
@@ -139,13 +139,14 @@ describe('tetos por versão', () => {
     throw new Error('não lançou');
   };
 
-  it('1ª execução + 2 "gerar outro" cabem; o 3º é SPOT_VERSION_CAP_REACHED com pt-BR', () => {
-    expect(() => assertGenerateAnotherCap(1)).not.toThrow();
-    expect(() => assertGenerateAnotherCap(2)).not.toThrow();
-    const err = thrown(() => assertGenerateAnotherCap(3));
+  it('1ª execução + 5 "gerar outro" cabem; o 6º é SPOT_VERSION_CAP_REACHED com pt-BR', () => {
+    for (const rounds of [1, 2, 3, 4, 5]) {
+      expect(() => assertGenerateAnotherCap(rounds)).not.toThrow();
+    }
+    const err = thrown(() => assertGenerateAnotherCap(6));
     expect(err.code).toBe('SPOT_VERSION_CAP_REACHED');
     expect(err.message).toContain('versão nova');
-    expect(err.details).toMatchObject({ rounds: 3 });
+    expect(err.details).toMatchObject({ rounds: 6 });
   });
 
   it('rede de segurança em US$: gasto + rodada acima de tier × 3 recusa', () => {

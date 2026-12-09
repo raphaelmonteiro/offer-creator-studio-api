@@ -9,9 +9,11 @@ export interface SpotBackgroundRequest {
   requestKey: string;
   format: SpotPieceFormat;
   prompt: string;
+  /** O fundo gerado que este pedido ajusta; ausente no fundo criado do zero. */
+  parentId?: string;
 }
 
-const FIELDS = ['requestKey', 'format', 'prompt'];
+const FIELDS = ['requestKey', 'format', 'prompt', 'parentId'];
 
 const isFormat = (value: unknown): value is SpotPieceFormat =>
   (SPOT_PIECE_FORMATS as readonly unknown[]).includes(value);
@@ -21,6 +23,15 @@ function promptOf(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const prompt = value.trim();
   return prompt.length >= 1 && prompt.length <= SPOT_COMPOSE_TEXT_MAX.aiPrompt ? prompt : null;
+}
+
+const isId = (value: unknown): value is string => typeof value === 'string' && isUUID(value);
+
+/** `parentId` é opcional: ausente passa; `null` ou outra coisa que não seja uuid é 400. */
+function parentOf(body: Record<string, unknown>): { parentId?: string } {
+  if (!('parentId' in body)) return {};
+  if (!isId(body.parentId)) throw backgroundRequestInvalid('parentId');
+  return { parentId: body.parentId };
 }
 
 /**
@@ -34,11 +45,9 @@ export function parseBackgroundRequest(body: unknown): SpotBackgroundRequest {
   const extra = Object.keys(body).find((key) => !FIELDS.includes(key));
   if (extra !== undefined) throw backgroundRequestInvalid(extra);
   const { requestKey, format } = body;
-  if (typeof requestKey !== 'string' || !isUUID(requestKey)) {
-    throw backgroundRequestInvalid('requestKey');
-  }
+  if (!isId(requestKey)) throw backgroundRequestInvalid('requestKey');
   if (!isFormat(format)) throw backgroundRequestInvalid('format');
   const prompt = promptOf(body.prompt);
   if (prompt === null) throw backgroundRequestInvalid('prompt');
-  return { requestKey, format, prompt };
+  return { requestKey, format, prompt, ...parentOf(body) };
 }

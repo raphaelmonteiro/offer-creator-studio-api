@@ -32,12 +32,12 @@ describe('parseOperationParams (forma de `params`, 400)', () => {
     ).toBe(400);
   });
 
-  it('edit_script: ao menos um texto de 1 a 140 caracteres', () => {
+  it('edit_script: ao menos um texto de 1 a 450 caracteres', () => {
     expect(parseOperationParams('edit_script', { closing: ' Volte sempre! ' })).toMatchObject({
       closing: 'Volte sempre!',
     });
     expect(bad(() => parseOperationParams('edit_script', {}))).toBe(400);
-    expect(bad(() => parseOperationParams('edit_script', { opening: 'x'.repeat(141) }))).toBe(400);
+    expect(bad(() => parseOperationParams('edit_script', { opening: 'x'.repeat(451) }))).toBe(400);
   });
 
   it('set_region e set_preset', () => {

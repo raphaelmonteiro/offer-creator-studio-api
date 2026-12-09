@@ -54,6 +54,10 @@ export class McSpotComposeBackground {
   @Column({ type: 'varchar', length: 300 })
   prompt: string;
 
+  /** O fundo de onde este ajuste partiu; `null` no fundo criado do zero. */
+  @Column({ type: 'uuid', nullable: true })
+  parentId: string | null;
+
   @Column({ type: 'varchar', length: 12, default: 'generating' })
   status: SpotBackgroundStatus;
 

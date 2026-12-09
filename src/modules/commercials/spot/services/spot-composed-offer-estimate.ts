@@ -14,7 +14,7 @@ import { beatDurationMs } from './spot-quote-estimate';
  * Custo cotado do `update_offer` do spot composto (D-19): card falado com a fala mudada cobra o mesmo que hoje (TTS do beat,
  * conferência por STT e o clipe novo com 2 tomadas); card "só na tela" e card falado que só mudou a unidade ou o preço
  * "de" não refazem som nem clipe e só remontam, 0 crédito. Não confere a região do personagem: no spot composto a guarda é a
- * cobertura da silhueta (`assertSpotUncovered`), que `SpotQuoteService.estimate` já roda antes de chegar aqui.
+ * cobertura do personagem não é conferida aqui: é só aviso do rascunho.
  */
 export function estimateComposedOffer(args: {
   document: SpotDocument;

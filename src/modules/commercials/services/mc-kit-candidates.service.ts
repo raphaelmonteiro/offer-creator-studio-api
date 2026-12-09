@@ -568,6 +568,9 @@ export class McKitCandidatesService {
   async translateAdjustments(
     textPt: string,
     kit?: Pick<McCharacterKit, 'id' | 'userId'>,
+    instruction = 'Translate the user instruction about a cartoon mascot from Brazilian ' +
+      'Portuguese to English. It will be appended to an image generation prompt. ' +
+      'Reply with the translation only, imperative and literal, no quotes.',
   ): Promise<string> {
     const apiKey = this.config.get<string>('OPENAI_API_KEY');
     if (!apiKey || (process.env.MC_KIT_PROVIDER ?? 'mock') === 'mock') return textPt;
@@ -583,10 +586,7 @@ export class McKitCandidatesService {
           messages: [
             {
               role: 'system',
-              content:
-                'Translate the user instruction about a cartoon mascot from Brazilian ' +
-                'Portuguese to English. It will be appended to an image generation prompt. ' +
-                'Reply with the translation only, imperative and literal, no quotes.',
+              content: instruction,
             },
             { role: 'user', content: textPt },
           ],

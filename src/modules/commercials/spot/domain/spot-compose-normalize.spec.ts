@@ -1,11 +1,12 @@
 import { asDescriptorDto } from '../dto/spot-compose-dto.testutil';
-import { SpotComposeDescriptor, SpotComposeRect } from './spot-compose-descriptor';
+import { SpotComposeCard, SpotComposeDescriptor, SpotComposeRect } from './spot-compose-descriptor';
 import {
   COMPOSE_IDS,
   composeBlock,
   composeDescriptorFixture,
   composeTextElement,
 } from './spot-compose-descriptor.testutil';
+import { composeDescriptorHash } from './spot-compose-descriptor-hash';
 import { normalizeComposeDescriptor } from './spot-compose-normalize';
 
 type Mutation = (descriptor: SpotComposeDescriptor) => void;
@@ -133,7 +134,7 @@ describe('normalizeComposeDescriptor', () => {
   describe('align: o padrão do tipo, gravado e devolvido', () => {
     const removeAlign = (el: object): boolean => Reflect.deleteProperty(el, 'align');
 
-    it('slogan right, texto livre do topo center, endereço, telefone, validade e texto do rodapé left', () => {
+    it('slogan right, texto livre do cabeçalho center, endereço, telefone, validade e texto do rodapé left', () => {
       const out = normalized((d) => {
         header(d).elements.push(extraText(COMPOSE_IDS.card(20), header(d).elements[1].rect));
         footer(d).elements.push(extraText(COMPOSE_IDS.card(21), footer(d).elements[0].rect));
@@ -255,5 +256,73 @@ describe('normalizeComposeDescriptor', () => {
       'footer',
       'character',
     ]);
+  });
+});
+
+describe('normalizeComposeDescriptor: ajuste manual dos cards', () => {
+  const adjust = { badge: { x: 0.5, y: 0.1, s: 1.2 }, photo: { zoom: 1.4 } };
+
+  it('guarda o ajuste do card e o geral como objetos simples, e o reenvio dá o mesmo', () => {
+    const once = normalized((d) => {
+      offers(d).cards[0].adjust = adjust;
+      offers(d).style.layout = { name: { x: 0, y: 0.8, w: 1 } };
+    });
+
+    expect(offers(once).cards[0].adjust).toStrictEqual(adjust);
+    expect(offers(once).style.layout).toStrictEqual({ name: { x: 0, y: 0.8, w: 1 } });
+    expect(normalizeComposeDescriptor(asDescriptorDto(once))).toStrictEqual(once);
+  });
+
+  it('sem ajuste, o descritor não ganha chave nova', () => {
+    const once = normalized(() => undefined);
+
+    expect(offers(once).cards[0]).not.toHaveProperty('adjust');
+    expect(offers(once).style).not.toHaveProperty('layout');
+  });
+});
+
+describe('normalizeComposeDescriptor: cópias de imagens do card', () => {
+  const withCopies =
+    (position: number, imageCopies: SpotComposeCard['imageCopies']): Mutation =>
+    (d) =>
+      (offers(d).cards[position].imageCopies = imageCopies);
+
+  it('Duas cópias lado a lado: devolve { count: 2 } sem stacked, e o reenvio dá o mesmo', () => {
+    const once = normalized(withCopies(1, { count: 2 }));
+
+    expect(offers(once).cards[1].imageCopies).toStrictEqual({ count: 2 });
+    expect(offers(once).cards[1].imageCopies).not.toHaveProperty('stacked');
+    expect(normalizeComposeDescriptor(asDescriptorDto(once))).toStrictEqual(once);
+  });
+
+  it('Três cópias empilhadas: o objeto sai como veio e os outros cards não ganham o campo', () => {
+    const once = normalized(withCopies(2, { count: 3, stacked: true }));
+
+    expect(offers(once).cards[2].imageCopies).toStrictEqual({ count: 3, stacked: true });
+    expect(offers(once).cards[2].rect).toStrictEqual(
+      offers(composeDescriptorFixture()).cards[2].rect,
+    );
+    const others = offers(once).cards.filter((_, position) => position !== 2);
+    expect(others.some((card) => 'imageCopies' in card)).toBe(false);
+    expect(normalizeComposeDescriptor(asDescriptorDto(once))).toStrictEqual(once);
+  });
+
+  it('devolve um objeto novo, não a instância do DTO', () => {
+    const body = composeDescriptorFixture();
+    withCopies(0, { count: 2, stacked: true })(body);
+    const dto = asDescriptorDto(body);
+    const out = normalizeComposeDescriptor(dto);
+
+    expect(offers(out).cards[0].imageCopies).toStrictEqual({ count: 2, stacked: true });
+    expect(offers(out).cards[0].imageCopies).not.toBe(
+      offers(dto as unknown as SpotComposeDescriptor).cards[0].imageCopies,
+    );
+  });
+
+  it('Peça sem o campo: a chave não existe em card nenhum e o hash é o do descritor de antes', () => {
+    const once = normalized(() => undefined);
+
+    expect(offers(once).cards.some((card) => 'imageCopies' in card)).toBe(false);
+    expect(composeDescriptorHash(once)).toBe(composeDescriptorHash(composeDescriptorFixture()));
   });
 });

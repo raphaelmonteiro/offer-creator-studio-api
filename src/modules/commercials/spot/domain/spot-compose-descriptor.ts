@@ -33,6 +33,7 @@ export const SPOT_COMPOSE_ELEMENT_KINDS = [
   'address',
   'phone',
   'validity',
+  'image',
 ] as const;
 export type SpotComposeElementKind = (typeof SPOT_COMPOSE_ELEMENT_KINDS)[number];
 
@@ -71,7 +72,9 @@ export interface SpotComposeGradient {
 export type SpotComposeFill =
   | { kind: 'solid'; color: string }
   | ({ kind: 'gradient' } & SpotComposeGradient)
-  | { kind: 'ai'; imageId: string };
+  | { kind: 'ai'; imageId: string }
+  /** Imagem importada da galeria, inteira na peça (sem corte); `color` preenche o que sobrar. */
+  | { kind: 'image'; imageId: string; color: string };
 
 export type SpotComposeBand =
   | { kind: 'none' }
@@ -88,12 +91,14 @@ export interface SpotComposeSpeech {
   closing: SpotComposeSpeechLine;
 }
 
-/** Elemento do topo ou do rodapé; o `rect` é em coordenadas da peça. O logo não tem texto, cor, tamanho nem `align`. */
+/** Elemento do topo ou do rodapé; o `rect` é em coordenadas da peça. O logo e a imagem não têm texto, cor, tamanho nem `align`. */
 export type SpotComposeElement =
   | { id: string; kind: 'logo'; rect: SpotComposeRect; visible: boolean }
+  /** `imageId` é uma foto da galeria. */
+  | { id: string; kind: 'image'; rect: SpotComposeRect; visible: boolean; imageId: string }
   | {
       id: string;
-      kind: Exclude<SpotComposeElementKind, 'logo'>;
+      kind: Exclude<SpotComposeElementKind, 'logo' | 'image'>;
       rect: SpotComposeRect;
       visible: boolean;
       text: string;
@@ -102,9 +107,37 @@ export type SpotComposeElement =
       align: SpotComposeAlign;
     };
 
+/** Ajuste manual das peças de um card, em fração dele; peça ausente segue o modelo. */
+export interface SpotComposeCardAdjust {
+  badge?: { x: number; y: number; s?: number };
+  name?: { x: number; y: number; w?: number; s?: number };
+  photo?: { zoom?: number; pan?: { x: number; y: number; loose?: true } };
+}
+
+/**
+ * Uma cópia da foto que o operador soltou do arranjo: `index` é o número da cópia menos um; `x`, `y` e `w` são fração
+ * do card (canto superior esquerdo e largura). A altura não é gravada: sai de `w` e da proporção da foto.
+ */
+export interface SpotComposePlacedCopy {
+  index: number;
+  x: number;
+  y: number;
+  w: number;
+}
+
+/** Cópias da foto do card ("pague 2 leve 3"): ausente é uma só foto, e `{ count: 1 }` nunca é gravado. */
+export interface SpotComposeImageCopies {
+  count: 2 | 3 | 4 | 5 | 6;
+  /** Empilhadas em vez de lado a lado; ausente é lado a lado. */
+  stacked?: true;
+  /** As cópias soltas, em ordem crescente de `index`; ausente é "todas seguem o arranjo". Nunca vazia. */
+  placed?: SpotComposePlacedCopy[];
+}
+
 export interface SpotComposeCard {
   id: string;
-  galleryImageId: string;
+  /** `null`: card ainda sem foto. */
+  galleryImageId: string | null;
   name: string;
   /** "24,90" depois da normalização. */
   price: string;
@@ -114,6 +147,9 @@ export interface SpotComposeCard {
   /** 1..n sem buraco, ou `null` ("só na tela"). */
   spokenOrder: number | null;
   rect: SpotComposeRect;
+  adjust?: SpotComposeCardAdjust;
+  /** Fora de `adjust`: é conteúdo do card, não arranjo à mão (não segue o "Voltar ao modelo"). */
+  imageCopies?: SpotComposeImageCopies;
 }
 
 export interface SpotComposeCutTouches {
@@ -143,17 +179,31 @@ export interface SpotComposeHeaderBlock extends SpotComposeBlockBase {
   elements: SpotComposeElement[];
 }
 
+/** A cópia do card do cliente escolhido (change 64): `snapshot` é `{ theme, fonts }`, opaco para o servidor. */
+export interface SpotComposeClientCard {
+  id: string;
+  name: string;
+  lookHash: string;
+  capturedAt: string;
+  snapshot: Record<string, unknown>;
+}
+
 export interface SpotComposeOffersBlock extends SpotComposeBlockBase {
   type: 'offers';
   panel: { enabled: boolean; color: string; corners: SpotComposeCorners };
   style: {
     model: SpotComposeCardModel;
     cardBg: string;
+    /** Card sem fundo; ausente é o fundo `cardBg`. */
+    cardTransparent?: true;
     sealBg: string;
     priceColor: string;
     showOriginalPrice: boolean;
     showUnit: boolean;
     showBadge: boolean;
+    layout?: SpotComposeCardAdjust;
+    /** Cópia do card do cliente; ausente é "sem card do cliente" e não entra no hash. */
+    clientCard?: SpotComposeClientCard;
   };
   cards: SpotComposeCard[];
 }
@@ -180,11 +230,18 @@ export type SpotComposeBlock =
   | SpotComposeFooterBlock
   | SpotComposeCharacterBlock;
 
+/** O que o operador mudou nos destaques do vídeo. Por padrão o produto falado é destacado (`offers`) e o logo no fechamento não (`logo`). */
+export interface SpotComposeHighlight {
+  offers?: false;
+  logo?: true;
+}
+
 export interface SpotComposeDescriptor {
   schemaVersion: typeof SPOT_COMPOSE_SCHEMA_VERSION;
   format: SpotPieceFormat;
   clientId: string | null;
   arrangement: SpotComposeArrangement | null;
   speech: SpotComposeSpeech;
+  highlight?: SpotComposeHighlight;
   blocks: SpotComposeBlock[];
 }

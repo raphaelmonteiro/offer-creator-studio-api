@@ -1,5 +1,3 @@
-import { SpotRuleError } from './spot-errors';
-import { characterCutoutFailed } from './spot-character-cutout-failed';
 import { SPOT_CHARACTER_OPAQUE_ALPHA } from './spot-character-figure';
 import { figureWindowOf } from './spot-character-figure-window';
 import {
@@ -58,7 +56,7 @@ function ownersBehind(descriptor: SpotComposeDescriptor, z: number): Map<string,
       );
     }
     if (block.type === 'header' || block.type === 'footer') {
-      const where = block.type === 'header' ? ' do topo' : ' do rodapé';
+      const where = block.type === 'header' ? ' do cabeçalho' : ' do rodapé';
       for (const element of block.elements) owners.set(element.id, { blockId: block.id, where });
     }
   }
@@ -137,24 +135,4 @@ export function characterCoversOf(
     });
   }
   return covers.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
-}
-
-/**
- * A conferência da criação e do fluxo do spot composto (a 62 a chama no lugar da guarda da janela): recorte em falha é
- * 422 `SPOT_CHARACTER_CUTOUT_FAILED`, e elemento coberto, 422 `SPOT_REGION_INVALID` com a mensagem do primeiro e todos em
- * `details.blocks`. Sem personagem (`null`) ou com ele escondido não lança: as pendências e as referências da 56 cuidam.
- */
-export function assertCharacterUncovered(
-  descriptor: SpotComposeDescriptor,
-  character: SpotCharacterRuleContext | null | undefined,
-): void {
-  const [block] = composeBlocksOf(descriptor, 'character');
-  if (!character || !block?.visible) return;
-  if (!isCutoutContextReady(character.cutout)) throw characterCutoutFailed(character.cutout.reason);
-  const covers = characterCoversOf(descriptor, character);
-  if (covers.length === 0) return;
-  throw new SpotRuleError('SPOT_REGION_INVALID', covers[0].message, {
-    reason: 'CHARACTER_COVERS',
-    blocks: covers.map(({ blockId, elementId, kind }) => ({ blockId, elementId, kind })),
-  });
 }

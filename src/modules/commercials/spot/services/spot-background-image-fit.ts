@@ -28,3 +28,12 @@ export function makeBackgroundThumb(fitted: Buffer): Promise<Buffer> {
     .jpeg({ quality: 80 })
     .toBuffer();
 }
+
+/**
+ * O fundo gravado no tamanho que o provedor aceita, para ser editado. Estica em vez de cortar (a diferença é menor que 1%),
+ * para os ajustes seguidos não irem comendo as bordas.
+ */
+export function toBackgroundRequestSize(input: Buffer, size: string): Promise<Buffer> {
+  const [width, height] = size.split('x').map(Number);
+  return sharp(input).resize(width, height, { fit: 'fill' }).png().toBuffer();
+}

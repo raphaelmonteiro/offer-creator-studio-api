@@ -31,6 +31,8 @@ export interface PlanSpotEngineInput {
   regionRatio?: number;
   engines?: Record<SpotEngineKey, SpotEngineCapability>;
   config?: SpotConfig;
+  /** O spot composto não tem a duração mínima do produto; a do motor continua valendo. */
+  noProductMinimum?: boolean;
 }
 
 export interface SpotEnginePlan {
@@ -40,13 +42,16 @@ export interface SpotEnginePlan {
   resolution: string | null;
   aspectRatio: string | null;
   promptPlan: { send: boolean; required: boolean; note?: 'PRESET_NOT_APPLIED' };
-  /** US$ dos clipes da rodada (N = 2). Só admin. */
+  /** US$ dos clipes da rodada (`SPOT_CANDIDATES_PER_ROUND` tomadas). Só admin. */
   estimatedUsd: number;
   etaSeconds: number;
 }
 
-/** Candidatos por rodada (constante de produto). */
-export const SPOT_CANDIDATES_PER_ROUND = 2;
+/**
+ * Tomadas que a rodada envia e que a cotação e o teto contam (constante de produto). A segunda tomada automática, quando a
+ * primeira tem alerta, é cobrada à parte (`SpotAutoRetakeService`).
+ */
+export const SPOT_CANDIDATES_PER_ROUND = 1;
 
 function pickEngine(
   input: PlanSpotEngineInput,
@@ -149,7 +154,11 @@ export function planSpotEngine(input: PlanSpotEngineInput): SpotEnginePlan {
   const engines = input.engines ?? spotEngines();
   const config = input.config ?? parseSpotConfig();
   const engine = assertTierAndMode({ ...input, engines });
-  assertDuration(input.audioMs / 1000, engine, config);
+  assertDuration(
+    input.audioMs / 1000,
+    engine,
+    input.noProductMinimum ? { ...config, audioMinS: 0 } : config,
+  );
   const padding = planTalkAudioPadding(engine.model, input.audioMs);
   const requestAudioMs = padding?.submittedMs ?? input.audioMs;
   const estimatedUsd =

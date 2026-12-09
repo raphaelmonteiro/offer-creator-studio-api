@@ -54,18 +54,22 @@ export const SPOT_COMPOSE_TEXT_MAX = {
   cardName: SPOT_PIECE_NAME_MAX,
   cardUnit: SPOT_PIECE_UNIT_MAX,
   cardBadge: 16,
-  opening: 140,
-  closing: 140,
+  /** Cabe uma fala de 30 s (15 caracteres por segundo) numa só das duas. */
+  opening: 450,
+  closing: 450,
   aiPrompt: 300,
 } as const;
 
 /** Textos livres por bloco (topo e rodapé). */
 export const SPOT_COMPOSE_FREE_TEXTS_MAX = 3;
 
+/** Imagens importadas por bloco (topo e rodapé). */
+export const SPOT_COMPOSE_IMAGES_MAX = 3;
+
 /** Limites de forma do descritor (400), antes de qualquer regra: o 13º card e a 7ª oferta falada não entram aqui (D-29). */
 export const SPOT_COMPOSE_SHAPE_MAX = {
   blocks: 5,
-  elementsPerBlock: 6,
+  elementsPerBlock: 10,
   cards: 50,
   generatedIds: 50,
 } as const;
@@ -75,3 +79,14 @@ export const SPOT_COMPOSE_HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
 /** Tolerância do "dentro do quadro" (D-17: `SPOT_COMPOSE_OUT_OF_FRAME`). */
 export const SPOT_COMPOSE_FRAME_TOLERANCE = 0.001;
+
+/**
+ * Cópia do card do cliente em `style.clientCard` (change 64): o `snapshot` cabe em 65 536 bytes de JSON em UTF-8 (D-10,
+ * opção 1; acima disso é 400), o nome vai até 120 caracteres, o `lookHash` são 16 hexadecimais minúsculos e o
+ * `capturedAt` é a hora UTC que `toISOString()` escreve.
+ */
+export const SPOT_COMPOSE_CLIENT_CARD_SNAPSHOT_MAX_BYTES = 65_536;
+export const SPOT_COMPOSE_CLIENT_CARD_NAME_MAX = 120;
+export const SPOT_COMPOSE_CLIENT_CARD_HASH_PATTERN = /^[0-9a-f]{16}$/;
+export const SPOT_COMPOSE_CLIENT_CARD_TIME_PATTERN =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;

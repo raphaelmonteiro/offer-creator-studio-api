@@ -103,7 +103,11 @@ export class FlyerProDocumentsController {
   @ApiOperation({
     summary: 'Lista leve e paginada dos encartes não excluídos de todos os usuários',
   })
-  @ApiResponse({ status: 200, description: 'Entradas sem fatias nem itens, com a paginação' })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Entradas sem fatias nem itens, com thumbnailUrl (URL relativa da miniatura, ou null) e a paginação',
+  })
   @ApiResponse({ status: 400, description: 'BAD_REQUEST: consulta fora da forma' })
   @ApiResponse({ status: 401, description: 'UNAUTHORIZED: sem token' })
   list(@Query() query: QueryFlyerProDocumentsDto) {
@@ -116,7 +120,8 @@ export class FlyerProDocumentsController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Encarte com fatias, itens, cursor e estado do template',
+    description:
+      'Encarte com fatias, itens, cursor, estado do template e thumbnailUrl (URL relativa da miniatura, ou null)',
   })
   @ApiResponse({ status: 401, description: 'UNAUTHORIZED: sem token' })
   @ApiResponse({

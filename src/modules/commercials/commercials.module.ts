@@ -79,6 +79,7 @@ import { SpotPieceRenderer } from './spot/services/spot-piece-renderer';
 import { SharpSpotPieceRenderer } from './spot/services/spot-piece-sharp.renderer';
 import { BibleController } from './spot/bible.controller';
 import { SpotBibleService } from './spot/services/spot-bible.service';
+import { SpotBibleWardrobeService } from './spot/services/spot-bible-wardrobe.service';
 import { SpotBibleMasterViewService } from './spot/services/spot-bible-master-view.service';
 import { SpotBibleViewService } from './spot/services/spot-bible-view.service';
 import { BibleMasterViewProcessor } from './spot/processors/bible-master-view.processor';
@@ -113,6 +114,7 @@ import { SpotAssembleProcessor } from './spot/processors/spot-assemble.processor
 import { SpotAssemblyJobService } from './spot/services/spot-assembly-job.service';
 import { SpotLifecycleService } from './spot/services/spot-lifecycle.service';
 import { SpotRefundService } from './spot/services/spot-refund.service';
+import { SpotAutoRetakeService } from './spot/services/spot-auto-retake.service';
 import { SpotRoundFinisher } from './spot/services/spot-round-finisher';
 import { SpotRoundWatchdog } from './spot/services/spot-round-watchdog';
 import { SpotRoundOpener } from './spot/services/spot-round-opener';
@@ -291,6 +293,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotPieceArtService,
     { provide: SpotPieceRenderer, useClass: SharpSpotPieceRenderer },
     SpotBibleService,
+    SpotBibleWardrobeService,
     SpotBibleMasterViewService,
     SpotBibleViewService,
     BibleMasterViewProcessor,
@@ -313,6 +316,7 @@ import { McWindowPriceService } from './services/mc-window-price.service';
     SpotSpeechOperationService,
     SpotRoundOpener,
     SpotRoundFinisher,
+    SpotAutoRetakeService,
     SpotRoundWatchdog,
     SpotRefundService,
     SpotInspectionService,

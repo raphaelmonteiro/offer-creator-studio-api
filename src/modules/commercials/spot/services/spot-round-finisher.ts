@@ -6,6 +6,7 @@ import { reviewStatusFor } from '../domain/spot-review';
 import { McSpotCandidate } from '../entities/mc-spot-candidate.entity';
 import { McSpotExecution } from '../entities/mc-spot-execution.entity';
 import { McSpotVersion } from '../entities/mc-spot-version.entity';
+import { SpotAutoRetakeService } from './spot-auto-retake.service';
 import { ClipContext, SpotClipCandidateService } from './spot-clip-candidate.service';
 import { setSubmitted } from './spot-clip-asset';
 import { roundFailure } from './spot-clip-round-meta';
@@ -31,6 +32,7 @@ export class SpotRoundFinisher {
     private readonly ledger: SpotLedgerService,
     private readonly candidates: SpotClipCandidateService,
     private readonly executions: SpotExecutionService,
+    private readonly retakes: SpotAutoRetakeService,
   ) {}
 
   async finish(version: McSpotVersion, round: number): Promise<void> {
@@ -39,10 +41,13 @@ export class SpotRoundFinisher {
       .findBy({ versionId: version.id });
     const rows = all.filter((r) => r.round === round);
     if (rows.some((r) => r.status === 'pending' || r.status === 'generating')) return;
+    if (await this.retakes.open(version, rows)) return;
     const ready = rows.some((r) => r.status === 'ready');
     const failure = ready ? null : roundFailure(rows);
     const base = { spotId: version.spotId, versionId: version.id };
-    const unspent = ready ? null : await this.refundArgs(version.id, rows);
+    const unspent = ready
+      ? await this.lostRetake(version.id, rows)
+      : await this.refundArgs(version.id, rows);
     // D49: informativo; o `retry` revalida no servidor com a mesma regra (`findResettableTakes`)
     if (failure) {
       const resettable = await findResettableTakes(this.dataSource, version.id, round);
@@ -65,6 +70,15 @@ export class SpotRoundFinisher {
       }
       if (unspent) await this.refunds.refundUnstartedRound({ ...unspent, manager });
     });
+  }
+
+  /** A segunda tomada automática que falhou: o crédito dela volta (se não gastou), e a primeira segue em avaliação. */
+  private async lostRetake(versionId: string, rows: McSpotCandidate[]) {
+    const failed = rows.filter((r) => r.idx > 0 && r.status === 'failed');
+    if (failed.length === 0) return null;
+    const args = await this.refundArgs(versionId, failed);
+    const [execution] = args.executions;
+    return (execution?.meta as { retakeCredits?: number } | null)?.retakeCredits ? args : null;
   }
 
   /** D46: rodada sem tomada pronta e sem custo real em nenhuma chamada devolve os créditos do `confirm`. */

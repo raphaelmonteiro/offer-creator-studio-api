@@ -1,3 +1,4 @@
+import { SPOT_COMPOSE_TEXT_MAX } from './spot-compose-limits';
 import { isRecord } from './is-record';
 import { invalidParams } from './spot-invalid-params';
 import { hasXmlForbiddenChar } from './spot-piece-text';
@@ -30,8 +31,9 @@ export type SpotOperationParams =
 
 function text(value: unknown, field: string): string | undefined {
   if (value === undefined) return undefined;
-  if (typeof value !== 'string' || value.trim().length < 1 || value.trim().length > 140) {
-    throw invalidParams(`${field}: texto de 1 a 140 caracteres.`);
+  const max = SPOT_COMPOSE_TEXT_MAX.opening;
+  if (typeof value !== 'string' || value.trim().length < 1 || value.trim().length > max) {
+    throw invalidParams(`${field}: texto de 1 a ${max} caracteres.`);
   }
   return value.trim();
 }

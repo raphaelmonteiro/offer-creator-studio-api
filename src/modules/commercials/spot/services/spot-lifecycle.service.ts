@@ -145,6 +145,8 @@ export class SpotLifecycleService {
         attempt: () => '"attempt" + 1',
         errorCode: null,
         errorMessage: null,
+        // o prazo do estúdio (`MC_POLL_TIMEOUT_MS`) conta desta tentativa, não da primeira
+        startedAt: null,
         finishedAt: null,
       } as never);
     }

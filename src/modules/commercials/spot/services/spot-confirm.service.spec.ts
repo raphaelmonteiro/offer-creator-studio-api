@@ -4,7 +4,7 @@ process.env.MC_FORMATS = 'spot';
 process.env.MC_PIPELINE_PROVIDER = 'mock';
 
 describe('SpotConfirmService', () => {
-  it('produce: cobra os créditos COTADOS, abre 2 candidatos + 2 execuções e enfileira o worker', async () => {
+  it('produce: cobra os créditos COTADOS, abre 1 candidato + 1 execução e enfileira o worker', async () => {
     const { service, state, queue, saved } = setup();
     const result = await service.confirm('u1', 's1', dto);
     expect(result.replayed).toBe(false);
@@ -20,9 +20,8 @@ describe('SpotConfirmService', () => {
     const candidates = saved.filter((s) => s.entity === 'McSpotCandidate').map((s) => s.row);
     expect(candidates.map((c) => [c.round, c.idx, c.variant, c.status ?? 'pending'])).toEqual([
       [0, 0, 'apresenta/v0', 'pending'],
-      [0, 1, 'apresenta/v1', 'pending'],
     ]);
-    expect(saved.filter((s) => s.entity === 'McSpotExecution')).toHaveLength(2);
+    expect(saved.filter((s) => s.entity === 'McSpotExecution')).toHaveLength(1);
     expect(queue.publish).toHaveBeenCalledTimes(1);
     expect(queue.publish).toHaveBeenCalledWith(
       'mc.spot',
@@ -107,12 +106,9 @@ describe('SpotConfirmService', () => {
         patch: expect.objectContaining({ rounds: 3, ownCredits: 39 }),
       }),
     );
-    // só as 2 tomadas novas (rodada 2) são criadas; nada das rodadas anteriores é regravado
+    // só a tomada nova (rodada 2) é criada; nada das rodadas anteriores é regravado
     const candidates = saved.filter((s) => s.entity === 'McSpotCandidate').map((s) => s.row);
-    expect(candidates.map((c) => [c.round, c.idx])).toEqual([
-      [2, 0],
-      [2, 1],
-    ]);
+    expect(candidates.map((c) => [c.round, c.idx, c.variant])).toEqual([[2, 0, 'apresenta/v2']]);
   });
 
   it('gerar outro com uma rodada em andamento: 409 SPOT_INVALID_STATE, nunca duas rodadas simultâneas', async () => {
@@ -127,10 +123,10 @@ describe('SpotConfirmService', () => {
     expect(queue.publish).not.toHaveBeenCalled();
   });
 
-  it('o 3º gerar outro é refeito no confirm (422), mesmo com cotação antiga', async () => {
+  it('o 6º gerar outro é refeito no confirm (422), mesmo com cotação antiga', async () => {
     const { service, queue } = setup({
       quote: { operation: 'generate_another' },
-      version: { status: 'in_review', rounds: 3 },
+      version: { status: 'in_review', rounds: 6 },
     });
     expect(await fail(service.confirm('u1', 's1', dto))).toEqual({
       status: 422,

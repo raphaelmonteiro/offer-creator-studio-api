@@ -23,7 +23,7 @@ describe('SpotQuoteService: US$ da cotação no spot composto (D-17, C-13)', () 
 
     expect(saved[0].estimatedUsd).toBeGreaterThan(0);
     expect(view.estimateUsd).toBeGreaterThan(ceilCent(saved[0].estimatedUsd));
-    expect(view.composedEstimateUsd).toBe(2.44);
+    expect(view.composedEstimateUsd).toBe(1.24);
     expect(view).toMatchObject({ operation: 'produce', credits: expect.any(Number) });
   });
 
@@ -38,7 +38,7 @@ describe('SpotQuoteService: US$ da cotação no spot composto (D-17, C-13)', () 
 
     const view = await service.quote('u1', 's1', body);
 
-    expect(view.composedEstimateUsd).toBe(2.44);
+    expect(view.composedEstimateUsd).toBe(1.24);
   });
 
   it('generate_another: estimateUsd é o valor da rodada nova (clipes e inspeção), sem fala nem conferência', async () => {
@@ -51,8 +51,8 @@ describe('SpotQuoteService: US$ da cotação no spot composto (D-17, C-13)', () 
 
     const view = await service.quote('u1', 's1', { operation: 'generate_another' });
 
-    expect(saved[0].estimatedUsd).toBeCloseTo(2.406, 6);
-    expect(view.estimateUsd).toBe(2.41);
+    expect(saved[0].estimatedUsd).toBeCloseTo(1.203, 6);
+    expect(view.estimateUsd).toBe(1.21);
   });
 
   it('edit_script: estimateUsd segue o valor da operação, como na 1.10', async () => {
@@ -155,15 +155,15 @@ describe('SpotQuoteService: o valor final do vídeo em produce no spot composto 
   };
 
   it.each([
-    ['24,0 s e 360 letras: igual à estimativa guardada de 2,44', 24, 2.44],
-    ['26,0 s: 2,64', 26, 2.64],
-    ['22,5 s: 2,29', 22.5, 2.29],
-    ['24,04 s: 2,45, o centavo a mais do arredondamento para cima', 24.04, 2.45],
+    ['24,0 s e 360 letras: igual à estimativa guardada de 1,24', 24, 1.24],
+    ['26,0 s: 1,34', 26, 1.34],
+    ['22,5 s: 1,16', 22.5, 1.16],
+    ['24,12 s: 1,25, o centavo a mais do arredondamento para cima', 24.12, 1.25],
   ])('%s', async (_name, seconds, expected) => {
     const view = await finalValue(seconds);
 
     expect(view.estimateUsd).toBe(expected);
-    expect(view.composedEstimateUsd).toBe(2.44);
+    expect(view.composedEstimateUsd).toBe(1.24);
   });
 
   it('as letras entram na conta: 360 mais 3.000 letras de fala custam mais que 360, e a mesma duração', async () => {
@@ -182,8 +182,8 @@ describe('SpotQuoteService: o valor final do vídeo em produce no spot composto 
 
     const view = await service.quote('u1', 's1', { operation: 'produce' });
 
-    expect(view.estimateUsd).toBeGreaterThan(2.44);
-    expect(view.composedEstimateUsd).toBe(2.44);
+    expect(view.estimateUsd).toBeGreaterThan(1.24);
+    expect(view.composedEstimateUsd).toBe(1.24);
   });
 
   it('a cotação gravada continua a do motor (clipes e inspeção): o valor final não vai para a coluna estimatedUsd', async () => {
@@ -194,6 +194,6 @@ describe('SpotQuoteService: o valor final do vídeo em produce no spot composto 
 
     await service.quote('u1', 's1', { operation: 'produce' });
 
-    expect(saved[0].estimatedUsd).toBeCloseTo(2.406, 6);
+    expect(saved[0].estimatedUsd).toBeCloseTo(1.203, 6);
   });
 });

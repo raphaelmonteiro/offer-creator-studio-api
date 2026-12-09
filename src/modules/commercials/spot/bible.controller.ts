@@ -59,6 +59,17 @@ export class BibleController {
     return this.bible.patch(user.id, kitId, dto);
   }
 
+  @Post('wardrobe-suggestion')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Bíblia: preenche o figurino com a IA a partir da imagem' })
+  wardrobe(
+    @CurrentUser() user: { id: string },
+    @Param('kitId', ParseUUIDPipe) kitId: string,
+    @Body() dto: BibleRevisionDto,
+  ) {
+    return this.bible.suggestWardrobe(user.id, kitId, dto);
+  }
+
   @Post('master-view')
   @HttpCode(202)
   @ApiOperation({ summary: 'Bíblia: gera a rodada de candidatos da vista mestre' })

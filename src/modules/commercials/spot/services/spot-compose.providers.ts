@@ -3,12 +3,12 @@ import { McStorageService } from '../../services/mc-storage.service';
 import { SpotBackgroundAfterDelete } from './spot-background-after-delete';
 import { SpotBackgroundFilesService } from './spot-background-files.service';
 import { SpotCharacterCutoutService } from './spot-character-cutout.service';
-import { SpotCharacterCoverageService } from './spot-character-coverage.service';
 import { SpotComposeBackgroundRefCheck } from './spot-compose-background-ref.check';
 import { SpotComposeCharacterContextLoader } from './spot-compose-character-context.loader';
 import { SpotComposeClientContextLoader } from './spot-compose-client-context.loader';
 import { SpotComposeClientRefCheck } from './spot-compose-client-ref.check';
 import { SpotComposeDraftSaveService } from './spot-compose-draft-save.service';
+import { SpotComposeDraftDuplicateService } from './spot-compose-draft-duplicate.service';
 import { SpotComposeDraftService } from './spot-compose-draft.service';
 import { SpotComposeEvaluationService } from './spot-compose-evaluation.service';
 import { SpotComposeGalleryContextLoader } from './spot-compose-gallery-context.loader';
@@ -40,7 +40,6 @@ export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
   SpotComposeClientContextLoader,
   SpotComposeCharacterContextLoader,
   SpotComposeGalleryContextLoader,
-  SpotCharacterCoverageService,
   SpotComposeGalleryRefCheck,
   SpotComposeClientRefCheck,
   SpotComposeKitRefCheck,
@@ -82,6 +81,7 @@ export const SPOT_COMPOSE_PROVIDERS: Provider[] = [
   SpotComposeEvaluationService,
   SpotComposeDraftService,
   SpotComposeDraftSaveService,
+  SpotComposeDraftDuplicateService,
   SpotComposedArtAssetsService,
   SpotComposedArtUploadService,
 ];

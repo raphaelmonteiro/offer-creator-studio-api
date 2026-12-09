@@ -11,6 +11,7 @@ import {
   backgroundAttemptsLimit,
   backgroundBusy,
   backgroundLimitReached,
+  backgroundParentInvalid,
   backgroundPromptRefused,
 } from '../domain/spot-background-errors';
 import { backgroundBlock, type SpotBackgroundBlock } from '../domain/spot-background-limits';
@@ -87,8 +88,7 @@ export class SpotBackgroundRequestService {
     const same = await repo.findOneBy({ draftId, requestKey: request.requestKey });
     if (same) return { background: same, replayed: true };
     if (draft.spotId) throw draftConvertedError(draft.spotId);
-    const refusal = refuseBackgroundPrompt(request.prompt);
-    if (refusal) throw backgroundPromptRefused(refusal);
+    await this.checkSubject(manager, draftId, request);
     await expireStaleBackgrounds(manager, draftId, now);
     const attempts = await repo.find({ where: { draftId }, select: { id: true, status: true } });
     const block = backgroundBlock(attempts, config.aiBackgroundsMax);
@@ -100,12 +100,34 @@ export class SpotBackgroundRequestService {
         requestKey: request.requestKey,
         format: request.format,
         prompt: request.prompt,
+        parentId: request.parentId ?? null,
         status: 'generating',
         createdAt: now,
       }),
     );
     await this.publish(manager, background.id);
     return { background, replayed: false };
+  }
+
+  /**
+   * O fundo do zero passa pela recusa da descrição. No ajuste ela não vale ("tire as pessoas" é um pedido legítimo; as
+   * regras do que a IA não desenha vão no pedido ao provedor), mas o fundo de origem tem de ser um pronto desta peça no
+   * mesmo formato.
+   */
+  private async checkSubject(
+    manager: EntityManager,
+    draftId: string,
+    request: SpotBackgroundRequest,
+  ): Promise<void> {
+    if (!request.parentId) {
+      const refusal = refuseBackgroundPrompt(request.prompt);
+      if (refusal) throw backgroundPromptRefused(refusal);
+      return;
+    }
+    const parent = await manager
+      .getRepository(McSpotComposeBackground)
+      .findOneBy({ id: request.parentId, draftId, status: 'ready', format: request.format });
+    if (!parent) throw backgroundParentInvalid();
   }
 
   /**

@@ -24,11 +24,11 @@ describe('SPOT_COMPOSE_CARD_COVERED nas rotas de avaliação', () => {
         part: 3,
         elementId: COMPOSE_IDS.card(3),
         message:
-          'O card "Frango Assado" está embaixo do card "Cupim Bovino". Afaste os cards para criar o vídeo.',
-        blocksCreate: true,
+          'O card "Frango Assado" está embaixo do card "Cupim Bovino". Afaste os cards se quiser que os dois apareçam.',
+        blocksCreate: false,
       }),
     ]);
-    expect(result.canCreate).toBe(false);
+    expect(result.canCreate).toBe(true);
     expect(world.drafts).toHaveLength(0);
   });
 

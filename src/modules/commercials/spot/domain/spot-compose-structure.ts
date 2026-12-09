@@ -4,14 +4,17 @@ import type {
 } from '../dto/spot-compose-descriptor.dto';
 import type { SpotComposeElementDto } from '../dto/spot-compose-element.dto';
 import type { SpotComposeCardDto } from '../dto/spot-compose-card.dto';
+import type { SpotComposeOffersBlockDto } from '../dto/spot-compose-offers-block.dto';
 import type { SpotComposeCharacterBlockDto } from '../dto/spot-compose-character-block.dto';
 import type { SpotComposeBackgroundBlockDto } from '../dto/spot-compose-background-block.dto';
 import { SPOT_COMPOSE_ALIGNS, SpotComposeElementKind } from './spot-compose-descriptor';
 import { assertCharacterCutShape } from './spot-character-cut-shape';
+import { assertClientCardSnapshot } from './spot-compose-client-card-snapshot';
 import { composeInvalid } from './spot-compose-errors';
 import {
   SPOT_COMPOSE_FRAME_TOLERANCE,
   SPOT_COMPOSE_FREE_TEXTS_MAX,
+  SPOT_COMPOSE_IMAGES_MAX,
   SPOT_COMPOSE_TEXT_MAX,
 } from './spot-compose-limits';
 
@@ -26,13 +29,24 @@ const ELEMENTS_ALLOWED: Record<
   'header' | 'footer',
   Partial<Record<SpotComposeElementKind, number>>
 > = {
-  header: { logo: 1, slogan: 1, text: SPOT_COMPOSE_FREE_TEXTS_MAX },
-  footer: { address: 1, phone: 1, validity: 1, text: SPOT_COMPOSE_FREE_TEXTS_MAX },
+  header: {
+    logo: 1,
+    slogan: 1,
+    text: SPOT_COMPOSE_FREE_TEXTS_MAX,
+    image: SPOT_COMPOSE_IMAGES_MAX,
+  },
+  footer: {
+    address: 1,
+    phone: 1,
+    validity: 1,
+    text: SPOT_COMPOSE_FREE_TEXTS_MAX,
+    image: SPOT_COMPOSE_IMAGES_MAX,
+  },
 };
 
-const BLOCK_LABEL = { header: 'O topo', footer: 'O rodapé' } as const;
+const BLOCK_LABEL = { header: 'O cabeçalho', footer: 'O rodapé' } as const;
 
-const TEXT_KINDS_MAX: Record<Exclude<SpotComposeElementKind, 'logo'>, number> = {
+const TEXT_KINDS_MAX: Record<Exclude<SpotComposeElementKind, 'logo' | 'image'>, number> = {
   slogan: SPOT_COMPOSE_TEXT_MAX.slogan,
   text: SPOT_COMPOSE_TEXT_MAX.text,
   address: SPOT_COMPOSE_TEXT_MAX.address,
@@ -102,7 +116,7 @@ function assertBlock(
 ): void {
   if (block.type === 'background') assertBackground(block, path);
   if (block.type === 'header' || block.type === 'footer') assertElements(block, path);
-  if (block.type === 'offers') assertSpokenOrder(block.cards, path);
+  if (block.type === 'offers') assertOffers(block, path);
   if (block.type === 'character') assertCharacterCutShape(block, path);
   if (block.type === 'character') assertTouches(block, path, blocks);
 }
@@ -141,13 +155,22 @@ function assertElements(
   });
 }
 
-function assertElement(element: SpotComposeElementDto, path: string): void {
-  if (element.kind === 'logo') {
-    for (const field of ['text', 'color', 'size', 'align'] as const) {
-      if (element[field] !== undefined) {
-        composeInvalid(`${path}.${field}`, 'O logo não tem texto, cor, tamanho nem alinhamento.');
-      }
+/** O logo e a imagem: nada de texto; a imagem importada precisa dizer qual é. */
+function assertPictureElement(element: SpotComposeElementDto, path: string): void {
+  const what = element.kind === 'logo' ? 'O logo' : 'A imagem';
+  for (const field of ['text', 'color', 'size', 'align'] as const) {
+    if (element[field] !== undefined) {
+      composeInvalid(`${path}.${field}`, `${what} não tem texto, cor, tamanho nem alinhamento.`);
     }
+  }
+  if (element.kind === 'image' && element.imageId === undefined) {
+    composeInvalid(`${path}.imageId`, 'A imagem precisa dizer qual foto da galeria usa.');
+  }
+}
+
+function assertElement(element: SpotComposeElementDto, path: string): void {
+  if (element.kind === 'logo' || element.kind === 'image') {
+    assertPictureElement(element, path);
     return;
   }
   for (const field of ['text', 'color', 'size'] as const) {
@@ -179,6 +202,11 @@ function assertElement(element: SpotComposeElementDto, path: string): void {
 /** Texto de uma linha só (requisito "Textos de uma linha só" da 59): quebra de linha, tabulação e qualquer outro controle (U+0000 a U+001F e U+007F). */
 function hasControlChar(text: string): boolean {
   return [...text].some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f);
+}
+
+function assertOffers(block: SpotComposeOffersBlockDto, path: string): void {
+  assertSpokenOrder(block.cards, path);
+  assertClientCardSnapshot(block.style.clientCard, `${path}.style.clientCard`);
 }
 
 /** `spokenOrder` vai de 1 a n, sem repetir nem pular (os `null` ficam de fora da conta). */

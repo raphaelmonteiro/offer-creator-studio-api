@@ -239,3 +239,41 @@ describe('SpotBackgroundProcessor (custo e falhas do provedor real)', () => {
     });
   });
 });
+
+describe('SpotBackgroundProcessor: ajuste de um fundo gerado', () => {
+  let world: ProcessorWorld;
+  beforeEach(async () => {
+    world = await processorWorld();
+  });
+  afterEach(() => world.cleanup());
+
+  it('edita a imagem do fundo de origem, no tamanho do pedido, sem gerar uma nova', async () => {
+    const parent = world.seed({ format: '9:16' });
+    await world.processor.process({ backgroundId: parent.id });
+    const child = world.seed({
+      draftId: parent.draftId,
+      parentId: parent.id,
+      prompt: 'Deixe mais escuro',
+    });
+    const edit = jest.spyOn(world.provider, 'edit');
+    jest.mocked(world.provider.generate).mockClear();
+
+    await world.processor.process({ backgroundId: child.id });
+
+    expect(world.provider.generate).not.toHaveBeenCalled();
+    const [input] = edit.mock.calls[0];
+    expect(input.prompt).toContain('Mudança: Deixe mais escuro');
+    expect(await sharp(input.image).metadata()).toMatchObject({ width: 1088, height: 1936 });
+    expect(world.rows[1]).toMatchObject({ status: 'ready', width: 1080, height: 1920 });
+  });
+
+  it('sem o arquivo de origem a geração falha antes de qualquer gasto', async () => {
+    const parent = world.seed({ status: 'ready', imageUrl: '/uploads/nao-existe.png' });
+    const child = world.seed({ draftId: parent.draftId, parentId: parent.id });
+
+    await world.processor.process({ backgroundId: child.id });
+
+    expect(world.rows[1]).toMatchObject({ status: 'failed', failureCode: 'PROVIDER_ERROR' });
+    expect(world.ledger).toHaveLength(0);
+  });
+});

@@ -33,7 +33,7 @@ describe('SpotQuoteService: update_offer do spot composto com a arte recapturada
     expect(view.breakdown.map((line) => line.label)).toEqual(['clip', 'speech', 'check']);
     expect(view.blocked).toBeNull();
     expect(view.estimateUsd).toBeGreaterThan(0);
-    expect(view.composedEstimateUsd).toBe(2.44);
+    expect(view.composedEstimateUsd).toBe(1.24);
     expect(saved[0].params).toMatchObject({
       offerBeatId: OFFER_CARDS.macaroni,
       composedArtUploadId: OFFER_UPLOAD_ID,

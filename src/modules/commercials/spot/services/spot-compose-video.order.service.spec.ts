@@ -1,6 +1,5 @@
 import { HttpException } from '@nestjs/common';
 import { COMPOSE_IDS } from '../domain/spot-compose-descriptor.testutil';
-import { SpotRuleError } from '../domain/spot-errors';
 import { httpFailure, USER } from './spot-compose-draft.testutil';
 import { validRequest, VideoWorld, videoWorld } from './spot-compose-video.testutil';
 import { composedPng } from './spot-composed-art.testutil';
@@ -20,9 +19,6 @@ interface Step {
   alternative?: boolean;
   apply: (setup: Setup) => unknown;
 }
-
-const refuse = (code: string, details?: Record<string, unknown>) =>
-  new SpotRuleError(code, 'recusa de teste', details);
 
 /** As recusas da criação na ordem do requisito "Recusas antes de gastar" (D-16), da primeira à última. */
 const STEPS: Step[] = [
@@ -84,27 +80,10 @@ const STEPS: Step[] = [
     },
   },
   {
-    name: 'recorte que falha',
-    status: 422,
-    code: 'SPOT_CHARACTER_CUTOUT_FAILED',
-    apply: ({ world }) =>
-      world.coverage.assertUncovered.mockRejectedValue(refuse('SPOT_CHARACTER_CUTOUT_FAILED')),
-  },
-  {
-    name: 'personagem sobre o preço',
-    status: 422,
-    code: 'SPOT_REGION_INVALID',
-    alternative: true,
-    apply: ({ world }) =>
-      world.coverage.assertUncovered.mockRejectedValue(
-        refuse('SPOT_REGION_INVALID', { reason: 'CHARACTER_COVERS' }),
-      ),
-  },
-  {
     name: 'teto da qualidade',
     status: 422,
     code: 'SPOT_TIER_CEILING_EXCEEDED',
-    apply: ({ config }) => void (config.tierCeilingUsd = { economico: 2, premium: 7 }),
+    apply: ({ config }) => void (config.tierCeilingUsd = { economico: 1, premium: 7 }),
   },
 ];
 
@@ -147,9 +126,6 @@ describe('Recusas antes de gastar: a ordem de D-16, uma recusa por vez', () => {
         k >= indexOf('RENDER_UNAVAILABLE') ? 1 : 0,
       );
       expect(world.resolve).toHaveBeenCalledTimes(k >= indexOf('SPOT_TIER_UNAVAILABLE') ? 1 : 0);
-      expect(world.coverage.assertUncovered).toHaveBeenCalledTimes(
-        k >= indexOf('SPOT_CHARACTER_CUTOUT_FAILED') ? 1 : 0,
-      );
     },
   );
 
@@ -162,7 +138,6 @@ describe('Recusas antes de gastar: a ordem de D-16, uma recusa por vez', () => {
     );
 
     expect(refused.body.code).toBe('SPOT_TIER_CEILING_EXCEEDED');
-    expect(setup.world.coverage.assertUncovered).toHaveBeenCalledTimes(1);
     expect(setup.world.rows.spots).toEqual([]);
   });
 

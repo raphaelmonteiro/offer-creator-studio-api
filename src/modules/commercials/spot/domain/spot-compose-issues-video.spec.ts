@@ -6,7 +6,7 @@ import { speechExampleDescriptor } from './spot-compose-speech.testutil';
 
 const MESSAGE =
   'O vídeo passa do limite da qualidade escolhida. Tire uma oferta falada ou encurte o texto da abertura ou do fechamento.';
-const lowCeiling = () => composeConfigFixture({ tierCeilingUsd: { economico: 2, premium: 7 } });
+const lowCeiling = () => composeConfigFixture({ tierCeilingUsd: { economico: 1, premium: 7 } });
 
 describe('tierCeilingIssue (SPOT_TIER_CEILING_EXCEEDED)', () => {
   it('acima do teto: a pendência sem parte, em "tier", que bloqueia, e canCreate cai', () => {
@@ -28,7 +28,7 @@ describe('tierCeilingIssue (SPOT_TIER_CEILING_EXCEEDED)', () => {
     });
   });
 
-  it('abaixo do teto: o descritor de teste (26 s, US$ 2,60 de clipes) cabe no US$ 3 do Econômico', () => {
+  it('abaixo do teto: o descritor de teste (26 s, US$ 1,30 de clipe) cabe no US$ 3 do Econômico', () => {
     expect(tierCeilingIssue(composeIssueInput())).toEqual([]);
   });
 

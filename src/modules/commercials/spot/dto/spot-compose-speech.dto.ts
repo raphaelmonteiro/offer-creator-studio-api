@@ -6,7 +6,7 @@ import {
 } from '../domain/spot-compose-descriptor';
 import { SPOT_COMPOSE_TEXT_MAX } from '../domain/spot-compose-limits';
 
-/** Abertura ou fechamento: de 0 a 140 caracteres (texto vazio vale no rascunho) e a origem do texto. */
+/** Abertura ou fechamento: de 0 a 450 caracteres (texto vazio vale no rascunho) e a origem do texto. */
 export class SpotComposeSpeechLineDto {
   @IsString() @MaxLength(SPOT_COMPOSE_TEXT_MAX.opening) text: string;
   @IsIn(SPOT_COMPOSE_SPEECH_SOURCES) source: SpotComposeSpeechSource;

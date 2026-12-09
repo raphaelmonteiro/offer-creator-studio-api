@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
+import { CommercialsService } from '../../commercials.service';
 import { assertSpotFormatEnabled } from '../../domain/mc-pipeline.config';
 import { SpotCompiled } from '../domain/spot-compiled';
 import { SpotDocument } from '../domain/spot-document';
@@ -26,7 +27,6 @@ import { OperationContext, SpotOperationsService } from './spot-operations.servi
 import { SpotSpeechOperationService } from './spot-speech-operation.service';
 import { SpotRoundOpener } from './spot-round-opener';
 import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
-import { SpotCharacterCoverageService } from './spot-character-coverage.service';
 import { SpotLedgerService } from './spot-ledger.service';
 import { currentVersionOf, findOwnedSpot } from './spot-lookup';
 import { SpotCommandResult } from './spot-prepare.service';
@@ -39,7 +39,8 @@ const ROUND_OPERATIONS = ['produce', 'generate_another'];
 
 /**
  * `operations/confirm` (design 7.3 rota 11): consome a cotação UMA vez (CAS em `confirmedAt`;
- * repetir devolve o mesmo resultado com `replayed`), confere revisão (409 sem cobrança), refaz as
+ * repetir devolve o mesmo resultado com `replayed`, sem consultar o render), confere revisão (409
+ * sem cobrança), o render do worker (422 `RENDER_UNAVAILABLE`), refaz as
  * recusas de regra, cobra os créditos COTADOS, abre os N=2 candidatos e enfileira o worker, tudo
  * na mesma transação. Hoje confirma `produce` e `generate_another`; as operações que criam a
  * versão N+1 (`update_offer`, `edit_script`, `set_preset`, `set_region`) chegam nas tasks 1.15–1.18.
@@ -55,8 +56,8 @@ export class SpotConfirmService {
     private readonly providers: SpotClipProviderResolver,
     private readonly regions: SpotOperationsService,
     private readonly speech: SpotSpeechOperationService,
-    private readonly coverage: SpotCharacterCoverageService,
     private readonly composedOffer: SpotComposedOfferService,
+    private readonly commercials: CommercialsService,
   ) {}
 
   async confirm(userId: string, spotId: string, dto: SpotConfirmDto): Promise<SpotCommandResult> {
@@ -74,6 +75,8 @@ export class SpotConfirmService {
     if (quote.confirmedAt) return this.replay(spot);
     this.assertFresh(spot, quote, dto);
     try {
+      // worker sem o render do spot: recusa ANTES de cobrar e de abrir a rodada do clipe pago (change 63, D-4 (b))
+      await this.commercials.assertRenderAvailable('spot');
       const won = await this.run(spot, quote, dto);
       return won ? this.result(spot, false) : this.replay(spot);
     } catch (err) {
@@ -150,7 +153,6 @@ export class SpotConfirmService {
       beats: document.beats,
       mode: document.mode,
     });
-    await this.coverage.assertSpotUncovered(spot.userId, document);
     const round = roundCost({ document, audioMs: compiled.totalMs });
     this.providers.resolve(round.plan.engine.key);
     assertVersionCostCeiling({

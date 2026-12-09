@@ -302,3 +302,46 @@ describe('SpotBackgroundRequestService.request', () => {
     expect(broken.world.events).toContain('rollback');
   });
 });
+
+describe('SpotBackgroundRequestService.request: ajuste de um fundo gerado', () => {
+  /** Um fundo pronto 9:16 desta peça, já na tabela. */
+  const seedReady = (world: ReturnType<typeof setup>['world']) => {
+    const parent = backgroundRow({ draftId: world.draftId, status: 'ready' });
+    world.backgrounds.push(parent);
+    return parent;
+  };
+
+  it('grava o fundo de origem e aceita um pedido que a recusa barraria num fundo do zero', async () => {
+    const { world, ask } = setup();
+    const parent = seedReady(world);
+
+    const { background } = await ask({ parentId: parent.id, prompt: 'Tire as pessoas' });
+
+    expect(background).toMatchObject({ parentId: parent.id, prompt: 'Tire as pessoas' });
+  });
+
+  it('sem fundo de origem, a mesma descrição é recusada', async () => {
+    const { ask } = setup();
+
+    expect(await httpFailure(ask({ prompt: 'Tire as pessoas' }))).toMatchObject({
+      status: 422,
+      body: { code: 'SPOT_COMPOSE_BACKGROUND_PROMPT_REFUSED' },
+    });
+  });
+
+  it.each([
+    ['inexistente', () => randomUUID()],
+    ['de outro formato', (id: string) => id],
+  ])('fundo de origem %s: 422 PARENT_INVALID, sem job', async (_case, pick) => {
+    const { world, ask } = setup();
+    const parent = seedReady(world);
+
+    const failure = await httpFailure(ask({ parentId: pick(parent.id), format: '4:5' }));
+
+    expect(failure).toMatchObject({
+      status: 422,
+      body: { code: 'SPOT_COMPOSE_BACKGROUND_PARENT_INVALID' },
+    });
+    expect(world.queue.publish).not.toHaveBeenCalled();
+  });
+});

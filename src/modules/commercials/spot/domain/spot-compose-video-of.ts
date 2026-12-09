@@ -6,7 +6,7 @@ import type { SpotTier } from '../entities/mc-spot.entity';
 
 /** Por que a estimativa do vídeo não existe. */
 export type SpotComposeVideoUnavailableReason =
-  | 'no_spoken_offer'
+  | 'no_speech'
   | 'duration_out_of_range'
   | 'tier_unavailable';
 

@@ -81,6 +81,7 @@ describe('SpotBackgroundListService.list', () => {
       'height',
       'id',
       'imageUrl',
+      'parentId',
       'prompt',
       'status',
       'thumbUrl',

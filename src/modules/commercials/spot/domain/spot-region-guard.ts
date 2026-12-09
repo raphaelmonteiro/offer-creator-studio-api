@@ -92,8 +92,7 @@ function overlapMessage(region: SpotCoverageRegion, beats: SpotBeat[]): string {
  * atingido. Usada no `prepare`, na cotação, no `confirm` e no `PATCH draft`.
  *
  * No spot composto (`art.kind === 'composed'`, change 62) não vale: a janela é o retângulo do personagem, que pode
- * encostar num texto sem cobri-lo, e quem decide é a cobertura pela silhueta da 61
- * (`SpotCharacterCoverageService.assertSpotUncovered`, chamada no `prepare`, na cotação e no `confirm`).
+ * encostar num texto sem cobri-lo. Cobrir um preço ou um nome é só um aviso do rascunho (`characterCoversIssue`).
  */
 export function assertRegionFree(args: {
   region: SpotBox;

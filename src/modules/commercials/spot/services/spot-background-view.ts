@@ -7,6 +7,7 @@ export interface SpotBackgroundView {
   status: McSpotComposeBackground['status'];
   format: McSpotComposeBackground['format'];
   prompt: string;
+  parentId: string | null;
   imageUrl: string | null;
   thumbUrl: string | null;
   width: number | null;
@@ -22,6 +23,7 @@ export function backgroundView(row: McSpotComposeBackground): SpotBackgroundView
     status: row.status,
     format: row.format,
     prompt: row.prompt,
+    parentId: row.parentId,
     imageUrl: row.imageUrl,
     thumbUrl: row.thumbUrl,
     width: row.width,

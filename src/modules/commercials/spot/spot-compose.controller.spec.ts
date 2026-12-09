@@ -22,7 +22,7 @@ const user = { id: USER };
 
 function setup() {
   const world = composeWorld();
-  const controller = new SpotComposeController(world.service, world.saver);
+  const controller = new SpotComposeController(world.service, world.saver, {} as never);
   const res = { status: jest.fn() };
   const asRes = res as unknown as Response;
   const document = () => asDescriptorDto(composeDescriptorFixture());
@@ -126,11 +126,11 @@ describe('SpotComposeController', () => {
       const conflict = await httpFailure(controller.save(user, created.id, body(1)));
 
       for (const response of [created, read, put, checked]) {
-        expect(response.speech).toEqual({ estimatedS: 26.3, minS: 15, maxS: 30 });
+        expect(response.speech).toEqual({ estimatedS: 26.3, minS: 0, maxS: 30 });
         expect(response.video).toEqual({
-          estimateUsd: 2.64,
+          estimateUsd: 1.34,
           durationS: 26,
-          takes: 2,
+          takes: 1,
           ceilingUsd: 3,
           unavailableReason: null,
         });
@@ -164,7 +164,7 @@ describe('SpotComposeController', () => {
       });
 
       const economy = await controller.save(user, premium.id, body(1, { tier: 'economico' }));
-      expect(economy.video).toMatchObject({ estimateUsd: 2.64, takes: 2, unavailableReason: null });
+      expect(economy.video).toMatchObject({ estimateUsd: 1.34, takes: 1, unavailableReason: null });
     });
 
     it('um ponto só: trocar composeSpeechOf e composeVideoOf muda as quatro respostas, sem outra mudança', async () => {
@@ -213,12 +213,14 @@ describe('SpotComposeController', () => {
     const update = jest.spyOn(world.dataSource.getRepository(McSpotComposeDraft), 'update');
     const noOffers = document();
     noOffers.blocks = noOffers.blocks.filter((block) => block.type !== 'offers');
+    noOffers.speech.opening.text = '';
+    noOffers.speech.closing.text = '';
 
     const result = await controller.validate(user, {
       document: noOffers,
     } as ValidateSpotComposeDto);
 
-    expect(result.issues.map((issue) => issue.code)).toContain('SPOT_COMPOSE_SPOKEN_OFFER_MISSING');
+    expect(result.issues.map((issue) => issue.code)).toContain('SPOT_COMPOSE_SPEECH_MISSING');
     expect(result.canCreate).toBe(false);
     expect(Object.keys(result).sort()).toEqual(['canCreate', 'issues', 'speech', 'video']);
     expect(write).not.toHaveBeenCalled();
@@ -242,8 +244,8 @@ describe('SpotComposeController', () => {
       document: silent,
     } as ValidateSpotComposeDto);
 
-    expect(withSpeech.speech).toEqual({ estimatedS: 26.3, minS: 15, maxS: 30 });
-    expect(withoutSpeech.speech).toEqual({ estimatedS: 0, minS: 15, maxS: 30 });
+    expect(withSpeech.speech).toEqual({ estimatedS: 26.3, minS: 0, maxS: 30 });
+    expect(withoutSpeech.speech).toEqual({ estimatedS: 0, minS: 0, maxS: 30 });
     expect(world.drafts).toHaveLength(0);
   });
 
@@ -273,7 +275,7 @@ describe('SpotComposeController', () => {
     const crowded = document();
     crowded.blocks.forEach((block) => {
       if (block.type === 'background')
-        block.ai.generatedIds = Array.from({ length: 5 }, () => randomUUID());
+        block.ai.generatedIds = Array.from({ length: 16 }, () => randomUUID());
     });
 
     const failure = await httpFailure(
@@ -282,7 +284,7 @@ describe('SpotComposeController', () => {
 
     expect(failure).toMatchObject({
       status: 422,
-      body: { code: 'SPOT_COMPOSE_BACKGROUNDS_LIMIT', details: { max: 4, count: 5 } },
+      body: { code: 'SPOT_COMPOSE_BACKGROUNDS_LIMIT', details: { max: 15, count: 16 } },
     });
   });
 

@@ -46,6 +46,7 @@ export class BibleSheetPatchDto {
   @Type(() => BibleSheetItemDto)
   proportions?: BibleSheetItemDto | null;
   @IsOptional() @IsString() @MaxLength(300) subject?: string;
+  @IsOptional() @IsString() @MaxLength(300) subjectPt?: string;
 }
 
 export class BibleLexiconEntryDto {

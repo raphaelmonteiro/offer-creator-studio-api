@@ -9,7 +9,6 @@ import type { SpotComposeVideoRequest } from '../domain/spot-compose-video-body'
 import { assertTierAndMode } from '../domain/spot-planner';
 import type { McCharacterBibleVersion } from '../entities/mc-character-bible-version.entity';
 import type { McSpotComposeDraft } from '../entities/mc-spot-compose-draft.entity';
-import { SpotCharacterCoverageService } from './spot-character-coverage.service';
 import { SpotClipProviderResolver } from './spot-clip-provider.resolver';
 import { checkComposedArt } from './spot-composed-art-check';
 import { bibleNotApproved, findOwnedBible, findOwnedKit } from './spot-lookup';
@@ -23,7 +22,7 @@ export interface SpotComposePinnedCharacter {
 
 /**
  * As recusas da criação do vídeo que olham o mundo (D-16), nos dois trechos seguidos da ordem: render e arte, depois
- * ficha, qualidade, recorte e cobertura. Nenhuma grava nada nem chama o motor; as outras (revisão, hash, pendências e
+ * ficha e qualidade. Nenhuma grava nada nem chama o motor; as outras (revisão, hash, pendências e
  * teto) são conta do rascunho e ficam no serviço e em `spot-compose-video-gate.ts`.
  */
 @Injectable()
@@ -31,7 +30,6 @@ export class SpotComposeVideoChecks {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly commercials: CommercialsService,
-    private readonly coverage: SpotCharacterCoverageService,
     private readonly providers: SpotClipProviderResolver,
   ) {}
 
@@ -43,7 +41,7 @@ export class SpotComposeVideoChecks {
 
   /**
    * Ficha (`approved` ou `superseded` valem, `draft` e a que sumiu não: C-7), qualidade (o H3 Max sem adapter e o
-   * Premium desligado são 422 `SPOT_TIER_UNAVAILABLE`), recorte e cobertura pela silhueta (61), nesta ordem.
+   * Premium desligado são 422 `SPOT_TIER_UNAVAILABLE`), nesta ordem. O recorte em falha já é pendência que bloqueia.
    */
   async character(
     draft: McSpotComposeDraft,
@@ -66,7 +64,6 @@ export class SpotComposeVideoChecks {
       engines: config.engines,
     });
     this.providers.resolve(engine.key);
-    await this.coverage.assertUncovered(draft.userId, draft.document);
     return { kit, bible, origin };
   }
 }

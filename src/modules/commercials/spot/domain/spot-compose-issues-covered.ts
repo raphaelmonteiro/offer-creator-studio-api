@@ -1,5 +1,5 @@
 import { composeBlocksOf } from './spot-compose-blocks-of';
-import { composeIssue, SPOT_COMPOSE_PARTS, SpotComposeIssueRule } from './spot-compose-issue';
+import { composeWarning, SPOT_COMPOSE_PARTS, SpotComposeIssueRule } from './spot-compose-issue';
 import { rectOverlapArea } from './spot-compose-rect-overlap';
 
 /** Sobreposição de até esta área (frações da peça) não cobre: dois cards que só se tocam não são pendência (D-10). */
@@ -23,9 +23,9 @@ export const cardCoveredIssue: SpotComposeIssueRule = ({ document }) =>
           );
         return above
           ? [
-              composeIssue(
+              composeWarning(
                 'SPOT_COMPOSE_CARD_COVERED',
-                `O card "${below.name}" está embaixo do card "${above.name}". Afaste os cards para criar o vídeo.`,
+                `O card "${below.name}" está embaixo do card "${above.name}". Afaste os cards se quiser que os dois apareçam.`,
                 { part: SPOT_COMPOSE_PARTS.offers, blockId: block.id, elementId: below.id },
               ),
             ]

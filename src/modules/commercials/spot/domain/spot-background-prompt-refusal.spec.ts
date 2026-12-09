@@ -155,19 +155,19 @@ describe('spotBackgroundRefusalMessage: mensagens da D-7', () => {
   it.each([
     [
       { category: 'price', match: 'R$ 9,90' },
-      'O fundo não leva texto nem preço. Eles vão nos cards, no topo e no rodapé. Tire da descrição: "R$ 9,90".',
+      'O fundo não leva texto nem preço. Eles vão nos cards, no cabeçalho e no rodapé. Tire da descrição: "R$ 9,90".',
     ],
     [
       { category: 'text', match: 'frase' },
-      'O fundo não leva texto nem preço. Eles vão nos cards, no topo e no rodapé. Tire da descrição: "frase".',
+      'O fundo não leva texto nem preço. Eles vão nos cards, no cabeçalho e no rodapé. Tire da descrição: "frase".',
     ],
     [
       { category: 'logo', match: 'logo' },
-      'O fundo não leva logo. O logo do cliente vai no topo. Tire da descrição: "logo".',
+      'O fundo não leva logo. O logo do cliente vai no cabeçalho. Tire da descrição: "logo".',
     ],
     [
       { category: 'person', match: 'vendedor' },
-      'O fundo não leva pessoas. O personagem entra por cima, na parte 5. Tire da descrição: "vendedor".',
+      'O fundo não leva pessoas. O personagem entra por cima, na parte Personagem. Tire da descrição: "vendedor".',
     ],
   ] as const)('%j', (refusal, message) => {
     expect(spotBackgroundRefusalMessage({ ...refusal })).toBe(message);

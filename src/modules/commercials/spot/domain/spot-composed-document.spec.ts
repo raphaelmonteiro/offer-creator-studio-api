@@ -5,6 +5,7 @@ import {
   composeDescriptorFixture,
 } from './spot-compose-descriptor.testutil';
 import type { SpotComposeDescriptor } from './spot-compose-descriptor';
+import { placedCopy } from './spot-compose-image-copies.testutil';
 import { composedSpeechLines } from './spot-compose-speech';
 import { buildComposedSpotDocument, SpotComposedDocumentInput } from './spot-composed-document';
 import {
@@ -46,7 +47,7 @@ describe('buildComposedSpotDocument: Grade com 5 faladas', () => {
         descriptorHash: 'd'.repeat(64),
         foregroundAssetId: null,
         flatAssetId: COMPOSED_ASSETS.flatAssetId,
-        estimate: { usd: 2.44, durationS: 24 },
+        estimate: { usd: 1.24, durationS: 24 },
       },
     });
   });
@@ -57,7 +58,7 @@ describe('buildComposedSpotDocument: Grade com 5 faladas', () => {
       contextSource: 'composite',
       tier: 'economico',
       character: COMPOSED_CHARACTER,
-      plan: { preset: 'apresenta', candidatesPerRound: 2 },
+      plan: { preset: 'apresenta', candidatesPerRound: 1 },
       coverageMoments: [],
       finish: {
         vignette: false,
@@ -216,6 +217,28 @@ describe('buildComposedSpotDocument: bordas e variações', () => {
     descriptor.speech.opening.text = 'outra';
     expect(composeBlock(document.art.composed.descriptor, 'offers').cards[0].price).toBe('18,90');
     expect(document.art.composed.descriptor.speech.opening.text).not.toBe('outra');
+  });
+
+  it('Criar o vídeo com cópias soltas: o descritor congelado guarda o placed do card e nenhum placed nos outros', () => {
+    const descriptor = composeDescriptorFixture();
+    const cards = composeBlock(descriptor, 'offers').cards;
+    cards[1].imageCopies = { count: 3, placed: [placedCopy(2, 0.55, 0.6, 0.35)] };
+    cards[2].imageCopies = { count: 2 };
+    const { document } = build(descriptor);
+    const frozen = composeBlock(document.art.composed.descriptor, 'offers').cards;
+
+    expect(frozen[1].imageCopies).toEqual({
+      count: 3,
+      placed: [{ index: 2, x: 0.55, y: 0.6, w: 0.35 }],
+    });
+    expect(frozen[2].imageCopies).toEqual({ count: 2 });
+    expect(frozen.filter((_, position) => ![1, 2].includes(position))).toEqual(
+      cards.filter((_, position) => ![1, 2].includes(position)),
+    );
+    expect(frozen.some((card, position) => position !== 1 && card.imageCopies?.placed)).toBe(false);
+
+    cards[1].imageCopies.placed[0].x = 0.99;
+    expect(frozen[1].imageCopies.placed[0].x).toBe(0.55);
   });
 
   it('ofertas escondidas: sem beat de oferta e sem região de card; o topo e o rodapé seguem na cobertura', () => {

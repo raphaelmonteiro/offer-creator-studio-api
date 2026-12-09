@@ -1,6 +1,6 @@
 import { SpotRuleError } from './spot-errors';
 import { assertBeatsSpeakable } from './spot-beats';
-import { assertOfferCount } from './spot-document.builder';
+import { assertOfferCount, minOffersOf } from './spot-document.builder';
 import { SpotDocument } from './spot-document';
 import { assertTierAndMode } from './spot-planner';
 import { assertInitialWindowCoversCharacter, assertRegionFree } from './spot-region-guard';
@@ -32,7 +32,11 @@ export function assertDocumentPreparable(document: SpotDocument, offersMax: numb
   });
   // a janela inicial precisa cobrir o personagem da arte (B8, D53); sem caixa detectada não bloqueia
   assertInitialWindowCoversCharacter(document);
-  assertOfferCount(document.beats.filter((b) => b.kind === 'offer').length, offersMax);
+  assertOfferCount(
+    document.beats.filter((b) => b.kind === 'offer').length,
+    offersMax,
+    minOffersOf(document.art),
+  );
   assertBeatsSpeakable(document.beats);
   assertTierAndMode({
     tier: document.tier,
