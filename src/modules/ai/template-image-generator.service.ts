@@ -23,6 +23,11 @@ import {
   TEMPLATE_IMAGE_REPLY_SYSTEM_PROMPT,
   buildTemplateImageTranslationSystemPrompt,
 } from './prompts/template-image.prompts';
+import {
+  SOCIAL_IMAGE_REFERENCE_VISION_PROMPT,
+  SOCIAL_IMAGE_REPLY_SYSTEM_PROMPT,
+  buildSocialImageTranslationSystemPrompt,
+} from './prompts/social-image.prompts';
 import { slugify } from '../../common/utils/slugify';
 
 interface TemplateImageFormat {
@@ -42,6 +47,11 @@ interface TemplateImageResponse {
   imageUrl: string;
   assistantMessage: string;
   promptUsed: string;
+}
+
+/** Formatos do /social (presets `social-*`, `isV2SocialTemplate` no frontend). Os demais usam o prompt de encarte. */
+function isSocialFormat(type: string): boolean {
+  return type.startsWith('social-');
 }
 
 @Injectable()
@@ -96,6 +106,10 @@ export class TemplateImageGeneratorService {
       };
     }
 
+    // Arte social: prompt próprio, imagens numeradas e qualidade alta explícita.
+    const isSocial = isSocialFormat(format.type);
+    const imageQuality = isSocial ? ('high' as const) : undefined;
+
     // ── Step 1: Vision analysis of reference images ──────────────────────────
     // When reference images are provided, use the vision model to extract a
     // precise technical description BEFORE crafting the generation prompt.
@@ -109,7 +123,9 @@ export class TemplateImageGeneratorService {
       const visionContent: VisionPart[] = [
         {
           type: 'text',
-          text: TEMPLATE_IMAGE_REFERENCE_VISION_PROMPT,
+          text: isSocial
+            ? SOCIAL_IMAGE_REFERENCE_VISION_PROMPT
+            : TEMPLATE_IMAGE_REFERENCE_VISION_PROMPT,
         },
         ...userReferenceImages.slice(0, 3).map((img) => ({
           type: 'image_url' as const,
@@ -142,12 +158,27 @@ export class TemplateImageGeneratorService {
     const H = format.printHeightCm;
     const dimensionsCtx = `The template is ${W}×${H} cm (width×height).`;
 
-    const translationSystemPrompt = buildTemplateImageTranslationSystemPrompt({
-      dimensionsContext: dimensionsCtx,
-      templateHeightCm: H,
-      useEditEndpoint,
-      referenceStyleDescription,
-    });
+    // Entradas na ordem em que o serviço as envia: a versão anterior (se houver) vem antes das referências.
+    const socialInputImages = {
+      previousImage:
+        useEditEndpoint || (userReferenceImages.length > 0 && !!lastAssistantWithImage?.imageUrl),
+      referenceCount: useEditEndpoint ? 0 : userReferenceImages.length,
+    };
+
+    const translationSystemPrompt = isSocial
+      ? buildSocialImageTranslationSystemPrompt({
+          widthCm: W,
+          heightCm: H,
+          useEditEndpoint,
+          inputImages: socialInputImages,
+          referenceStyleDescription,
+        })
+      : buildTemplateImageTranslationSystemPrompt({
+          dimensionsContext: dimensionsCtx,
+          templateHeightCm: H,
+          useEditEndpoint,
+          referenceStyleDescription,
+        });
 
     const translationResponse = await callProductChat({
       openai: this.openai,
@@ -197,6 +228,7 @@ export class TemplateImageGeneratorService {
         imageMimeType: existingImageResponse.headers.get('content-type') || 'image/png',
         size,
         assetKind: 'template',
+        quality: imageQuality,
         mode: 'final',
         inputFidelity: this.models.imageInputFidelity,
       });
@@ -222,6 +254,7 @@ export class TemplateImageGeneratorService {
         images: editInputs,
         size,
         assetKind: 'template',
+        quality: imageQuality,
         mode: 'final',
         inputFidelity: this.models.imageInputFidelity,
       });
@@ -232,6 +265,7 @@ export class TemplateImageGeneratorService {
         prompt: enrichedPrompt,
         size,
         assetKind: 'template',
+        quality: imageQuality,
         mode: 'final',
       });
       generatedImage = generated.image;
@@ -259,7 +293,7 @@ export class TemplateImageGeneratorService {
       messages: [
         {
           role: 'system',
-          content: TEMPLATE_IMAGE_REPLY_SYSTEM_PROMPT,
+          content: isSocial ? SOCIAL_IMAGE_REPLY_SYSTEM_PROMPT : TEMPLATE_IMAGE_REPLY_SYSTEM_PROMPT,
         },
         {
           role: 'user',
