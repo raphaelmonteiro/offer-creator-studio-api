@@ -19,7 +19,7 @@ describe('readStructureAiConfig', () => {
         effort: 'medium',
         timeoutMs: 60_000,
         maxPerHour: 20,
-        maxHeroes: 12,
+        maxHeroes: 0,
         examples: 3,
       },
       warnings: [],
@@ -99,14 +99,29 @@ describe('readStructureAiConfig', () => {
     expect(text).toContain('FLYER_PRO_STRUCTURE_AI_EFFORT="alto" inválido; vale "medium"');
   });
 
-  it.each(['0', '-3', '2.5', 'NaN'])('prazo, teto por hora e destaques recusam "%s"', (value) => {
+  it.each(['0', '-3', '2.5', 'NaN'])('prazo e teto por hora recusam "%s"', (value) => {
     const { config, warnings } = read({
       FLYER_PRO_STRUCTURE_AI_TIMEOUT_MS: value,
       FLYER_PRO_STRUCTURE_AI_MAX_PER_HOUR: value,
-      FLYER_PRO_STRUCTURE_AI_MAX_HEROES: value,
     });
-    expect(config).toMatchObject({ timeoutMs: 60_000, maxPerHour: 20, maxHeroes: 12 });
-    expect(warnings).toHaveLength(3);
+    expect(config).toMatchObject({ timeoutMs: 60_000, maxPerHour: 20 });
+    expect(warnings).toHaveLength(2);
+  });
+
+  it.each(['-3', '2.5', 'NaN'])(
+    'destaques novos recusam "%s" e vale o padrão 0, com aviso',
+    (value) => {
+      const { config, warnings } = read({ FLYER_PRO_STRUCTURE_AI_MAX_HEROES: value });
+      expect(config).toMatchObject({ maxHeroes: 0 });
+      expect(warnings).toHaveLength(1);
+    },
+  );
+
+  it('destaques novos aceitam 0 (a IA não propõe destaque) sem aviso', () => {
+    expect(read({ FLYER_PRO_STRUCTURE_AI_MAX_HEROES: '0' })).toMatchObject({
+      config: { maxHeroes: 0 },
+      warnings: [],
+    });
   });
 
   it('EXAMPLES aceita 0 (desliga a leitura) e recusa o que passa de 10 ou é negativo', () => {

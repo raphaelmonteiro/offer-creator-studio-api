@@ -60,7 +60,8 @@ export const FLYER_PRO_LIMITS = {
   structureExamplesReadMax: 10,
   /** Padrões das variáveis `FLYER_PRO_STRUCTURE_AI_*`. */
   structureMaxPerHourDefault: 20,
-  structureMaxHeroesDefault: 12,
+  /** Destaques novos que a IA pode propor por padrão: nenhum (o 2×1 e o 2×2 ficam só com o operador). */
+  structureMaxHeroesDefault: 0,
   structureExamplesDefault: 3,
   structureTimeoutMsDefault: 60_000,
   /** O provedor real: teto de saída de `/responses` (o raciocínio conta) e a temperatura da família que a usa (A-13). */

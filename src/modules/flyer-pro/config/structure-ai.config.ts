@@ -71,7 +71,7 @@ export function readStructureAiConfig(
     maxHeroes: readInteger(config, logger, {
       name: 'MAX_HEROES',
       fallback: limits.structureMaxHeroesDefault,
-      min: 1,
+      min: 0,
     }),
     examples: readInteger(config, logger, {
       name: 'EXAMPLES',

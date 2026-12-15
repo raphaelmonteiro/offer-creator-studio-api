@@ -147,7 +147,7 @@ FLYER_PRO_STRUCTURE_AI_TIMEOUT_MS
 FLYER_PRO_STRUCTURE_AI_MAX_PER_HOUR
                                 # sugestões atendidas por encarte em 60 minutos (padrão 20); acima, 429 HOURLY_LIMIT
 FLYER_PRO_STRUCTURE_AI_MAX_HEROES
-                                # destaques novos por sugestão (padrão 12; os últimos são cortados)
+                                # destaques novos que a IA pode propor por sugestão (padrão 0: a IA não propõe destaque; os últimos são cortados)
 FLYER_PRO_STRUCTURE_AI_EXAMPLES # encartes anteriores do cliente usados como exemplo, de 0 a 10 (padrão 3; 0 desliga a leitura)
 # Encarte Pro: busca de fotos no Google (módulo flyer-pro, rotas B1 e B2, change 47) — bloco completo em .env.example; lidas uma vez, ao subir a API
 FLYER_PRO_PHOTO_SEARCH_PROVIDER # real (Serper, gasta crédito; padrão do código) | mock (sem rede e sem custo; padrão do compose local; valor desconhecido cai em mock)

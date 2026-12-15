@@ -25,7 +25,11 @@ describeIfE2eDb('POST /v1/flyer-pro/documents/:id/structure-suggestion (e2e)', (
   // O padrão da variável é `real`: o app deste spec sobe com o simulado, e a chave da OpenAI fica vazia no harness.
   let restoreEnv: () => void;
   beforeAll(() => {
-    restoreEnv = overrideEnv({ FLYER_PRO_STRUCTURE_AI_PROVIDER: 'mock' });
+    // O teto de destaques da IA padrão é 0; este spec pede 12 para exercer o caminho dos destaques do mock.
+    restoreEnv = overrideEnv({
+      FLYER_PRO_STRUCTURE_AI_PROVIDER: 'mock',
+      FLYER_PRO_STRUCTURE_AI_MAX_HEROES: '12',
+    });
   });
   afterAll(() => restoreEnv());
 
