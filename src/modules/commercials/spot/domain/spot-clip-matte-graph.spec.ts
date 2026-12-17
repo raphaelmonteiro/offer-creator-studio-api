@@ -31,6 +31,12 @@ describe('buildSpotMatteArgs (o matte do clipe do modo novo)', () => {
     expect(args[args.length - 1]).toBe('out.webm');
   });
 
+  it('codifica na velocidade que cabe no prazo da VM (realtime, cpu-used 6)', () => {
+    const args = buildSpotMatteArgs({ input: 'in.mp4', output: 'out.webm', keyColor: '#00B140' });
+    expect(args[args.indexOf('-deadline') + 1]).toBe('realtime');
+    expect(args[args.indexOf('-cpu-used') + 1]).toBe('6');
+  });
+
   it('o clipe com alfa é WebM', () => {
     expect(SPOT_MATTE_CLIP).toEqual({ extension: 'webm', mimeType: 'video/webm' });
   });

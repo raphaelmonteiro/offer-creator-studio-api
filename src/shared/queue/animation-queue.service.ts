@@ -129,6 +129,12 @@ export interface QueuePort {
  * Fila pg-boss sobre o Postgres existente (TDD ADR-01) — infraestrutura
  * compartilhada (plano-comerciais §11), extraída de modules/animations.
  */
+/**
+ * Filas que buscam job novo assim que uma vaga abre. Nas outras o pg-boss espera o lote buscado inteiro terminar, e no
+ * spot um recorte de minutos segurava o vídeo de quem chegou depois.
+ */
+const REFILL_QUEUES: ReadonlySet<QueueName> = new Set([QUEUES.MC_SPOT]);
+
 @Injectable()
 export class AnimationQueueService implements QueuePort, OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AnimationQueueService.name);
@@ -187,7 +193,12 @@ export class AnimationQueueService implements QueuePort, OnModuleInit, OnModuleD
     if (!this.boss) throw new Error(QUEUE_NOT_READY_MESSAGE);
     await this.boss.work<T>(
       queue,
-      { teamSize: concurrency, teamConcurrency: concurrency, newJobCheckIntervalSeconds: 2 },
+      {
+        teamSize: concurrency,
+        teamConcurrency: concurrency,
+        newJobCheckIntervalSeconds: 2,
+        ...(REFILL_QUEUES.has(queue) ? { teamRefill: true } : {}),
+      },
       async (job) => {
         if (!admit()) {
           // devolve o job para a fila sem executar — fica `queued` (retry do pg-boss)

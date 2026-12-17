@@ -2,6 +2,8 @@ import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import type { FfmpegRunner } from '../../../../shared/ffmpeg/ffmpeg-runner';
+import { FfmpegTimeoutError } from '../../../../shared/ffmpeg/ffmpeg-timeout.error';
+import { TerminalProviderError } from '../../../../shared/providers/provider-errors';
 import type { McCutoutQualityService } from '../../services/mc-cutout-quality.service';
 import { SpotComposedClipService } from './spot-composed-clip.service';
 
@@ -39,7 +41,7 @@ describe('SpotComposedClipService (matte e conferência do clipe do modo novo)',
     expect(args[args.indexOf('-i') + 1]).toBe(path.join(dir, 'conformed.mp4'));
     expect(args[args.indexOf('-filter_complex') + 1]).toContain('chromakey=color=0x0047BB');
     expect(args[args.length - 1]).toBe(path.join(dir, 'matte.webm'));
-    expect(options).toMatchObject({ durationMs: 2000 });
+    expect(options).toEqual({ durationMs: 2000, timeoutMs: 1_200_000 });
     expect(result.file.toString()).toBe('webm-com-alfa');
     expect(result.verdict).toEqual({ passed: true, reasons: [] });
   });
@@ -67,6 +69,22 @@ describe('SpotComposedClipService (matte e conferência do clipe do modo novo)',
       reasons: ['background_not_key', 'edge_fringe'],
     });
     expect(result.file.toString()).toBe('webm-com-alfa');
+  });
+
+  it('prazo estourado no matte é erro terminal: a rodada não repete o mesmo passe', async () => {
+    run.mockRejectedValue(new FfmpegTimeoutError(1_200_000));
+    const error = await matte().catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(TerminalProviderError);
+    expect(error).toMatchObject({
+      code: 'compile_failed',
+      message: 'Recorte do clipe: ffmpeg excedeu 1200s',
+    });
+  });
+
+  it('outra falha do ffmpeg sobe como veio, e o job ainda repete', async () => {
+    const crash = new Error('ffmpeg saiu com código 1');
+    run.mockRejectedValue(crash);
+    await expect(matte()).rejects.toBe(crash);
   });
 
   describe('deliver', () => {

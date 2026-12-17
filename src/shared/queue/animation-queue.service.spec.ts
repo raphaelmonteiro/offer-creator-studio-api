@@ -104,6 +104,19 @@ describe('AnimationQueueService — enfileiramento transacional', () => {
     });
   });
 
+  describe('subscribe', () => {
+    it.each([
+      [QUEUES.MC_SPOT, true],
+      [QUEUES.MC_INGEST, undefined],
+    ])('na fila %s, repor a vaga sem esperar o lote é %s', async (queue, teamRefill) => {
+      const service = new AnimationQueueService({ get: jest.fn() } as unknown as ConfigService);
+      const work = jest.fn().mockResolvedValue('worker-1');
+      (service as unknown as { boss: unknown }).boss = { work };
+      await service.subscribe(queue, 3, async () => undefined);
+      expect(work.mock.calls[0][1].teamRefill).toBe(teamRefill);
+    });
+  });
+
   describe('fila que não subiu (nenhuma flag que a liga está ativa)', () => {
     const idle = () => new AnimationQueueService({ get: jest.fn() } as unknown as ConfigService);
 

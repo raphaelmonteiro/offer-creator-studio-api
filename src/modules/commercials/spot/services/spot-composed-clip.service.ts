@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { FfmpegRunner } from '../../../../shared/ffmpeg/ffmpeg-runner';
+import { FfmpegTimeoutError } from '../../../../shared/ffmpeg/ffmpeg-timeout.error';
+import { TerminalProviderError } from '../../../../shared/providers/provider-errors';
 import type { McCutoutKeyColor } from '../../domain/mc-cutout-key';
 import { McCutoutQualityService } from '../../services/mc-cutout-quality.service';
 import { withCutoutVerdict } from '../domain/spot-clip-cutout-veto';
@@ -11,8 +13,8 @@ import { buildSpotMatteArgs, SPOT_MATTE_CLIP } from '../domain/spot-clip-matte-g
 import type { FramingResult } from '../domain/spot-framing';
 import type { IngestedClip } from './spot-ingest.service';
 
-/** Prazo do passe do VP9 com alfa sobre o clipe inteiro. */
-const MATTE_TIMEOUT_MS = 600_000;
+/** Prazo do passe do VP9 com alfa sobre o clipe inteiro: cabe nos 30 min do job, com folga para o resto do ingest. */
+const MATTE_TIMEOUT_MS = 1_200_000;
 
 /**
  * O clipe do modo "Compor a peça" depois do ingest (change 61, D-17): o matte da cor-chave (vídeo com alfa) e a
@@ -73,10 +75,7 @@ export class SpotComposedClipService {
   }): Promise<{ file: Buffer; verdict: CutoutVerdict }> {
     const { dir, conformed, keyColor, durationMs } = args;
     const output = path.join(dir, 'matte.webm');
-    await this.ffmpeg.run(buildSpotMatteArgs({ input: conformed, output, keyColor }), {
-      durationMs,
-      timeoutMs: MATTE_TIMEOUT_MS,
-    });
+    await this.encode(buildSpotMatteArgs({ input: conformed, output, keyColor }), durationMs);
     const report = await this.quality.verifyClips({
       clips: [{ sceneId: args.sceneId, idx: 0, path: conformed, durationMs }],
       keyColor,
@@ -86,5 +85,15 @@ export class SpotComposedClipService {
       file: await fs.readFile(output),
       verdict: { passed: report.passed, reasons: report.scenes.flatMap((scene) => scene.reasons) },
     };
+  }
+
+  /** Prazo estourado é terminal: a rodada fecha na hora, sem refazer o mesmo passe três vezes. */
+  private async encode(args: string[], durationMs: number): Promise<void> {
+    try {
+      await this.ffmpeg.run(args, { durationMs, timeoutMs: MATTE_TIMEOUT_MS });
+    } catch (err) {
+      if (!(err instanceof FfmpegTimeoutError)) throw err;
+      throw new TerminalProviderError(`Recorte do clipe: ${err.message}`, 'compile_failed');
+    }
   }
 }

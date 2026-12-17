@@ -11,6 +11,12 @@ import type { McCutoutKeyColor } from '../../domain/mc-cutout-key';
 /** Extensão e tipo do arquivo do clipe com alfa (o do modo atual é `mp4`, `video/mp4`). */
 export const SPOT_MATTE_CLIP = { extension: 'webm', mimeType: 'video/webm' } as const;
 
+/**
+ * Velocidade do VP9: o padrão do libvpx estourava o prazo na VM. No clipe real de 720p (2026-12-17), este par gastou
+ * cerca de um terço da CPU, com SSIM do alfa de 0,997 contra 0,999 do padrão.
+ */
+const VP9_SPEED_ARGS = ['-deadline', 'realtime', '-cpu-used', '6'];
+
 /** Argumentos do ffmpeg que gravam `output` (WebM com alfa) a partir do clipe conformado `input` sobre `keyColor`. */
 export function buildSpotMatteArgs(args: {
   input: string;
@@ -43,6 +49,7 @@ export function buildSpotMatteArgs(args: {
     '30',
     '-row-mt',
     '1',
+    ...VP9_SPEED_ARGS,
     '-c:a',
     'libopus',
     '-b:a',

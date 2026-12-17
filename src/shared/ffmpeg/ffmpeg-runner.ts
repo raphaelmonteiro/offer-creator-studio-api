@@ -4,6 +4,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
+import { FfmpegTimeoutError } from './ffmpeg-timeout.error';
 
 /** Timeout padrão de um passe de render (o job volta à fila via pg-boss se estourar). */
 export const DEFAULT_RENDER_TIMEOUT_MS = 5 * 60 * 1000;
@@ -137,7 +138,7 @@ export class FfmpegRunner {
       });
       const timer = setTimeout(() => {
         child.kill('SIGKILL');
-        reject(new Error(`ffmpeg excedeu ${timeoutMs / 1000}s`));
+        reject(new FfmpegTimeoutError(timeoutMs));
       }, timeoutMs);
 
       let stderr = '';
