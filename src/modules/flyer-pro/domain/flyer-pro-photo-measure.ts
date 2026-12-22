@@ -1,6 +1,6 @@
 import type { ProductBox } from '../../../shared/image/product-box';
 import type { CanonicalUnit } from '../../ai/ean/gtin.util';
-import type { PackageType } from '../../ai/metadata/product-metadata.schema';
+import { PackageType, PackageTypeSchema } from '../../ai/metadata/product-metadata.schema';
 
 /**
  * A medida da foto de um item (change 71): a caixa do produto e o fundo (`ProductBox`), mais a quantidade e a embalagem
@@ -21,4 +21,9 @@ export interface PhotoMeasure extends ProductBox {
   galleryImageId: string;
   quantity: PhotoQuantity | null;
   packageType: PhotoPackageType | null;
+}
+
+export function packageTypeOf(value: unknown): PhotoPackageType | null {
+  const parsed = PackageTypeSchema.safeParse(value);
+  return parsed.success && parsed.data !== 'desconhecido' ? parsed.data : null;
 }

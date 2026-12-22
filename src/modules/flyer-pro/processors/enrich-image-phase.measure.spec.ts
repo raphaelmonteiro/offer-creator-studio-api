@@ -1,5 +1,6 @@
 import { callContext, itemInput } from '../providers/flyer-pro-enrich.testutil';
-import { EnrichImagePhase, PHOTO_MEASURE_CONCURRENCY } from './enrich-image-phase';
+import { PHOTO_MEASURE_CONCURRENCY } from '../services/flyer-pro-image-size.service';
+import { EnrichImagePhase } from './enrich-image-phase';
 
 const items = Array.from({ length: 16 }, (_, index) =>
   itemInput(`PRODUTO ${index}`, { id: `p-${index}` }),

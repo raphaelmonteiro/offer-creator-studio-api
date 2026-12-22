@@ -50,6 +50,7 @@ import { FlyerProImageLinkService } from './services/flyer-pro-image-link.servic
 import { FlyerProImportsService } from './services/flyer-pro-imports.service';
 import { FlyerProItemsService } from './services/flyer-pro-items.service';
 import { FlyerProPhotoDownloadService } from './services/flyer-pro-photo-download.service';
+import { FlyerProPhotoMeasureService } from './services/flyer-pro-photo-measure.service';
 import { FlyerProPhotoSearchService } from './services/flyer-pro-photo-search.service';
 import { FlyerProPhotoSearchStore } from './services/flyer-pro-photo-search-store';
 import { FlyerProSetupService } from './services/flyer-pro-setup.service';
@@ -106,6 +107,7 @@ import { FlyerProTemplatesService } from './services/flyer-pro-templates.service
     FlyerProStructureSuggestionService,
     FlyerProPhotoSearchService,
     FlyerProPhotoDownloadService,
+    FlyerProPhotoMeasureService,
     FlyerProJobsService,
     FlyerProEnrichCommitter,
     FlyerProEnrichProcessor,
