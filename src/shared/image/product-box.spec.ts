@@ -1,3 +1,6 @@
+import { promises as fs } from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import * as sharp from 'sharp';
 import { jpegOf, pngOf, textBytes } from './image-fixtures.testutil';
 import { productBoxOf, ProductBox } from './product-box';
@@ -91,7 +94,7 @@ describe('productBoxOf', () => {
     expectBox(found, { x: 0.3267, y: 0.094, w: 0.3466, h: 0.312 });
   });
 
-  it('foto maior que o lado da medida é medida em cópia menor, com as mesmas frações', async () => {
+  it('foto maior que o lado da medida: a caixa sai nas mesmas frações', async () => {
     const photo = await productPhoto({
       width: 3000,
       height: 300,
@@ -102,7 +105,15 @@ describe('productBoxOf', () => {
   });
 
   it('lê do disco pelo caminho do arquivo', async () => {
-    expect(await productBoxOf(await jpegOf(40, 20))).toEqual({ box: WHOLE, background: 'scene' });
+    const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'product-box-'));
+    const file = path.join(folder, 'foto.jpg');
+    try {
+      await fs.writeFile(file, await jpegOf(40, 20));
+
+      expect(await productBoxOf(file)).toEqual({ box: WHOLE, background: 'scene' });
+    } finally {
+      await fs.rm(folder, { recursive: true, force: true });
+    }
   });
 
   it.each([

@@ -113,6 +113,7 @@ describeIfE2eDb('migration da medida da foto (schema temporário do banco de e2e
 
     await migration.up(runner);
 
-    expect((await catalogNow()).columns).toContain(NEW_COLUMNS[0]);
+    const added = (await catalogNow()).columns.filter((column) => NEW_COLUMNS.includes(column));
+    expect(added).toEqual([NEW_COLUMNS[0]]);
   });
 });

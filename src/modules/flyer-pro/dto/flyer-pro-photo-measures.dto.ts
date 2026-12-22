@@ -3,7 +3,7 @@ import { ArrayMaxSize, ArrayMinSize, IsArray, IsUUID } from 'class-validator';
 import { FLYER_PRO_LIMITS } from '../domain/flyer-pro.limits';
 
 /**
- * O pedido da medida das fotos (change 71). O pipe global pula o corpo `{}`: o serviço confere a lista à mão.
+ * O pedido da medida das fotos (change 71). O pipe global pula o corpo `{}`: o controller confere a lista à mão.
  */
 export class PhotoMeasuresDto {
   @ApiProperty({

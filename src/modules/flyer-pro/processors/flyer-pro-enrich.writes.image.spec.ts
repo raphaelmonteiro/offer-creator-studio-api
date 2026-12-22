@@ -82,6 +82,7 @@ describe('veredito da foto → o que o job grava (tabela do design.md)', () => {
     const planned = write({ ...apply(), measure } as ImageVerdict);
 
     expect(planned?.write.sql).toMatch(/"imageMeasure" = \$\d+::jsonb/);
+    expect(planned?.write.params).toContain(JSON.stringify(measure));
     expect(planned?.columns.imageMeasure).toEqual(measure);
   });
 

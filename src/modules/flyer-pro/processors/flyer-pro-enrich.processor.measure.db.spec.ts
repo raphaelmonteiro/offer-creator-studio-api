@@ -98,6 +98,7 @@ describeIfE2eDb('processador do job: a medida da foto aplicada (banco de e2e)', 
     };
     expect(applied.length).toBeGreaterThan(0);
     expect(applied.map((row) => row.imageMeasure)).toEqual(applied.map(() => measure));
+    expect(others.length).toBeGreaterThan(0);
     expect(others.map((row) => row.imageMeasure)).toEqual(others.map(() => null));
   });
 

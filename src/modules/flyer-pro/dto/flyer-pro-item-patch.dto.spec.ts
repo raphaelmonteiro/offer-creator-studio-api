@@ -78,7 +78,7 @@ describe('FlyerProItemPatchDto (só a forma, 400)', () => {
     expect(await upsertOf({ importId: 12 })).toEqual(['items']);
   });
 
-  it('imageMeasure passa pelo DTO com qualquer valor: a forma é do validador de domínio (422)', async () => {
+  it('imageMeasure passa pelo DTO mesmo fora da forma: o pipe não a confere', async () => {
     for (const imageMeasure of [null, { background: 'plain' }, 'medida', 3, []]) {
       expect(await upsertOf({ imageMeasure })).toEqual([]);
     }
