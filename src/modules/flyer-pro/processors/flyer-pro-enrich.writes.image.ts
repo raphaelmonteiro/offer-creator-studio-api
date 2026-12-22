@@ -21,6 +21,7 @@ const NO_PHOTO = {
   imageWidth: null,
   imageHeight: null,
   imageOrigin: null,
+  imageMeasure: null,
 };
 
 /** A foto aplicada, como a revisão a guarda. */
@@ -44,7 +45,7 @@ function imageReviewOf(
   return fitReasons(review(ctx, { ...extra, suggestion }));
 }
 
-/** As colunas de uma foto aplicada pelo job: a imagem da Galeria, a origem `match` e a revisão com o placar. */
+/** As colunas de uma foto aplicada pelo job: a imagem da Galeria e a medida dela, a origem `match` e a revisão. */
 function appliedPhotoColumns(verdict: ImageApply, ctx: WriteContext) {
   const { photo } = verdict;
   const applied = {
@@ -58,6 +59,7 @@ function appliedPhotoColumns(verdict: ImageApply, ctx: WriteContext) {
     imageWidth: photo.width,
     imageHeight: photo.height,
     imageOrigin: 'match',
+    imageMeasure: verdict.measure ?? null,
     imageStatus: 'applied',
     imageReview: imageReviewOf(ctx, {
       eanStatus: verdict.eanStatus ?? null,

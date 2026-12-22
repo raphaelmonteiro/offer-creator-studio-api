@@ -22,6 +22,7 @@ const JSONB_COLUMNS: ReadonlySet<string> = new Set([
   'categoryReview',
   'spellReview',
   'imageReview',
+  'imageMeasure',
 ]);
 export type Guard = (param: (value: unknown) => string) => string;
 

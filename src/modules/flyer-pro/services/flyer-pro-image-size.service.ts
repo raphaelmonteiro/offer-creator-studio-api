@@ -17,6 +17,8 @@ export interface MeasureOptions {
   offline?: boolean;
 }
 
+/** Quantas fotos se medem ao mesmo tempo (D-orq-2, PV-11): a de fora do disco é baixada inteira na memória. */
+export const PHOTO_MEASURE_CONCURRENCY = 4;
 /** Prazo do download de uma foto de fora (A-11). */
 export const MEASURE_DOWNLOAD_TIMEOUT_MS = 10_000;
 /** Teto do download: o mesmo do envio de arquivo (50 MB). */
@@ -42,12 +44,16 @@ export class FlyerProImageSizeService {
   constructor(private readonly config: ConfigService) {}
 
   async measure(url: string, options: MeasureOptions = {}): Promise<ImageSize | null> {
+    const input = await this.open(url, options);
+    return input === null ? null : sizeOf(input);
+  }
+
+  /** O arquivo da foto: o caminho no disco, quando é do próprio servidor, ou os bytes baixados; `null` sem como ler. */
+  async open(url: string, options: MeasureOptions = {}): Promise<string | Buffer | null> {
     const source = this.sourceOf(url, options.offline === true);
     if (source.kind === 'refused') return null;
-    if (source.kind === 'disk' && (await isFile(source.file))) return sizeOf(source.file);
-    if (options.offline) return null;
-    const downloaded = await this.download(url, options.signal);
-    return downloaded ? sizeOf(downloaded) : null;
+    if (source.kind === 'disk' && (await isFile(source.file))) return source.file;
+    return options.offline ? null : this.download(url, options.signal);
   }
 
   /** O caminho do arquivo sob o `UPLOAD_DEST` quando a URL é do próprio servidor; senão, baixar (ou recusar). */

@@ -1,5 +1,6 @@
 import type { AiUsageCollector } from '../../ai/utils/ai-usage';
 import type { EnrichStep } from '../domain/flyer-pro-job.types';
+import type { PhotoMeasure } from '../domain/flyer-pro-photo-measure';
 
 /**
  * A porta do provedor do job de enriquecimento (change 28): o processador só fala com ela, nunca com os serviços de IA
@@ -104,6 +105,8 @@ export interface ImageApply {
   itemId: string;
   action: 'apply';
   photo: ImageCandidateVerdict & { width: number; height: number };
+  /** A medida da foto (change 71), posta pelo gravador antes de gravar; não vem do provedor. */
+  measure?: PhotoMeasure | null;
   eanStatus?: ImageEanStatus;
 }
 

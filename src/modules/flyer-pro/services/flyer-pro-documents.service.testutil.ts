@@ -94,6 +94,7 @@ export function itemRow(over: Partial<FlyerProItem> = {}): FlyerProItem {
     imageOrigin: null,
     imageStatus: 'none',
     imageReview: null,
+    imageMeasure: null,
     spellReview: null,
     imported: null,
     importId: null,

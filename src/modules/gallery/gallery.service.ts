@@ -90,6 +90,10 @@ export class GalleryService implements OnModuleInit {
           "updatedAt" TIMESTAMP NOT NULL DEFAULT now()
         )
       `);
+      // A medida da foto (change 71): fora da entidade, para não sair nas respostas da Galeria.
+      await this.dataSource.query(
+        'ALTER TABLE gallery_images ADD COLUMN IF NOT EXISTS measure jsonb',
+      );
     } catch (error) {
       this.logger.error(`Falha ao garantir schema da galeria: ${(error as Error).message}`);
     }

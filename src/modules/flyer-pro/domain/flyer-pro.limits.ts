@@ -75,4 +75,6 @@ export const FLYER_PRO_LIMITS = {
   photoSmallSidePx: 300,
   /** O `resultId` do download da foto escolhida (de 1 a 64 caracteres; o real é `r<n>`, B2 do contrato). */
   photoResultIdMaxLength: 64,
+  /** Fotos por pedido de medida (`POST /flyer-pro/photo-measures`, change 71). */
+  photoMeasureMax: 50,
 } as const;

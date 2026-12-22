@@ -16,6 +16,7 @@ const GALLERY_COLUMNS = [
   'metadata_error',
   'embedding',
   'metadata_embedding',
+  'measure',
 ];
 
 /** Cada cenário monta um banco `_e2e` temporário próprio, criado e apagado aqui; o `chroma_x_e2e` não é tocado. */
@@ -69,7 +70,7 @@ describeIfE2eDb('Montagem do banco de e2e (banco _e2e temporário)', () => {
     const columns = await sources[0].query(
       `SELECT column_name FROM information_schema.columns WHERE table_name = 'gallery_images'`,
     );
-    expect(columns).toHaveLength(14);
+    expect(columns).toHaveLength(15);
     expect(columns.map((c: { column_name: string }) => c.column_name)).toEqual(
       expect.arrayContaining(GALLERY_COLUMNS),
     );
@@ -136,12 +137,20 @@ describeIfE2eDb('Montagem do banco de e2e (banco _e2e temporário)', () => {
     const columns = await dataSource.query(
       `SELECT column_name FROM information_schema.columns WHERE table_name = 'gallery_images'`,
     );
-    expect(columns).toHaveLength(14);
+    expect(columns).toHaveLength(15);
+    expect(columns.map((c: { column_name: string }) => c.column_name)).toEqual(
+      expect.arrayContaining(GALLERY_COLUMNS),
+    );
     const images = await dataSource.query(
-      `SELECT id, filename, metadata_status FROM gallery_images`,
+      `SELECT id, filename, metadata_status, measure FROM gallery_images`,
     );
     expect(images).toEqual([
-      { id: '11111111-1111-4111-8111-111111111111', filename: 'velha.png', metadata_status: null },
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        filename: 'velha.png',
+        metadata_status: null,
+        measure: null,
+      },
     ]);
   });
 

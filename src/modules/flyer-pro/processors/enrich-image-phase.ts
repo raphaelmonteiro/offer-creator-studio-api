@@ -12,16 +12,16 @@ import type {
   EnrichItemInput,
   ImageVerdict,
 } from '../providers/flyer-pro-enrich.port';
-import type { FlyerProImageSizeService } from '../services/flyer-pro-image-size.service';
+import {
+  FlyerProImageSizeService,
+  PHOTO_MEASURE_CONCURRENCY,
+} from '../services/flyer-pro-image-size.service';
 
 /** O que a fase usa da busca de fotos do encarte (`FlyerEanResolutionService`). */
 export type ImageSearchApi = Pick<FlyerEanResolutionService, 'findImages'>;
 /** A busca por nome depende do embedding: é ele que diz se ela está disponível. */
 export type NameSearchApi = Pick<GalleryEmbeddingService, 'isEnabled'>;
 export type PhotoSizeApi = Pick<FlyerProImageSizeService, 'measure'>;
-
-/** Quantas fotos o lote mede ao mesmo tempo (D-orq-2, PV-11). */
-export const PHOTO_MEASURE_CONCURRENCY = 4;
 
 /**
  * A fase de fotos do provedor real (U2.6): chama a busca de fotos do encarte (EAN, nome já escolhido e casamento por

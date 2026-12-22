@@ -51,6 +51,7 @@ describe('veredito da foto → o que o job grava (tabela do design.md)', () => {
       imageOrigin: 'match',
       imageStatus: 'applied',
     });
+    expect(planned?.columns.imageMeasure).toBeNull();
     expect(reviewOf(planned!.columns)).toMatchObject({
       eanStatus: 'gallery',
       applied: { score: 1, reasons: ['EAN igual'], isClientPreferred: false },
@@ -68,10 +69,21 @@ describe('veredito da foto → o que o job grava (tabela do design.md)', () => {
       imageWidth: null,
       imageHeight: null,
       imageOrigin: null,
+      imageMeasure: null,
     });
     const { suggestion } = reviewOf(planned!.columns);
     expect(suggestion).toMatchObject({ status: 'pending' });
     expect(suggestion?.candidates.map((c) => c.galleryImageId)).toEqual(['g1']);
+  });
+
+  it('apply com a foto medida: a medida vai para imageMeasure como texto jsonb', () => {
+    const measure = { galleryImageId: 'g1', box: { x: 0, y: 0, w: 1, h: 1 }, background: 'scene' };
+
+    const planned = write({ ...apply(), measure } as ImageVerdict);
+
+    expect(planned?.write.sql).toMatch(/"imageMeasure" = \$\d+::jsonb/);
+    expect(planned?.write.params).toContain(JSON.stringify(measure));
+    expect(planned?.columns.imageMeasure).toEqual(measure);
   });
 
   it('review com 3 candidatas: pendentes, sem foto, até 3 (a quarta é cortada)', () => {
@@ -135,6 +147,7 @@ describe('veredito da foto → o que o job grava (tabela do design.md)', () => {
       [
         'galleryImageId',
         'imageHeight',
+        'imageMeasure',
         'imageOrigin',
         'imageReview',
         'imageStatus',

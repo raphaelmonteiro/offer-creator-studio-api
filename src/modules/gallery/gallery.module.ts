@@ -4,6 +4,7 @@ import { GalleryImage } from './entities/gallery-image.entity';
 import { GalleryFolder } from './entities/gallery-folder.entity';
 import { GalleryService } from './gallery.service';
 import { GalleryPhotoImportService } from './gallery-photo-import.service';
+import { GalleryPhotoMeasureService } from './gallery-photo-measure.service';
 import { GalleryController } from './gallery.controller';
 import { GalleryProductsController } from './gallery-products.controller';
 import { ClientPreferredImagesService } from './client-preferred-images.service';
@@ -23,7 +24,13 @@ import { UploadsModule } from '../uploads/uploads.module';
     GalleryProductLinkService,
     GalleryPhotoImportService,
     GalleryProductInfoService,
+    GalleryPhotoMeasureService,
   ],
-  exports: [GalleryService, GalleryProductLinkService, GalleryPhotoImportService],
+  exports: [
+    GalleryService,
+    GalleryProductLinkService,
+    GalleryPhotoImportService,
+    GalleryPhotoMeasureService,
+  ],
 })
 export class GalleryModule {}

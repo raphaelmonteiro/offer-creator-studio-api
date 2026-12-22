@@ -7,6 +7,7 @@ import { canonicallyEqual } from './flyer-pro-canonical';
 import { FlyerProItemIssue } from './flyer-pro.errors';
 import { FLYER_PRO_LIMITS } from './flyer-pro.limits';
 import { IMAGE_GROUP_KEYS, ItemDraft, ItemFieldKey } from './flyer-pro-item.types';
+import { isPhotoMeasure } from './flyer-pro-photo-measure';
 import { isSent } from './flyer-pro-presence';
 import { priceIssueCode } from './flyer-pro-price-rules';
 import { jsonBytes } from './flyer-pro-slices';
@@ -56,6 +57,7 @@ const VALUE_CHECKS: ReadonlyArray<[ItemFieldKey, (value: unknown) => string | nu
   ['unit', (v) => (oneOf(FLYER_PRO_UNITS, v) ? null : 'UNIT_UNKNOWN')],
   ['category', (v) => (oneOf(FLYER_PRO_CATEGORIES, v) ? null : 'CATEGORY_UNKNOWN')],
   ['ean', (v) => (isEan(v as string) ? null : 'EAN_FORMAT')],
+  ['imageMeasure', (v) => (isPhotoMeasure(v) ? null : 'IMAGE_MEASURE_INVALID')],
 ];
 
 const isEan = (value: string): boolean => /^\d+$/.test(value) && EAN_LENGTHS.includes(value.length);
