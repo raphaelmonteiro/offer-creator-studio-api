@@ -4,6 +4,7 @@ import { CreateFlyerProDocuments1767700000000 } from '../../../migrations/176770
 import { CreateFlyerProImports1767800000000 } from '../../../migrations/1767800000000-CreateFlyerProImports';
 import { CreateFlyerProJobs1767900000000 } from '../../../migrations/1767900000000-CreateFlyerProJobs';
 import { AddFlyerProDocumentThumbnail1768700000000 } from '../../../migrations/1768700000000-AddFlyerProDocumentThumbnail';
+import { AddPhotoMeasure1768900000000 } from '../../../migrations/1768900000000-AddPhotoMeasure';
 import { describeIfE2eDb, openE2eDb } from '../../../shared/testing/e2e-test-db';
 import {
   insertClient,
@@ -22,9 +23,9 @@ import {
 } from './flyer-pro-documents.catalog.testutil';
 
 /**
- * O banco de e2e é montado pelo `synchronize` das entidades. Aqui as entidades são comparadas com o que a M1 a M3 e a
- * migration da miniatura criam (catálogo do Postgres) e as garantias de integridade das tabelas são provadas nele. Limpa
- * só o que criou, encartes antes dos clientes.
+ * O banco de e2e é montado pelo `synchronize` das entidades. Aqui as entidades são comparadas com o que a M1 a M3 e as
+ * migrations da miniatura e da medida da foto criam (catálogo do Postgres) e as garantias de integridade das tabelas
+ * são provadas nele. Limpa só o que criou, encartes antes dos clientes.
  */
 describeIfE2eDb('Entidades do encarte e integridade (banco montado pelas entidades)', () => {
   jest.setTimeout(120_000);
@@ -52,7 +53,7 @@ describeIfE2eDb('Entidades do encarte e integridade (banco montado pelas entidad
     await dataSource.destroy();
   });
 
-  it('nomes, colunas, unicidade, filtros dos índices e regras ON DELETE iguais aos da M1 a M3 e da miniatura', async () => {
+  it('nomes, colunas, unicidade, filtros dos índices e regras ON DELETE iguais aos da M1 a M3, da miniatura e da medida da foto', async () => {
     const schema = `mig_flyer_pro_schema_${process.pid}_${Date.now()}`;
     const runner: QueryRunner = dataSource.createQueryRunner();
     await runner.connect();
@@ -64,6 +65,7 @@ describeIfE2eDb('Entidades do encarte e integridade (banco montado pelas entidad
       await new CreateFlyerProImports1767800000000().up(runner);
       await new CreateFlyerProJobs1767900000000().up(runner);
       await new AddFlyerProDocumentThumbnail1768700000000().up(runner);
+      await new AddPhotoMeasure1768900000000().up(runner);
       const fromMigrations = await catalogOf(runner, schema, TABLES_AFTER_M3);
       await runner.query(`SET search_path TO public`);
 

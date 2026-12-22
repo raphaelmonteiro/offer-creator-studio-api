@@ -7,6 +7,7 @@ import {
   ManyToOne,
   PrimaryColumn,
 } from 'typeorm';
+import type { PhotoMeasure } from '../domain/flyer-pro-photo-measure';
 import { FlyerProDocument } from './flyer-pro-document.entity';
 import { FlyerProImport } from './flyer-pro-import.entity';
 
@@ -84,6 +85,10 @@ export class FlyerProItem {
 
   @Column({ type: 'jsonb', nullable: true })
   imageReview: Record<string, unknown> | null;
+
+  /** A medida da foto (change 71), que o desenho usa; `null` sem medida. */
+  @Column({ type: 'jsonb', nullable: true })
+  imageMeasure: PhotoMeasure | null;
 
   @Column({ type: 'jsonb', nullable: true })
   spellReview: Record<string, unknown> | null;
