@@ -20,8 +20,10 @@ import type {
 import type { FlyerProDocument } from '../entities/flyer-pro-document.entity';
 import type { FlyerProJob } from '../entities/flyer-pro-job.entity';
 import { publishJobBatch } from '../services/flyer-pro-job.queue';
+import { FlyerProPhotoMeasureService } from '../services/flyer-pro-photo-measure.service';
 import { inSavepoint } from '../services/flyer-pro-savepoint';
 import { findLockedDocument, readStamp } from '../services/flyer-pro-save.statements';
+import { withPhotoMeasures } from './enrich-photo-measures';
 import { progressOf } from './flyer-pro-enrich.progress';
 import type { JobColumns } from './flyer-pro-enrich.statements';
 import { lockJob, updateJob } from './flyer-pro-enrich.statements';
@@ -93,10 +95,19 @@ export class FlyerProEnrichCommitter {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly queue: AnimationQueueService,
     @Inject(FLYER_PRO_ENRICH_CONFIG) private readonly config: FlyerProEnrichConfig,
+    private readonly photoMeasures: FlyerProPhotoMeasureService,
   ) {}
 
   /** Grava o lote (ou o fechamento ou pulo da fase) e decide o que vem depois: outro lote, outra fase, outra rodada ou o fim. */
-  commitUnit(job: FlyerProJob, plan: UnitPlan): Promise<CommitOutcome> {
+  async commitUnit(job: FlyerProJob, planned: UnitPlan): Promise<CommitOutcome> {
+    // Antes da trava: medir abre arquivos e não pode segurar a transação.
+    const work = await withPhotoMeasures(
+      planned.work,
+      job.autoApply,
+      this.photoMeasures,
+      (message) => this.logger.warn(message),
+    );
+    const plan = { ...planned, work };
     return this.locked(job, async (locked) => {
       const { manager, current } = locked;
       const cursor = current.cursor ?? FRESH_CURSOR;

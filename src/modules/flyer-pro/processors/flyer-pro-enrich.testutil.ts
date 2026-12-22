@@ -18,6 +18,7 @@ import type {
 } from '../providers/flyer-pro-enrich.port';
 import type { EnrichStep } from '../domain/flyer-pro-job.types';
 import { FlyerProJobsService } from '../services/flyer-pro-jobs.service';
+import type { PhotoMeasurer } from './enrich-photo-measures';
 import { FlyerProEnrichCommitter } from './flyer-pro-enrich.committer';
 import { FlyerProEnrichProcessor } from './flyer-pro-enrich.processor';
 import type { BatchMessage } from './flyer-pro-enrich.types';
@@ -57,6 +58,8 @@ export interface EnrichWorldOptions {
   config?: Partial<FlyerProEnrichConfig>;
   /** Faz a publicação na fila falhar (a fila fora do ar). */
   publishFails?: boolean;
+  /** A medida das fotos aplicadas; sem ela, nenhuma foto sai com medida. */
+  measurer?: PhotoMeasurer;
 }
 
 export function makeEnrichWorld(dataSource: DataSource, options: EnrichWorldOptions = {}) {
@@ -75,7 +78,13 @@ export function makeEnrichWorld(dataSource: DataSource, options: EnrichWorldOpti
       },
     ),
   };
-  const committer = new FlyerProEnrichCommitter(dataSource, queue as never, config);
+  const measurer = options.measurer ?? { measure: async () => [] };
+  const committer = new FlyerProEnrichCommitter(
+    dataSource,
+    queue as never,
+    config,
+    measurer as never,
+  );
   const port = options.port ?? mockPort();
   const processor = new FlyerProEnrichProcessor(dataSource, committer, port, config);
   const jobs = new FlyerProJobsService(dataSource, queue as never, config);
