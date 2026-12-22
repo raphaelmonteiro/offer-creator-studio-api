@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  Allow,
   IsBoolean,
   IsIn,
   IsInt,
@@ -12,7 +13,9 @@ import {
   Min,
 } from 'class-validator';
 import type { FlyerProItemEntry } from '../domain/flyer-pro-item.types';
+import type { PhotoMeasure } from '../domain/flyer-pro-photo-measure';
 import { FLYER_PRO_LIMITS } from '../domain/flyer-pro.limits';
+import { PhotoMeasureDto } from './flyer-pro-photo-measures-response.dto';
 
 /**
  * Um item de `items.upsert` (N4): só a forma (400). Os valores (tamanho do nome, unidade, categoria, preço, EAN, foto)
@@ -94,6 +97,16 @@ export class FlyerProItemPatchDto implements FlyerProItemEntry {
   @IsOptional()
   @IsString()
   imageOrigin?: string;
+
+  /** Só passa pelo pipe: a forma inteira é do validador de domínio (422), e `null` apaga. */
+  @ApiPropertyOptional({
+    type: PhotoMeasureDto,
+    nullable: true,
+    description:
+      'A medida da foto, como veio de `POST /flyer-pro/photo-measures`; ausente não muda, `null` apaga; fora da forma é 422 IMAGE_MEASURE_INVALID',
+  })
+  @Allow()
+  imageMeasure?: PhotoMeasure;
 
   @ApiPropertyOptional({
     type: 'object',

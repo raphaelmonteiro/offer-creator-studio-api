@@ -4,6 +4,7 @@ import type {
   FlyerProTemplateSnapshot,
   FlyerProTemplateStatus,
 } from '../domain/flyer-pro.types';
+import type { PhotoMeasure } from '../domain/flyer-pro-photo-measure';
 import type { FlyerProDocument, FlyerProSlice } from '../entities/flyer-pro-document.entity';
 import type { FlyerProItem } from '../entities/flyer-pro-item.entity';
 import type { FlyerProJobView } from './flyer-pro-job.view';
@@ -34,6 +35,8 @@ export interface FlyerProItemView {
   imageWidth: number | null;
   imageHeight: number | null;
   imageOrigin: string | null;
+  /** A medida da foto (change 71); `null` sem medida. */
+  imageMeasure: PhotoMeasure | null;
   imageStatus: string;
   imageReview: Record<string, unknown> | null;
   spellReview: Record<string, unknown> | null;
@@ -108,7 +111,13 @@ export type FlyerProDocumentListItemView = Omit<
 
 type ItemImageView = Pick<
   FlyerProItemView,
-  'galleryImageId' | 'imageUrl' | 'imageWidth' | 'imageHeight' | 'imageOrigin' | 'imageReview'
+  | 'galleryImageId'
+  | 'imageUrl'
+  | 'imageWidth'
+  | 'imageHeight'
+  | 'imageOrigin'
+  | 'imageMeasure'
+  | 'imageReview'
 >;
 
 function itemImageOf(item: FlyerProItem): ItemImageView {
@@ -118,6 +127,7 @@ function itemImageOf(item: FlyerProItem): ItemImageView {
     imageWidth: item.imageWidth ?? null,
     imageHeight: item.imageHeight ?? null,
     imageOrigin: item.imageOrigin ?? null,
+    imageMeasure: item.imageMeasure ?? null,
     imageReview: item.imageReview ?? null,
   };
 }

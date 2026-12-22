@@ -78,6 +78,12 @@ describe('FlyerProItemPatchDto (só a forma, 400)', () => {
     expect(await upsertOf({ importId: 12 })).toEqual(['items']);
   });
 
+  it('imageMeasure passa pelo DTO com qualquer valor: a forma é do validador de domínio (422)', async () => {
+    for (const imageMeasure of [null, { background: 'plain' }, 'medida', 3, []]) {
+      expect(await upsertOf({ imageMeasure })).toEqual([]);
+    }
+  });
+
   it('upsert e delete aceitam 500 entradas e recusam 501; item que não é objeto é recusado', async () => {
     const upsertOf500 = (n: number) =>
       Array.from({ length: n }, (_, i) => ({

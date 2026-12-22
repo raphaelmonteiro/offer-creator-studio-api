@@ -1,4 +1,5 @@
 import type { FlyerProItem } from '../entities/flyer-pro-item.entity';
+import type { PhotoMeasure } from './flyer-pro-photo-measure';
 
 /** Os campos do item que o corpo do `PATCH` pode trazer, como o DTO os entrega (ausente = não muda, `null` = limpa). */
 export interface FlyerProItemEntry {
@@ -16,6 +17,8 @@ export interface FlyerProItemEntry {
   imageWidth?: number | null;
   imageHeight?: number | null;
   imageOrigin?: string | null;
+  /** A medida da foto (change 71), fora do grupo da foto: pode vir sozinha, e os cinco campos podem vir sem ela. */
+  imageMeasure?: PhotoMeasure | null;
   imported?: Record<string, unknown> | null;
   categoryDecision?: 'accept' | 'reject' | 'blocked' | null;
   categoryDecisionReason?: string | null;
@@ -40,6 +43,7 @@ export const ITEM_FIELD_KEYS = [
   'imageWidth',
   'imageHeight',
   'imageOrigin',
+  'imageMeasure',
   'imported',
 ] as const;
 

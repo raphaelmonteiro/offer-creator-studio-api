@@ -179,6 +179,7 @@ describe('toItemView', () => {
         'imageWidth',
         'imageHeight',
         'imageOrigin',
+        'imageMeasure',
         'imageStatus',
         'imageReview',
         'spellReview',

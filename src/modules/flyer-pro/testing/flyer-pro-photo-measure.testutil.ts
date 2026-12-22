@@ -29,3 +29,13 @@ export function fakeGalleryPhotos(rows: GalleryPhotoRecord[]) {
   );
   return { rows, keep, findMany };
 }
+
+/** A medida do contrato (lata de 350 ml), com o que o teste quiser trocar. */
+export const photoMeasure = (change: Record<string, unknown> = {}): Record<string, unknown> => ({
+  galleryImageId: '913aa666-718c-4521-9cd8-e99be02cd904',
+  box: { x: 0.292, y: 0.188, w: 0.416, h: 0.624 },
+  background: 'plain',
+  quantity: { value: 350, unit: 'ml' },
+  packageType: 'lata',
+  ...change,
+});
