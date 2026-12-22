@@ -1,5 +1,8 @@
-import type { FlyerProItemsPage } from '../services/flyer-pro-items.service';
+import { randomUUID } from 'crypto';
+import { insertGalleryPhoto } from '../../../shared/testing/e2e-seed';
 import { describeIfE2eDb } from '../../../shared/testing/e2e-test-db';
+import type { FlyerProItemsPage } from '../services/flyer-pro-items.service';
+import type { PhotoMeasureEntry } from '../services/flyer-pro-photo-measure.service';
 import {
   envelope,
   newItemPayload,
@@ -11,8 +14,9 @@ import { photoMeasure } from '../testing/flyer-pro-photo-measure.testutil';
 import type { FlyerProSaveView } from '../views/flyer-pro-save.view';
 
 /**
- * e2e da change 71 sobre o harness da 05: `imageMeasure` no `PATCH` e nas duas leituras, com o SQL real (coluna `jsonb`,
- * repetição por `mutationId`). A forma da medida está no unitário de `isPhotoMeasure` (L-19).
+ * e2e da change 71 sobre o harness da 05: o fluxo base (medir a foto, gravar no item, reabrir) e `imageMeasure` no `PATCH`
+ * e nas duas leituras, com o SQL real (coluna `jsonb`, repetição por `mutationId`). A forma da medida está no unitário de
+ * `isPhotoMeasure`, e o contrato da rota da medida no `*.controller.http.spec.ts` (L-19).
  */
 describeIfE2eDb('a medida da foto no item (e2e)', () => {
   const { h, url, newDocument, open, patch } = useDocumentsE2e({ scenes: false });
@@ -33,6 +37,55 @@ describeIfE2eDb('a medida da foto no item (e2e)', () => {
     await patch(id, upsert(0, item)).expect(200);
     return { id, itemId: item.id };
   };
+
+  /** Uma foto de 240 × 240 na Galeria, de uma cor só, com 2 litros em garrafa; sai na limpeza da suíte. */
+  const newPhoto = async () => {
+    const cdnUrl = h.app.config.get<string>('CDN_URL') as string;
+    const photo = await insertGalleryPhoto(
+      h.dataSource,
+      { uploadsDir: h.uploadsDir, cdnUrl },
+      {
+        filename: `medida-${randomUUID()}.png`,
+        width: 240,
+        height: 240,
+        metadata: { quantity: { unit: 'l', value: 2 }, packageType: 'garrafa' },
+      },
+    );
+    h.onCleanup(() => h.dataSource.query(`DELETE FROM gallery_images WHERE id = $1`, [photo.id]));
+    return photo;
+  };
+
+  it('fluxo base: mede a foto da Galeria, grava no item a medida recebida e reabre com ela', async () => {
+    const photo = await newPhoto();
+
+    const measured = await h.post('/flyer-pro/photo-measures', { galleryImageIds: [photo.id] });
+    expect(measured.status).toBe(200);
+    const [entry] = envelope<{ items: PhotoMeasureEntry[] }>(measured).data.items;
+    expect(entry).toEqual({
+      galleryImageId: photo.id,
+      error: null,
+      measure: {
+        galleryImageId: photo.id,
+        box: { x: 0, y: 0, w: 1, h: 1 },
+        background: 'scene',
+        quantity: { value: 2000, unit: 'ml' },
+        packageType: 'garrafa',
+      },
+    });
+
+    const { id } = await newDocument();
+    const item = newItemPayload({
+      ...PHOTO_GROUP,
+      galleryImageId: photo.id,
+      imageUrl: photo.url,
+      imageWidth: 240,
+      imageHeight: 240,
+      imageMeasure: entry.measure,
+    });
+    await patch(id, upsert(0, item)).expect(200);
+
+    expect(await readBoth(id)).toEqual([entry.measure, entry.measure]);
+  });
 
   it('grava a medida com o item e a devolve na resposta e nas duas leituras', async () => {
     const { id } = await newDocument();
