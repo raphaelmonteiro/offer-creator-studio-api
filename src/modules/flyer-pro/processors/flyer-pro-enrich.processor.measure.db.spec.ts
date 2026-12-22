@@ -70,8 +70,14 @@ describeIfE2eDb('processador do job: a medida da foto aplicada (banco de e2e)', 
     await fs.mkdir(path.join(uploads, 'gallery'));
   });
 
+  // Por caso, e não no `afterAll`: o do `useEnrichDb` roda antes e já fechou o banco.
+  afterEach(async () => {
+    await db.dataSource.query(`DELETE FROM gallery_images WHERE id = ANY($1::uuid[])`, [
+      photos.splice(0),
+    ]);
+  });
+
   afterAll(async () => {
-    await db.dataSource.query(`DELETE FROM gallery_images WHERE id = ANY($1::uuid[])`, [photos]);
     await fs.rm(uploads, { recursive: true, force: true });
   });
 
